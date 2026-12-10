@@ -30,8 +30,8 @@ func GetPhases() []phases.Phase {
 			Genre:       phaseskit.GenreIsometric,
 			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
 			ID:          3,
-			Name:        "Isometric Demo",
-			TilemapPath: "assets/tilemap/iso-000.tmj",
+			Name:        "Isometric Farm",
+			TilemapPath: "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj",
 			GoalType:    phases.NoGoalType,
 		},
 	}

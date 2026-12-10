@@ -12,11 +12,12 @@ import (
 	isometricphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/isometric"
 )
 
-// IsoConfig is the demo projection. OriginX shifts the diamond so the whole
-// map sits in positive screen space (6×6 map, 32×16 world tile pitch).
+// IsoConfig is the demo projection for the Kenney isometric farm map. The map
+// uses 256×128 Tiled tiles; Scale 0.25 renders one tile as 64×32 pixels so the
+// world fits the 320×224 screen while keeping the cody player readable.
 //
 //nolint:gochecknoglobals // demo projection constant consumed by factory closures
-var IsoConfig = isometrickit.IsoConfig{TileW: 32, TileH: 16, OriginX: 160}
+var IsoConfig = isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
 
 // NewIsometricPhaseScene constructs the kit isometric scene wired with the
 // game-specific player factory.

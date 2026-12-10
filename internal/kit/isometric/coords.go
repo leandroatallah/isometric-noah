@@ -4,40 +4,49 @@
 //
 // # Coordinate model
 //
-// World space: flat 2D pixel grid. Physics and game logic run here.
-// Screen space: projected pixel positions used only for rendering.
+// World space: flat 2D pixel grid. Physics and game logic run here. One tile
+// spans TileW pixels along world X and TileH pixels along world Y, so tile
+// (col, row) has its top corner at world (col*TileW, row*TileH).
 //
-// For a tile of dimensions TileW × TileH, the projection is:
+// Screen space: projected pixel positions used only for rendering. The
+// projection matches Tiled's isometric renderer:
 //
-//	sx = OriginX + (wx - wy) * (TileW/2) / (TileH/2)
-//	sy = OriginY + (wx + wy) / 2 - altitude
+//	sx = OriginX + (wx/TileW - wy/TileH) * (TileW/2) * Scale
+//	sy = OriginY + (wx/TileW + wy/TileH) * (TileH/2) * Scale - altitude*Scale
 //
-// For the standard 64×32 tile (TileW/TileH aspect = 2):
-//
-//	sx = OriginX + (wx - wy) * 2
-//	sy = OriginY + (wx + wy) / 2 - altitude
+// For the standard 64×32 tile and Scale = 1, tile (1,0) moves (+32, +16) on
+// screen and tile (0,1) moves (-32, +16).
 //
 // # Integer arithmetic
 //
-// All values are integers. [ScreenToWorld] is exact only when both wx and wy
-// are even (so that (wx+wy) and (wx-wy)*aspect are both divisible without
-// remainder). For the default 64×32 config this means world pixel coords
-// should be multiples of 2. Entities store positions as fp16; convert with
-// fp16.From16 before passing to these functions.
+// Positions are integers. Screen coordinates are rounded to the nearest pixel,
+// so very small world deltas can quantize to the same screen pixel. Use a
+// larger Scale to render the world at a smaller (zoomed-out) size.
 package isometric
+
+import "math"
 
 // IsoConfig holds the projection parameters for a classic diamond-grid view.
 type IsoConfig struct {
-	TileW   int // tile width in pixels (default 64)
-	TileH   int // tile height in pixels (default 32)
-	OriginX int // screen X that corresponds to world (0, 0)
-	OriginY int // screen Y that corresponds to world (0, 0)
+	TileW   int     // tile width in pixels (default 64)
+	TileH   int     // tile height in pixels (default 32)
+	OriginX int     // screen X that corresponds to world (0, 0)
+	OriginY int     // screen Y that corresponds to world (0, 0)
+	Scale   float64 // screen scale; 0 and 1 both mean native size
 }
 
 // DefaultIsoConfig returns a configuration for 64×32 pixel tiles with the
-// screen origin at (0, 0).
+// screen origin at (0, 0) and native scale.
 func DefaultIsoConfig() IsoConfig {
 	return IsoConfig{TileW: 64, TileH: 32}
+}
+
+// ScaleOr1 returns the configured scale, treating zero as 1.
+func (c IsoConfig) ScaleOr1() float64 {
+	if c.Scale <= 0 {
+		return 1
+	}
+	return c.Scale
 }
 
 // WorldToScreen converts a world-space pixel position (wx, wy) and an altitude
@@ -45,26 +54,33 @@ func DefaultIsoConfig() IsoConfig {
 //
 // altitude raises the entity visually upward on screen (decreases sy).
 func (c IsoConfig) WorldToScreen(wx, wy, altitude int) (sx, sy int) {
-	halfW := c.TileW / 2
-	halfH := c.TileH / 2
-	sx = c.OriginX + (wx-wy)*halfW/halfH
-	sy = c.OriginY + (wx+wy)/2 - altitude
+	if c.TileW == 0 || c.TileH == 0 {
+		return wx, wy - altitude
+	}
+	scale := c.ScaleOr1()
+	u := float64(wx) / float64(c.TileW)
+	v := float64(wy) / float64(c.TileH)
+	sx = int(math.Round(float64(c.OriginX) + (u-v)*float64(c.TileW)/2*scale))
+	sy = int(math.Round(float64(c.OriginY) + (u+v)*float64(c.TileH)/2*scale - float64(altitude)*scale))
 	return
 }
 
 // ScreenToWorld converts screen-space pixel coordinates back to world-space
 // pixel coordinates, assuming altitude = 0 (ground plane).
 //
-// The inverse is exact for even world coordinates; odd coordinates may be off
-// by one due to integer truncation.
+// The inverse is exact when the screen point corresponds exactly to a world
+// pixel at the configured scale; rounding otherwise quantizes to the nearest
+// world pixel.
 func (c IsoConfig) ScreenToWorld(sx, sy int) (wx, wy int) {
-	halfW := c.TileW / 2
-	halfH := c.TileH / 2
-	dX := (sx - c.OriginX) * halfH / halfW
-	dY := (sy - c.OriginY) * 2
-	wx = (dY + dX) / 2
-	wy = (dY - dX) / 2
-	return
+	if c.TileW == 0 || c.TileH == 0 {
+		return sx, sy
+	}
+	scale := c.ScaleOr1()
+	px := (float64(sx) - float64(c.OriginX)) / scale
+	py := (float64(sy) - float64(c.OriginY)) / scale
+	u := px/float64(c.TileW) + py/float64(c.TileH)
+	v := py/float64(c.TileH) - px/float64(c.TileW)
+	return int(math.Round(u * float64(c.TileW))), int(math.Round(v * float64(c.TileH)))
 }
 
 // IsoDepth returns the painter's-algorithm sort key for an entity at world

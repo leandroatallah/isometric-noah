@@ -49,3 +49,4 @@ Stories 081+ depend on them as shown below.
 - `081-iso-character-archetype` — `IsoCharacter` + `IsoActorEntity`
 - `082-iso-phase-scene` — `IsoPhaseScene` composing the beat-em-up scene with iso draw order/projection
 - `083-iso-game-wiring` — demo phase + `iso-000.tmj` + cody-based iso player
+- `084-iso-kenney-farm-map` — external image-collection TSX, tall sprites, layer offsets, Tiled-exact projection with `Scale`; demo now uses the Kenney farm sample map

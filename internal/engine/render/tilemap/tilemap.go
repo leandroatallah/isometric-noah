@@ -30,10 +30,19 @@ func extractGIDAndFlags(rawID int) (int, bool, bool, bool) {
 // It lives in this package so engine/render/tilemap has no dependency on kit.
 // Kit-layer callers use kit/isometric.NewTileProjection to construct this from an IsoConfig.
 type IsoProjection struct {
-	TileW   int // tile width in pixels (e.g. 64)
-	TileH   int // tile height in pixels (e.g. 32)
-	OriginX int // screen X that corresponds to world (0, 0)
-	OriginY int // screen Y that corresponds to world (0, 0)
+	TileW   int     // tile width in pixels (e.g. 64)
+	TileH   int     // tile height in pixels (e.g. 32)
+	OriginX int     // screen X that corresponds to world (0, 0)
+	OriginY int     // screen Y that corresponds to world (0, 0)
+	Scale   float64 // optional screen scale; 0 and 1 both mean native size
+}
+
+// ScaleOr1 returns the projection scale, treating the zero value as 1.
+func (p IsoProjection) ScaleOr1() float64 {
+	if p.Scale <= 0 {
+		return 1
+	}
+	return p.Scale
 }
 
 type Tilemap struct {
@@ -47,6 +56,9 @@ type Tilemap struct {
 	Orientation  string     `json:"orientation"` // "orthogonal" (default) | "isometric"
 	image        *ebiten.Image
 	imageOptions *ebiten.DrawImageOptions
+	baseGeoM     ebiten.GeoM
+	isoOriginX   float64
+	isoOriginY   float64
 
 	// IsoProjection, when non-nil, enables isometric rendering in ParseToImage.
 	// Set this after loading the tilemap, before calling Image() for the first time.
@@ -68,6 +80,8 @@ type Layer struct {
 	Id      int         `json:"id"`
 	Name    string      `json:"name"`
 	Opacity int         `json:"opacity"`
+	OffsetX float64     `json:"offsetx"`
+	OffsetY float64     `json:"offsety"`
 	Type    string      `json:"type"`
 	Visible bool        `json:"visible"`
 	Width   int         `json:"width"`
@@ -103,7 +117,21 @@ type Tileset struct {
 	Tileheight       int           `json:"tileheight"`
 	Tilewidth        int           `json:"tilewidth"`
 	Transparentcolor string        `json:"transparentcolor"`
+	Source           string        `json:"source"`
 	EbitenImage      *ebiten.Image `json:"-"`
+	// TileImages holds per-tile images for Tiled image-collection tilesets
+	// (external TSX files with <tile><image> entries). It is nil for
+	// grid-based tilesets, which use EbitenImage plus Columns/Margin/Spacing.
+	TileImages map[int]*TileImage `json:"-"`
+}
+
+// TileImage is one image in an image-collection tileset. Width and Height are
+// the image's own pixel size, which may exceed the map's tile size (tall walls
+// and stairs are anchored at the tile's bottom-left when drawn).
+type TileImage struct {
+	Image  *ebiten.Image
+	Width  int
+	Height int
 }
 
 func (t *Tilemap) Image(screen *ebiten.Image) (*ebiten.Image, error) {

@@ -14,5 +14,6 @@ func NewTileProjection(cfg IsoConfig) *tilemap.IsoProjection {
 		TileH:   cfg.TileH,
 		OriginX: cfg.OriginX,
 		OriginY: cfg.OriginY,
+		Scale:   cfg.ScaleOr1(),
 	}
 }

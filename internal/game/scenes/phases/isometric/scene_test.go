@@ -10,34 +10,60 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
+const demoTilemapPath = "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj"
+
 // repoRoot walks up from this package (internal/game/scenes/phases/isometric).
 func repoRoot() string {
 	return filepath.Join("..", "..", "..", "..", "..")
 }
 
-func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
-	tm, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), "assets/tilemap/iso-000.tmj")
+func loadDemoTilemap(t *testing.T) *tilemap.Tilemap {
+	t.Helper()
+	tm, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), demoTilemapPath)
 	if err != nil {
 		t.Fatalf("LoadTilemap error: %v", err)
 	}
+	return tm
+}
+
+func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
+	tm := loadDemoTilemap(t)
 	if tm.Orientation != "isometric" {
 		t.Fatalf("orientation = %q; want isometric", tm.Orientation)
+	}
+	if tm.Tilewidth != 256 || tm.Tileheight != 128 {
+		t.Fatalf("tile size = %dx%d; want 256x128", tm.Tilewidth, tm.Tileheight)
 	}
 
 	x, y, found := tm.GetPlayerStartPosition()
 	if !found {
 		t.Fatal("PlayerStart layer not found")
 	}
-	if x != 80 || y != 48 {
-		t.Errorf("PlayerStart = (%d,%d); want (80,48)", x, y)
+	if x != 8048 || y != 2112 {
+		t.Errorf("PlayerStart = (%d,%d); want (8048,2112)", x, y)
+	}
+}
+
+func TestDemoTilemapExternalTilesetResolved(t *testing.T) {
+	tm := loadDemoTilemap(t)
+	if len(tm.Tilesets) != 1 {
+		t.Fatalf("tilesets = %d; want 1", len(tm.Tilesets))
+	}
+	ts := tm.Tilesets[0]
+	if ts.Source != "Sample.tsx" {
+		t.Errorf("tileset source = %q; want Sample.tsx", ts.Source)
+	}
+	if len(ts.TileImages) != 11 {
+		t.Errorf("image collection size = %d; want 11", len(ts.TileImages))
+	}
+	floor, ok := ts.TileImages[15]
+	if !ok || floor == nil || floor.Width != 256 || floor.Height != 512 {
+		t.Fatalf("floor tile (local id 15) not loaded correctly: %+v", floor)
 	}
 }
 
 func TestDemoTilemapRendersWithIsoProjection(t *testing.T) {
-	tm, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), "assets/tilemap/iso-000.tmj")
-	if err != nil {
-		t.Fatalf("LoadTilemap error: %v", err)
-	}
+	tm := loadDemoTilemap(t)
 	tm.IsoProjection = isometrickit.NewTileProjection(IsoConfig)
 
 	img, err := tm.ParseToImage(ebiten.NewImage(320, 224))
@@ -47,8 +73,8 @@ func TestDemoTilemapRendersWithIsoProjection(t *testing.T) {
 	if img == nil {
 		t.Fatal("ParseToImage returned nil image")
 	}
-	// Canvas is width*tilewidth by height*tileheight.
-	if w, h := img.Bounds().Dx(), img.Bounds().Dy(); w != 192 || h != 96 {
-		t.Errorf("canvas = %dx%d; want 192x96", w, h)
+	// Bounds are cropped to painted tiles and scaled by IsoConfig.Scale.
+	if w, h := img.Bounds().Dx(), img.Bounds().Dy(); w != 448 || h != 292 {
+		t.Errorf("canvas = %dx%d; want 448x292", w, h)
 	}
 }

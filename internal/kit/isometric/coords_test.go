@@ -37,33 +37,38 @@ func TestWorldToScreen(t *testing.T) {
 		},
 		{
 			name: "positive wx shifts right and down",
-			wx:   2, wy: 0, altitude: 0,
-			wantSX: 4, wantSY: 1, // (2-0)*2=4, (2+0)/2=1
+			wx:   64, wy: 0, altitude: 0,
+			wantSX: 32, wantSY: 16,
 		},
 		{
 			name: "positive wy shifts left and down",
-			wx:   0, wy: 2, altitude: 0,
-			wantSX: -4, wantSY: 1, // (0-2)*2=-4, (0+2)/2=1
+			wx:   0, wy: 32, altitude: 0,
+			wantSX: -32, wantSY: 16,
 		},
 		{
 			name: "diagonal wx==wy cancels sx",
-			wx:   4, wy: 4, altitude: 0,
-			wantSX: 0, wantSY: 4, // (4-4)*2=0, (4+4)/2=4
+			wx:   64, wy: 32, altitude: 0,
+			wantSX: 0, wantSY: 32,
 		},
 		{
 			name: "larger values",
-			wx:   10, wy: 6, altitude: 0,
-			wantSX: 8, wantSY: 8, // (10-6)*2=8, (10+6)/2=8
+			wx:   640, wy: 192, altitude: 0,
+			wantSX: 128, wantSY: 256,
+		},
+		{
+			name: "small values round to nearest pixel",
+			wx:   2, wy: 0, altitude: 0,
+			wantSX: 1, wantSY: 1,
 		},
 		{
 			name: "altitude shifts sy down (negative on screen)",
-			wx:   4, wy: 4, altitude: 3,
-			wantSX: 0, wantSY: 1, // sy = 4 - 3 = 1
+			wx:   64, wy: 0, altitude: 8,
+			wantSX: 32, wantSY: 8, // sy = 16 - 8 = 8
 		},
 		{
 			name: "altitude does not affect sx",
-			wx:   2, wy: 0, altitude: 10,
-			wantSX: 4, wantSY: -9, // sx=4 unchanged, sy=1-10=-9
+			wx:   64, wy: 0, altitude: 10,
+			wantSX: 32, wantSY: 6,
 		},
 	}
 
@@ -89,18 +94,17 @@ func TestWorldToScreen_CustomOrigin(t *testing.T) {
 func TestScreenToWorld_RoundTrip(t *testing.T) {
 	cfg := isometric.DefaultIsoConfig()
 
-	// Round-trip holds for even world coords (integer arithmetic constraint).
-	// For 64×32 tiles: halfW/halfH = 2, so wx-wy must be even, and wx+wy must be even.
-	// This holds when both wx and wy are even.
+	// Round-trip holds exactly at world coordinates that are multiples of the
+	// tile size, where the projection lands on whole screen pixels.
 	tests := []struct{ wx, wy int }{
 		{0, 0},
-		{2, 0},
-		{0, 2},
-		{4, 2},
-		{-2, 0},
-		{0, -4},
-		{10, 6},
-		{-4, -4},
+		{64, 0},
+		{0, 32},
+		{128, 64},
+		{-64, 0},
+		{0, -64},
+		{640, 192},
+		{-128, -128},
 	}
 
 	for _, tc := range tests {
@@ -123,8 +127,8 @@ func TestScreenToWorld_DirectValues(t *testing.T) {
 		wantWY int
 	}{
 		{name: "screen origin → world origin", sx: 0, sy: 0, wantWX: 0, wantWY: 0},
-		{name: "right on screen → positive wx", sx: 4, sy: 1, wantWX: 2, wantWY: 0},
-		{name: "left on screen → positive wy", sx: -4, sy: 1, wantWX: 0, wantWY: 2},
+		{name: "right on screen → positive wx", sx: 32, sy: 16, wantWX: 64, wantWY: 0},
+		{name: "left on screen → positive wy", sx: -32, sy: 16, wantWX: 0, wantWY: 32},
 	}
 
 	for _, tc := range tests {
@@ -140,7 +144,7 @@ func TestScreenToWorld_DirectValues(t *testing.T) {
 
 func TestWorldToScreen_AltitudeOnlySY(t *testing.T) {
 	cfg := isometric.DefaultIsoConfig()
-	wx, wy := 6, 2
+	wx, wy := 64, 32
 
 	sx0, sy0 := cfg.WorldToScreen(wx, wy, 0)
 	sx5, sy5 := cfg.WorldToScreen(wx, wy, 5)
@@ -150,6 +154,18 @@ func TestWorldToScreen_AltitudeOnlySY(t *testing.T) {
 	}
 	if sy5 != sy0-5 {
 		t.Errorf("altitude=5 should shift sy by -5: sy(alt=0)=%d, sy(alt=5)=%d", sy0, sy5)
+	}
+}
+
+func TestWorldToScreen_Scale(t *testing.T) {
+	cfg := isometric.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	sx, sy := cfg.WorldToScreen(256, 0, 0)
+	if sx != 32 || sy != 16 {
+		t.Fatalf("scaled WorldToScreen = (%d,%d); want (32,16)", sx, sy)
+	}
+	rx, ry := cfg.ScreenToWorld(sx, sy)
+	if rx != 256 || ry != 0 {
+		t.Fatalf("scaled round-trip = (%d,%d); want (256,0)", rx, ry)
 	}
 }
 

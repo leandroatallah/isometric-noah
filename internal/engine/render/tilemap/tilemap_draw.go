@@ -8,7 +8,9 @@ import (
 	_ "image/png"
 	"io/fs"
 	"log"
+	"math"
 	"path/filepath"
+	"sort"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -18,12 +20,30 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 		return nil, err
 	}
 
-	// Use the first layer to determine map dimensions. This assumes all layers are the same size.
-	mapWidth := t.Layers[0].Width * t.Tilewidth
-	mapHeight := t.Layers[0].Height * t.Tileheight
-	result := ebiten.NewImage(mapWidth, mapHeight)
-
 	useIso := t.IsoProjection != nil && t.Orientation == "isometric"
+
+	var result *ebiten.Image
+	if useIso {
+		minX, minY, maxX, maxY, ok := t.isoBounds(*t.IsoProjection)
+		if !ok {
+			// Empty map: keep the smallest valid canvas.
+			result = ebiten.NewImage(1, 1)
+		} else {
+			scale := t.IsoProjection.ScaleOr1()
+			width := max(1, int(math.Ceil(float64(maxX-minX)*scale)))
+			height := max(1, int(math.Ceil(float64(maxY-minY)*scale)))
+			result = ebiten.NewImage(width, height)
+			t.isoOriginX, t.isoOriginY = float64(minX), float64(minY)
+			t.baseGeoM.Reset()
+			t.baseGeoM.Translate(float64(minX)*scale, float64(minY)*scale)
+		}
+	} else {
+		// Use the first layer to determine map dimensions. This assumes all layers are the same size.
+		mapWidth := t.Layers[0].Width * t.Tilewidth
+		mapHeight := t.Layers[0].Height * t.Tileheight
+		result = ebiten.NewImage(mapWidth, mapHeight)
+		t.baseGeoM.Reset()
+	}
 
 	for _, layer := range t.Layers {
 		if !layer.Visible && layer.Type != "tilelayer" {
@@ -45,6 +65,65 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 	t.Reset(screen)
 
 	return result, nil
+}
+
+// isoEntry is one paintable tile, kept separate so tiles can be sorted by
+// depth before drawing.
+type isoEntry struct {
+	tile  *ebiten.Image
+	flipH bool
+	flipV bool
+	flipD bool
+	tileW int
+	tileH int
+	imgH  int
+	depth int
+	x, y  int
+}
+
+// isoBounds returns the native (pre-scale) pixel bounds of every painted tile,
+// including tall images and per-layer offsets. The bounds are used to crop the
+// pre-rendered map canvas to its visible content.
+func (t *Tilemap) isoBounds(proj IsoProjection) (minX, minY, maxX, maxY int, ok bool) {
+	first := true
+	for _, layer := range t.Layers {
+		if layer.Type != "tilelayer" {
+			continue
+		}
+		for i, rawID := range layer.Data {
+			if rawID == 0 {
+				continue
+			}
+			tileID, _, _, _ := extractGIDAndFlags(rawID)
+			if tileID == 0 {
+				continue
+			}
+			ts := t.findTileset(tileID)
+			_, imgW, imgH, found := tilesetGraphics(ts, tileID)
+			if !found {
+				continue
+			}
+
+			tx := i % layer.Width
+			ty := i / layer.Width
+			left := (float64(tx-ty)*float64(proj.TileW))/2 + layer.OffsetX
+			top := (float64(tx+ty)*float64(proj.TileH))/2 + layer.OffsetY + float64(proj.TileH-imgH)
+			right := left + float64(imgW)
+			bottom := top + float64(imgH)
+
+			if first {
+				minX, minY = int(math.Floor(left)), int(math.Floor(top))
+				maxX, maxY = int(math.Ceil(right)), int(math.Ceil(bottom))
+				first = false
+				continue
+			}
+			minX = min(minX, int(math.Floor(left)))
+			minY = min(minY, int(math.Floor(top)))
+			maxX = max(maxX, int(math.Ceil(right)))
+			maxY = max(maxY, int(math.Ceil(bottom)))
+		}
+	}
+	return minX, minY, maxX, maxY, !first
 }
 
 // findTileset returns the tileset that applies to the given gid.
@@ -80,6 +159,37 @@ func tilesetSourceRect(ts *Tileset, gid int) image.Rectangle {
 // tilesetSourceID returns the tile ID (zero-based numbering)
 func tilesetSourceID(ts *Tileset, gid int) int {
 	return gid - ts.Firstgid
+}
+
+// tilesetGraphics returns the image and pixel size for gid. Grid tilesets
+// return a sub-image of EbitenImage; image-collection tilesets return the
+// per-tile image and its own dimensions.
+func tilesetGraphics(ts *Tileset, gid int) (img *ebiten.Image, width, height int, ok bool) {
+	if ts == nil || gid < ts.Firstgid {
+		return nil, 0, 0, false
+	}
+	localID := gid - ts.Firstgid
+
+	if ts.TileImages != nil {
+		ti := ts.TileImages[localID]
+		if ti == nil || ti.Image == nil {
+			return nil, 0, 0, false
+		}
+		return ti.Image, ti.Width, ti.Height, true
+	}
+
+	if ts.EbitenImage == nil || ts.Columns <= 0 || ts.Tilewidth <= 0 || ts.Tileheight <= 0 {
+		return nil, 0, 0, false
+	}
+	if ts.Tilecount > 0 && localID >= ts.Tilecount {
+		return nil, 0, 0, false
+	}
+
+	srcRect := tilesetSourceRect(ts, gid)
+	if !srcRect.In(ts.EbitenImage.Bounds()) {
+		return nil, 0, 0, false
+	}
+	return ts.EbitenImage.SubImage(srcRect).(*ebiten.Image), ts.Tilewidth, ts.Tileheight, true
 }
 
 // applyFlips applies Tiled's flipping/rotation to the DrawImageOptions.
@@ -130,13 +240,14 @@ func (t *Tilemap) ParseBase(layer *Layer, result *ebiten.Image) {
 		}
 
 		ts := t.findTileset(tileID)
-		if ts == nil || ts.EbitenImage == nil {
+		if ts == nil {
 			continue
 		}
 
-		srcRect := tilesetSourceRect(ts, tileID)
-
-		tile := ts.EbitenImage.SubImage(srcRect).(*ebiten.Image)
+		tile, _, _, ok := tilesetGraphics(ts, tileID)
+		if !ok {
+			continue
+		}
 
 		op := &ebiten.DrawImageOptions{}
 		applyFlips(op, flipH, flipV, flipD, float64(ts.Tilewidth), float64(ts.Tileheight))
@@ -169,12 +280,14 @@ func (t *Tilemap) ParseItems(layer *Layer, result *ebiten.Image) {
 		}
 
 		ts := t.findTileset(gid)
-		if ts == nil || ts.EbitenImage == nil {
+		if ts == nil {
 			continue
 		}
 
-		srcRect := tilesetSourceRect(ts, gid)
-		tileImg := ts.EbitenImage.SubImage(srcRect).(*ebiten.Image)
+		tileImg, _, _, ok := tilesetGraphics(ts, gid)
+		if !ok {
+			continue
+		}
 
 		op := &ebiten.DrawImageOptions{}
 		applyFlips(op, flipH, flipV, flipD, float64(ts.Tilewidth), float64(ts.Tileheight))
@@ -184,8 +297,11 @@ func (t *Tilemap) ParseItems(layer *Layer, result *ebiten.Image) {
 	}
 }
 
-func (t *Tilemap) Reset(screen *ebiten.Image) {
-	t.imageOptions.GeoM.Reset()
+func (t *Tilemap) Reset(_ *ebiten.Image) {
+	if t.imageOptions == nil {
+		t.imageOptions = &ebiten.DrawImageOptions{}
+	}
+	t.imageOptions.GeoM = t.baseGeoM
 }
 
 func LoadTilemap(fsys fs.FS, path string) (*Tilemap, error) {
@@ -200,8 +316,19 @@ func LoadTilemap(fsys fs.FS, path string) (*Tilemap, error) {
 	}
 	tilemap.imageOptions = &ebiten.DrawImageOptions{}
 
-	// After loading the tilemap structure, load the associated tileset images.
+	// After loading the tilemap structure, resolve tilesets. External TSX
+	// files (including image-collection tilesets) are loaded relative to the
+	// map; inline tilesets load their grid image relative to the map too.
 	for _, ts := range tilemap.Tilesets {
+		if ts.Source != "" {
+			if err := loadExternalTileset(fsys, filepath.Dir(path), ts); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if ts.Image == "" {
+			continue
+		}
 		imagePath := filepath.Join(filepath.Dir(path), ts.Image)
 		img, err := loadImage(fsys, imagePath)
 		if err != nil {
@@ -273,11 +400,8 @@ func (t *Tilemap) ParseBaseIso(layer *Layer, result *ebiten.Image, proj IsoProje
 		return
 	}
 
-	halfW := proj.TileW / 2
-	halfH := proj.TileH / 2
-	if halfH == 0 {
-		halfH = 1 // guard against division by zero for degenerate configs
-	}
+	scale := proj.ScaleOr1()
+	entries := make([]isoEntry, 0, len(layer.Data))
 
 	for i, rawID := range layer.Data {
 		if rawID == 0 {
@@ -290,30 +414,51 @@ func (t *Tilemap) ParseBaseIso(layer *Layer, result *ebiten.Image, proj IsoProje
 		}
 
 		ts := t.findTileset(tileID)
-		if ts == nil || ts.EbitenImage == nil {
+		tile, imgW, imgH, ok := tilesetGraphics(ts, tileID)
+		if !ok {
 			continue
 		}
-
-		srcRect := tilesetSourceRect(ts, tileID)
-		tile := ts.EbitenImage.SubImage(srcRect).(*ebiten.Image)
-
-		op := &ebiten.DrawImageOptions{}
-		applyFlips(op, flipH, flipV, flipD, float64(ts.Tilewidth), float64(ts.Tileheight))
 
 		tileX := i % layer.Width
 		tileY := i / layer.Width
 
-		// Convert tile grid indices to world pixel coordinates.
-		wx := tileX * proj.TileW
-		wy := tileY * proj.TileH
+		entries = append(entries, isoEntry{
+			tile:  tile,
+			flipH: flipH,
+			flipV: flipV,
+			flipD: flipD,
+			tileW: imgW,
+			tileH: imgH,
+			imgH:  imgH,
+			depth: tileX + tileY,
+			x:     tileX,
+			y:     tileY,
+		})
+	}
 
-		// Project world pixels to screen pixels (diamond formula).
-		sx := proj.OriginX + (wx-wy)*halfW/halfH
-		sy := proj.OriginY + (wx+wy)/2
+	// Painter's order: lower x+y is further back. Ties keep map order.
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].depth != entries[j].depth {
+			return entries[i].depth < entries[j].depth
+		}
+		return entries[i].x < entries[j].x
+	})
 
-		// Translate so the tile's visual top aligns with sy.
-		op.GeoM.Translate(float64(sx), float64(sy-ts.Tileheight))
+	for _, e := range entries {
+		// Tiled isometric cell: the image is anchored with its bottom-left at
+		// the bottom-left of the cell's diamond. This lets tall sprites such as
+		// walls and stairs overhang upward while floor tiles align exactly.
+		left := (float64(e.x-e.y)*float64(proj.TileW))/2 + layer.OffsetX
+		bottom := (float64(e.x+e.y)*float64(proj.TileH))/2 + float64(proj.TileH) + layer.OffsetY
 
-		result.DrawImage(tile, op)
+		op := &ebiten.DrawImageOptions{}
+		applyFlips(op, e.flipH, e.flipV, e.flipD, float64(e.tileW), float64(e.tileH))
+		op.GeoM.Scale(scale, scale)
+		op.GeoM.Translate(
+			(left-t.isoOriginX)*scale,
+			(bottom-float64(e.imgH)-t.isoOriginY)*scale,
+		)
+
+		result.DrawImage(e.tile, op)
 	}
 }
