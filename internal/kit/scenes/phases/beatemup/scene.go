@@ -106,9 +106,16 @@ type BeatemupPhaseScene struct {
 	actorDrawHandler func(screen *ebiten.Image, b body.Collidable) bool
 
 	// shadowDrawer overrides the shadow draw pass (used in tests to record draw order).
-	// Red-Phase: field exists but is never invoked by DrawActors; the Feature
-	// Implementer will wire it into the draw pipeline.
 	shadowDrawer func(screen *ebiten.Image, bodies []body.Collidable)
+
+	// SortBodies, when non-nil, replaces the default altitude-aware draw-order
+	// sort. Genres with a different depth model (isometric) install their own.
+	SortBodies func(in []body.Collidable) []body.Collidable
+
+	// BeforeCameraUpdate, when non-nil, runs once per frame immediately before
+	// the camera advances. Genres whose camera follows a projected position
+	// (isometric) retarget the camera in screen space here.
+	BeforeCameraUpdate func()
 
 	// Debug hook invoked at the end of Draw.
 	debugDrawHook func(*ebiten.Image)
@@ -163,6 +170,26 @@ func newScene(
 		screenWidth:  sw,
 		screenHeight: sh,
 	}
+}
+
+// Camera returns the scene's camera controller (nil before OnStart when no
+// camera was supplied at construction).
+func (s *BeatemupPhaseScene) Camera() *enginecamera.Controller {
+	return s.camera
+}
+
+// TilemapScene returns the embedded tilemap scene (nil before full OnStart).
+func (s *BeatemupPhaseScene) TilemapScene() *scene.TilemapScene {
+	return s.tilemapScene
+}
+
+// sortedBodies returns the draw-ordered body list, honouring the SortBodies
+// override when installed.
+func (s *BeatemupPhaseScene) sortedBodies(in []body.Collidable) []body.Collidable {
+	if s.SortBodies != nil {
+		return s.SortBodies(in)
+	}
+	return draworder.SortByGroundYAltitude(in)
 }
 
 // OnStart initialises the scene for the current phase.
@@ -526,6 +553,9 @@ func (s *BeatemupPhaseScene) fullUpdate() error {
 	if s.completionTrigger.Trigger() {
 		s.appCtx.CompleteCurrentPhase(transition.NewFader(0, config.Get().FadeVisibleDuration), true)
 	}
+	if s.BeforeCameraUpdate != nil {
+		s.BeforeCameraUpdate()
+	}
 	s.camera.Update()
 	if err := s.tilemapScene.BaseScene.Update(); err != nil {
 		return err
@@ -612,9 +642,8 @@ func (s *BeatemupPhaseScene) DrawActors(screen *ebiten.Image) {
 	} else {
 		shadow.DrawAll(screen, s.camera, s.space.Bodies())
 	}
-	for _, b := range draworder.SortByGroundYAltitude(s.space.Bodies()) {
-		if s.actorDrawHandler != nil {
-			s.actorDrawHandler(screen, b)
+	for _, b := range s.sortedBodies(s.space.Bodies()) {
+		if s.actorDrawHandler != nil && s.actorDrawHandler(screen, b) {
 			continue
 		}
 		switch sb := b.(type) {
@@ -648,8 +677,15 @@ func (s *BeatemupPhaseScene) fullDraw(screen *ebiten.Image) {
 	tilemapImg, _ := s.tilemapScene.Tilemap().Image(screen)
 	s.camera.Draw(tilemapImg, s.tilemapScene.Tilemap().ImageOptions(), screen)
 	space := s.space
-	shadow.DrawAll(screen, s.camera, space.Bodies())
-	for _, b := range draworder.SortByGroundYAltitude(space.Bodies()) {
+	if s.shadowDrawer != nil {
+		s.shadowDrawer(screen, space.Bodies())
+	} else {
+		shadow.DrawAll(screen, s.camera, space.Bodies())
+	}
+	for _, b := range s.sortedBodies(space.Bodies()) {
+		if s.actorDrawHandler != nil && s.actorDrawHandler(screen, b) {
+			continue
+		}
 		switch sb := b.(type) {
 		case beatemupkit.BeatEmUpActorEntity:
 			opts := sb.ImageOptions()
@@ -747,6 +783,21 @@ func (s *BeatemupPhaseScene) TriggerScreenFlash() {
 	s.flashCount = 2
 }
 
+// --- production extension points -------------------------------------------
+
+// SetBodyDrawer overrides the per-body draw pass used by Draw and DrawActors.
+// The drawer returns true when it handled the body; returning false falls
+// through to the default beat-em-up draw switch. nil restores the default.
+func (s *BeatemupPhaseScene) SetBodyDrawer(f func(*ebiten.Image, body.Collidable) bool) {
+	s.actorDrawHandler = f
+}
+
+// SetShadowDrawer overrides the shadow pass used by Draw and DrawActors.
+// nil restores the default shadow.DrawAll pass.
+func (s *BeatemupPhaseScene) SetShadowDrawer(f func(*ebiten.Image, []body.Collidable)) {
+	s.shadowDrawer = f
+}
+
 // --- test-support API -------------------------------------------------------
 
 // TestOptions configures a scene created via NewForTest.
@@ -791,13 +842,13 @@ func (s *BeatemupPhaseScene) AddBodyForTest(b body.Collidable) {
 // SetActorDrawHandlerForTest overrides the per-actor draw logic so tests can
 // record the draw order without a full graphics context.
 func (s *BeatemupPhaseScene) SetActorDrawHandlerForTest(f func(*ebiten.Image, body.Collidable) bool) {
-	s.actorDrawHandler = f
+	s.SetBodyDrawer(f)
 }
 
 // SetShadowDrawerForTest overrides the shadow draw pass so tests can record
 // the relative draw order between shadows and actors.
 func (s *BeatemupPhaseScene) SetShadowDrawerForTest(f func(*ebiten.Image, []body.Collidable)) {
-	s.shadowDrawer = f
+	s.SetShadowDrawer(f)
 }
 
 // SpaceContainsBodyForTest reports whether the given body is still in the space.

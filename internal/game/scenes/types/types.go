@@ -6,5 +6,6 @@ const (
 	SceneMenu navigation.SceneType = iota
 	ScenePlatformerPhase
 	SceneBeatemupPhase
+	SceneIsometricPhase
 	ScenePhaseReboot
 )

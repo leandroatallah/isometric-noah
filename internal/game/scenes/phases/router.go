@@ -17,6 +17,8 @@ func SceneTypeForGenre(g phases.Genre) navigation.SceneType {
 		return scenestypes.ScenePlatformerPhase
 	case phaseskit.GenreBeatemup:
 		return scenestypes.SceneBeatemupPhase
+	case phaseskit.GenreIsometric:
+		return scenestypes.SceneIsometricPhase
 	}
 	panic(fmt.Sprintf("SceneTypeForGenre: unknown genre %d", g))
 }

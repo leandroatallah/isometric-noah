@@ -11,3 +11,4 @@ One epic at a time. For sequencing, dependencies, and story status — read the 
 | Epic | Status | Folder |
 |---|---|---|
 | Beat-em-up Mechanics | active | `epics/beatemup-mechanics/` |
+| Isometric Genre | done | `epics/isometric-genre/` |

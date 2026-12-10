@@ -4,6 +4,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/navigation"
 	gamebeatemupphase "github.com/boilerplate/ebiten-template/internal/game/scenes/phases/beatemup"
+	gameisometricphase "github.com/boilerplate/ebiten-template/internal/game/scenes/phases/isometric"
 	gameplatformerphase "github.com/boilerplate/ebiten-template/internal/game/scenes/phases/platformer"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
 )
@@ -18,6 +19,9 @@ func InitSceneMap(ctx *app.AppContext) navigation.SceneMap {
 		},
 		scenestypes.SceneBeatemupPhase: func() navigation.Scene {
 			return gamebeatemupphase.NewBeatemupPhaseScene(ctx)
+		},
+		scenestypes.SceneIsometricPhase: func() navigation.Scene {
+			return gameisometricphase.NewIsometricPhaseScene(ctx)
 		},
 		scenestypes.ScenePhaseReboot: func() navigation.Scene {
 			return NewPhaseRebootScene(ctx)

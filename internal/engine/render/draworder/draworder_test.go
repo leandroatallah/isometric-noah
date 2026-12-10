@@ -259,3 +259,77 @@ func TestSortByGroundYAltitude(t *testing.T) {
 		})
 	}
 }
+
+// --- SortByIsoDepth (story 082) --------------------------------------------
+
+func newFakeAt(id string, x16, y16 int) *fakeCollidable {
+	f := newFakeCollidable(id, y16)
+	f.x16 = x16
+	f.y16 = y16
+	return f
+}
+
+func TestSortByIsoDepth(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []body.Collidable
+		want []string
+	}{
+		{
+			name: "sorts by x+y sum ascending",
+			in: []body.Collidable{
+				newFakeAt("far", 100*16, 0), // 100
+				newFakeAt("near", 0, 0),     // 0
+				newFakeAt("mid", 0, 50*16),  // 50
+			},
+			want: []string{"near", "mid", "far"},
+		},
+		{
+			name: "sum is order key, not y alone",
+			in: []body.Collidable{
+				// y is larger for a but x+y is smaller: a must be drawn first.
+				newFakeAt("a", 0, 60*16),  // 60
+				newFakeAt("b", 100*16, 0), // 100
+			},
+			want: []string{"a", "b"},
+		},
+		{
+			name: "stable for equal sums",
+			in: []body.Collidable{
+				newFakeAt("first", 10*16, 10*16),
+				newFakeAt("second", 20*16, 0),
+			},
+			want: []string{"first", "second"},
+		},
+		{
+			name: "empty",
+			in:   nil,
+			want: []string{},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ids(draworder.SortByIsoDepth(tc.in))
+			if !equalIDs(got, tc.want) {
+				t.Fatalf("SortByIsoDepth: got %v; want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSortByIsoDepth_DoesNotMutateInput(t *testing.T) {
+	in := []body.Collidable{
+		newFakeAt("a", 100*16, 0),
+		newFakeAt("b", 0, 0),
+	}
+	snapshot := append([]body.Collidable(nil), in...)
+
+	_ = draworder.SortByIsoDepth(in)
+
+	for i := range in {
+		if in[i] != snapshot[i] {
+			t.Fatalf("SortByIsoDepth swapped element at index %d", i)
+		}
+	}
+}

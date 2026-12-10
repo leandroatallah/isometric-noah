@@ -17,6 +17,23 @@ func SortByGroundY(in []body.Collidable) []body.Collidable {
 	return out
 }
 
+// SortByIsoDepth sorts collidable bodies by diamond-grid painter depth,
+// computed as x16 + y16. Lower sums are drawn first (behind). Bodies further
+// toward the bottom of the projected screen (higher sum) are drawn on top.
+//
+// This matches kit/isometric.IsoDepth; the integer key avoids per-frame
+// division during sorting.
+func SortByIsoDepth(in []body.Collidable) []body.Collidable {
+	out := make([]body.Collidable, len(in))
+	copy(out, in)
+	sort.SliceStable(out, func(i, j int) bool {
+		xi, yi := out[i].GetPosition16()
+		xj, yj := out[j].GetPosition16()
+		return xi+yi < xj+yj
+	})
+	return out
+}
+
 // Altitudable is satisfied by bodies that carry a vertical altitude axis
 // (used in beat-em-up genres where entities can move on a Z plane).
 type Altitudable interface {

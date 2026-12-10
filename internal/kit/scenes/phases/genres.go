@@ -13,4 +13,6 @@ const (
 	GenrePlatformer phases.Genre = iota + 1
 	// GenreBeatemup identifies a beat-em-up phase with altitude-aware draw order.
 	GenreBeatemup
+	// GenreIsometric identifies a classic diamond-grid isometric phase.
+	GenreIsometric
 )

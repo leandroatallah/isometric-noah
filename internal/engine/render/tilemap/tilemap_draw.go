@@ -23,6 +23,8 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 	mapHeight := t.Layers[0].Height * t.Tileheight
 	result := ebiten.NewImage(mapWidth, mapHeight)
 
+	useIso := t.IsoProjection != nil && t.Orientation == "isometric"
+
 	for _, layer := range t.Layers {
 		if !layer.Visible && layer.Type != "tilelayer" {
 			continue
@@ -32,7 +34,11 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 			continue
 		}
 
-		t.ParseBase(layer, result)
+		if useIso {
+			t.ParseBaseIso(layer, result, *t.IsoProjection)
+		} else {
+			t.ParseBase(layer, result)
+		}
 	}
 
 	// Reset to sync camera
@@ -250,4 +256,64 @@ func (t *Tilemap) FindLayerByName(name string) (*Layer, bool) {
 	}
 
 	return nil, false
+}
+
+// ParseBaseIso renders a tile layer onto result using the diamond-grid isometric projection
+// defined by proj. It is the isometric counterpart of ParseBase.
+//
+// Each tile at grid position (tileX, tileY) is converted to world pixels
+// (wx = tileX*proj.TileW, wy = tileY*proj.TileH) and then projected to screen:
+//
+//	sx = proj.OriginX + (wx - wy) * halfW / halfH
+//	sy = proj.OriginY + (wx + wy) / 2
+//
+// The tile sprite is drawn with its top-left corner at (sx, sy - tileHeight).
+func (t *Tilemap) ParseBaseIso(layer *Layer, result *ebiten.Image, proj IsoProjection) {
+	if layer == nil || result == nil {
+		return
+	}
+
+	halfW := proj.TileW / 2
+	halfH := proj.TileH / 2
+	if halfH == 0 {
+		halfH = 1 // guard against division by zero for degenerate configs
+	}
+
+	for i, rawID := range layer.Data {
+		if rawID == 0 {
+			continue
+		}
+
+		tileID, flipH, flipV, flipD := extractGIDAndFlags(rawID)
+		if tileID == 0 {
+			continue
+		}
+
+		ts := t.findTileset(tileID)
+		if ts == nil || ts.EbitenImage == nil {
+			continue
+		}
+
+		srcRect := tilesetSourceRect(ts, tileID)
+		tile := ts.EbitenImage.SubImage(srcRect).(*ebiten.Image)
+
+		op := &ebiten.DrawImageOptions{}
+		applyFlips(op, flipH, flipV, flipD, float64(ts.Tilewidth), float64(ts.Tileheight))
+
+		tileX := i % layer.Width
+		tileY := i / layer.Width
+
+		// Convert tile grid indices to world pixel coordinates.
+		wx := tileX * proj.TileW
+		wy := tileY * proj.TileH
+
+		// Project world pixels to screen pixels (diamond formula).
+		sx := proj.OriginX + (wx-wy)*halfW/halfH
+		sy := proj.OriginY + (wx+wy)/2
+
+		// Translate so the tile's visual top aligns with sy.
+		op.GeoM.Translate(float64(sx), float64(sy-ts.Tileheight))
+
+		result.DrawImage(tile, op)
+	}
 }

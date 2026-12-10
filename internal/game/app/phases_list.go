@@ -26,5 +26,13 @@ func GetPhases() []phases.Phase {
 			GoalType:     gamescenephases.ReactEndpointType,
 			SequencePath: "assets/sequences/sample_phase.json",
 		},
+		{
+			Genre:       phaseskit.GenreIsometric,
+			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
+			ID:          3,
+			Name:        "Isometric Demo",
+			TilemapPath: "assets/tilemap/iso-000.tmj",
+			GoalType:    phases.NoGoalType,
+		},
 	}
 }

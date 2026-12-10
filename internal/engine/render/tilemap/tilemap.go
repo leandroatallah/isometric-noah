@@ -26,6 +26,16 @@ func extractGIDAndFlags(rawID int) (int, bool, bool, bool) {
 	return gid, h, v, d
 }
 
+// IsoProjection holds the diamond-grid projection parameters used by ParseBaseIso.
+// It lives in this package so engine/render/tilemap has no dependency on kit.
+// Kit-layer callers use kit/isometric.NewTileProjection to construct this from an IsoConfig.
+type IsoProjection struct {
+	TileW   int // tile width in pixels (e.g. 64)
+	TileH   int // tile height in pixels (e.g. 32)
+	OriginX int // screen X that corresponds to world (0, 0)
+	OriginY int // screen Y that corresponds to world (0, 0)
+}
+
 type Tilemap struct {
 	Height       int        `json:"height"`
 	Width        int        `json:"width"`
@@ -34,8 +44,13 @@ type Tilemap struct {
 	Tileheight   int        `json:"tileheight"`
 	Tilewidth    int        `json:"tilewidth"`
 	Tilesets     []*Tileset `json:"tilesets"`
+	Orientation  string     `json:"orientation"` // "orthogonal" (default) | "isometric"
 	image        *ebiten.Image
 	imageOptions *ebiten.DrawImageOptions
+
+	// IsoProjection, when non-nil, enables isometric rendering in ParseToImage.
+	// Set this after loading the tilemap, before calling Image() for the first time.
+	IsoProjection *IsoProjection
 
 	// LayerFilter, when set, determines whether a named layer is rendered.
 	LayerFilter func(layerName string) bool

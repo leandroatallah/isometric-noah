@@ -151,6 +151,13 @@ func Draw(screen *ebiten.Image, cam *camera.Controller, b AltitudeBody) bool {
 	return true
 }
 
+// DrawAt renders a precomputed shadow oval through the camera transform.
+// Callers that project ground positions (isometric genres) build Bounds from
+// the projected center and pass them here.
+func DrawAt(screen *ebiten.Image, cam *camera.Controller, b Bounds, c color.Color) {
+	ovalDrawerFn(screen, cam, b, c)
+}
+
 // DrawAll iterates bodies and draws shadows for airborne Altitudables.
 func DrawAll(screen *ebiten.Image, cam *camera.Controller, bodies []body.Collidable) {
 	for _, c := range bodies {
