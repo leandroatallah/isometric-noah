@@ -8,6 +8,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/audio"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 )
 
 func TestTilemapScene_Basics(t *testing.T) {
@@ -67,4 +68,24 @@ func TestTilemapScene_SetPlayerStartPosition_NoTilemap(t *testing.T) {
 	p := &mocks.MockActor{}
 	// Should not panic
 	s.SetPlayerStartPosition(p)
+}
+
+// TestTilemapScene_DimensionsUseTileWidth guards against using the tile height
+// for the horizontal extent. Isometric maps (e.g. 256x128 tiles) would otherwise
+// report a play area narrower than the map and clamp the player to the edge.
+func TestTilemapScene_DimensionsUseTileWidth(t *testing.T) {
+	s := &TilemapScene{
+		tilemap: &tilemap.Tilemap{
+			Tilewidth:  256,
+			Tileheight: 128,
+			Layers:     []*tilemap.Layer{{Width: 60, Height: 32}},
+		},
+	}
+
+	if got := s.GetTilemapWidth(); got != 60*256 {
+		t.Errorf("GetTilemapWidth = %d; want %d", got, 60*256)
+	}
+	if got := s.GetTilemapHeight(); got != 32*128 {
+		t.Errorf("GetTilemapHeight = %d; want %d", got, 32*128)
+	}
 }

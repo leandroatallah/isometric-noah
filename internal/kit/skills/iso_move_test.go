@@ -15,6 +15,11 @@ type mockIsoDirBody struct {
 	*mockEightDirBody
 }
 
+// IsoMovementSkill must satisfy skill.ActiveSkill so Character.Update dispatches
+// HandleInput every frame. Without ActivationKey the skill silently receives no
+// input and the actor never moves.
+var _ skill.ActiveSkill = (*IsoMovementSkill)(nil)
+
 func newMockIsoDirBody() *mockIsoDirBody {
 	return &mockIsoDirBody{mockEightDirBody: newMockEightDirBody()}
 }

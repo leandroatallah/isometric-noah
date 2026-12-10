@@ -67,7 +67,7 @@ func (s *TilemapScene) OnStart() {
 
 func (s *TilemapScene) GetTilemapWidth() int {
 	if s.tilemap != nil && len(s.tilemap.Layers) > 0 {
-		return s.tilemap.Layers[0].Width * s.tilemap.Tileheight
+		return s.tilemap.Layers[0].Width * s.tilemap.Tilewidth
 	}
 	return config.Get().ScreenWidth
 }

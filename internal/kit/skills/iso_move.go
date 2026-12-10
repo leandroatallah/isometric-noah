@@ -5,6 +5,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	physicsmovement "github.com/boilerplate/ebiten-template/internal/engine/physics/movement"
 	"github.com/boilerplate/ebiten-template/internal/engine/skill"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // IsoMovementSkill drives a body using WASD input mapped to isometric world axes.
@@ -25,6 +26,7 @@ import (
 // sets body acceleration axes.
 type IsoMovementSkill struct {
 	skill.SkillBase
+	activationKey ebiten.Key
 }
 
 // NewIsoMovementSkill returns an IsoMovementSkill in the Ready state.
@@ -37,6 +39,14 @@ func NewIsoMovementSkill() *IsoMovementSkill {
 // Update delegates to SkillBase (no special per-frame state transition needed).
 func (s *IsoMovementSkill) Update(b body.MovableCollidable, model physicsmovement.MovementModel) {
 	s.SkillBase.Update(b, model)
+}
+
+// ActivationKey returns the activation key. Movement is driven by the
+// directional command set rather than a single key, so this is only used for
+// debug logging. It must exist for the skill to satisfy skill.ActiveSkill,
+// which is required for Character.Update to dispatch HandleInput.
+func (s *IsoMovementSkill) ActivationKey() ebiten.Key {
+	return s.activationKey
 }
 
 // HandleInput reads WASD from the input system and maps each key to the
