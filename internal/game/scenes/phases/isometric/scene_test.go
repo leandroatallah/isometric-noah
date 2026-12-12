@@ -78,3 +78,21 @@ func TestDemoTilemapRendersWithIsoProjection(t *testing.T) {
 		t.Errorf("canvas = %dx%d; want 448x292", w, h)
 	}
 }
+
+// TestDemoPlayerSpeedIsScreenSpace guards the demo speed override: the skill
+// treats the value as the horizontal-axis screen pace, so the demo opts into a
+// fractional value below 2 to keep the pace calm.
+func TestDemoPlayerSpeedIsScreenSpace(t *testing.T) {
+	if demoPlayerSpeed <= 1 || demoPlayerSpeed >= 2 {
+		t.Errorf("demoPlayerSpeed = %v; want a small step below 2 screen px/frame", demoPlayerSpeed)
+	}
+}
+
+// TestDemoVerticalSpeedFactorIsSlight guards the chosen feel: vertical should
+// be slower than horizontal, but far less than the map's full 2:1
+// foreshortening.
+func TestDemoVerticalSpeedFactorIsSlight(t *testing.T) {
+	if demoVerticalSpeedFactor <= 0.5 || demoVerticalSpeedFactor >= 1 {
+		t.Errorf("demoVerticalSpeedFactor = %v; want a slight dip between 0.5 and 1", demoVerticalSpeedFactor)
+	}
+}

@@ -62,8 +62,23 @@ sy = OriginY + (wx/TileW + wy/TileH) * (TileH/2) * Scale - altitude*Scale
 - `IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}` → one map tile renders as
   64×32 px.
 - Phase 3 renamed **Isometric Farm**, tilemap path points at the moved asset.
-- Player keeps the cody sprite (32 px, half a screen tile) and existing speed;
-  movement is ~1 map tile per second.
+- Player keeps the cody sprite (32 px, half a screen tile). The demo speed is
+  `1.45` horizontal-axis screen px/frame with
+  `verticalSpeedFactor = 0.8` → up/down ≈1.16 px/frame, diagonals in between.
+- `IsoMovementSkill` works in tile/ground space. WASD keys are the diagonals of
+  the tile grid (`Up = -col-row`, `Right = +col-row`, ...); summing a diagonal
+  pair cancels an axis and lands exactly on a tile line, keeping diagonals
+  parallel to the diamond edges. The direction is projected to screen space, and
+  `verticalSpeedFactor` warps only the speed metric: 1 = equal screen speed,
+  `TileH/TileW` = physically constant ground speed (2:1, vertical half), and
+  values in between give a softer, natural slight dip. `SetProjection` defaults
+  the factor to `TileH/TileW`; the demo overrides it to 0.8. It sets velocity
+  directly (like `DashSkill`); the demo sets `MaxSpeed 0` so the model's scalar
+  world cap does not clip direction-dependent world vectors.
+- The camera follows the player's foot anchor using the *fractional* projection
+  (`ScreenPositionF`) and is snapped again in `Draw` after actors move. The map
+  and sprites use linear filtering so sub-pixel scrolling is smooth instead of
+  snapping to whole pixels.
 
 ## Tests
 - external image-collection tileset load (MapFS fixture);

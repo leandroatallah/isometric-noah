@@ -2,6 +2,7 @@ package isometric
 
 import (
 	"io/fs"
+	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
@@ -23,7 +24,8 @@ import (
 //   - ScreenPosition() for projecting world position to screen via IsoConfig
 type IsoCharacter struct {
 	*actors.Character
-	cfg isometric.IsoConfig
+	cfg       isometric.IsoConfig
+	moveSkill *kitskills.IsoMovementSkill
 }
 
 // NewIsoCharacter constructs an IsoCharacter. It follows the same pattern as
@@ -55,19 +57,53 @@ func NewIsoCharacter(
 	c.SetFaceDirection(spriteData.FacingDirection)
 	c.SetFrameRate(spriteData.FrameRate)
 	c.SetOwner(ic)
-	c.AddSkill(kitskills.NewIsoMovementSkill())
+	moveSkill := kitskills.NewIsoMovementSkill()
+	moveSkill.SetProjection(cfg.TileW, cfg.TileH, cfg.ScaleOr1())
+	ic.moveSkill = moveSkill
+	c.AddSkill(moveSkill)
 
 	return ic, nil
 }
 
-// ScreenPosition returns the screen-space pixel position for this actor by
-// projecting its ground-plane world position and altitude through the stored
-// IsoConfig. Use this in the scene's draw loop to place the sprite on screen.
+// SetScreenSpeed overrides the iso movement speed with a fractional value in
+// horizontal-axis screen pixels per frame. The skill scales vertical motion from
+// it; non-positive values fall back to the body's Speed.
+func (c *IsoCharacter) SetScreenSpeed(pxPerFrame float64) {
+	if c.moveSkill != nil {
+		c.moveSkill.SetScreenSpeed(pxPerFrame)
+	}
+}
+
+// SetVerticalSpeedFactor scales vertical movement relative to horizontal. 1 is
+// equal screen speed; the default is the map's TileH/TileW foreshortening.
+func (c *IsoCharacter) SetVerticalSpeedFactor(factor float64) {
+	if c.moveSkill != nil {
+		c.moveSkill.SetVerticalSpeedFactor(factor)
+	}
+}
+
+// ScreenPosition returns the projected screen position of this actor's foot
+// anchor (the body's bottom-center), matching where drawProjected places the
+// sprite. The scene renders with ScreenPositionF so scrolling is smooth at
+// fractional speeds; this rounded value remains for integer-only callers.
 //
 // GetPosition16 is used instead of GetPositionMin because the latter already
 // subtracts altitude (it reports the visually raised rectangle); projecting
 // that value would apply the altitude twice.
 func (c *IsoCharacter) ScreenPosition() (sx, sy int) {
+	fx, fy := c.ScreenPositionF()
+	return int(math.Round(fx)), int(math.Round(fy))
+}
+
+// ScreenPositionF is the sub-pixel variant of ScreenPosition used by the camera,
+// so diagonal movement does not quantize to uneven integer scroll steps.
+func (c *IsoCharacter) ScreenPositionF() (sx, sy float64) {
 	x16, y16 := c.GetPosition16()
-	return c.cfg.WorldToScreen(fp16.From16(x16), fp16.From16(y16), c.Altitude())
+	unit := float64(fp16.To16(1))
+	shape := c.GetShape()
+	return c.cfg.WorldToScreenF(
+		float64(x16)/unit+float64(shape.Width())/2,
+		float64(y16)/unit+float64(shape.Height()),
+		float64(c.Altitude()),
+	)
 }

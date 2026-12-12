@@ -49,20 +49,27 @@ func (c IsoConfig) ScaleOr1() float64 {
 	return c.Scale
 }
 
+// WorldToScreenF is the floating-point projection used for sub-pixel rendering.
+// WorldToScreen rounds this value to the nearest pixel.
+func (c IsoConfig) WorldToScreenF(wx, wy, altitude float64) (sx, sy float64) {
+	if c.TileW == 0 || c.TileH == 0 {
+		return wx, wy - altitude
+	}
+	scale := c.ScaleOr1()
+	u := wx / float64(c.TileW)
+	v := wy / float64(c.TileH)
+	sx = float64(c.OriginX) + (u-v)*float64(c.TileW)/2*scale
+	sy = float64(c.OriginY) + (u+v)*float64(c.TileH)/2*scale - altitude*scale
+	return
+}
+
 // WorldToScreen converts a world-space pixel position (wx, wy) and an altitude
 // (pixels above the ground plane) to screen-space pixel coordinates.
 //
 // altitude raises the entity visually upward on screen (decreases sy).
 func (c IsoConfig) WorldToScreen(wx, wy, altitude int) (sx, sy int) {
-	if c.TileW == 0 || c.TileH == 0 {
-		return wx, wy - altitude
-	}
-	scale := c.ScaleOr1()
-	u := float64(wx) / float64(c.TileW)
-	v := float64(wy) / float64(c.TileH)
-	sx = int(math.Round(float64(c.OriginX) + (u-v)*float64(c.TileW)/2*scale))
-	sy = int(math.Round(float64(c.OriginY) + (u+v)*float64(c.TileH)/2*scale - float64(altitude)*scale))
-	return
+	fx, fy := c.WorldToScreenF(float64(wx), float64(wy), float64(altitude))
+	return int(math.Round(fx)), int(math.Round(fy))
 }
 
 // ScreenToWorld converts screen-space pixel coordinates back to world-space

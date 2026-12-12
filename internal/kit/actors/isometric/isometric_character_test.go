@@ -91,11 +91,34 @@ func TestNewIsoCharacter_ScreenPosition_AtOrigin(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Body starts at (0,0), altitude=0.
-	// DefaultIsoConfig origin is (0,0), so WorldToScreen(0,0,0) == (0,0).
+	// Body starts at (0,0); ScreenPosition projects the foot anchor
+	// (bottom-center), which for the 8x8 fixture is (4,8).
+	wantSX, wantSY := cfg.WorldToScreen(4, 8, 0)
 	sx, sy := c.ScreenPosition()
-	if sx != 0 || sy != 0 {
-		t.Errorf("ScreenPosition at origin: want (0,0), got (%d,%d)", sx, sy)
+	if sx != wantSX || sy != wantSY {
+		t.Errorf("ScreenPosition at origin: want (%d,%d), got (%d,%d)", wantSX, wantSY, sx, sy)
+	}
+}
+
+// TestNewIsoCharacter_ScreenPositionF_SubPixel guards smooth scrolling: the
+// fractional projection must keep the 1/16-px world position instead of
+// truncating it, so diagonal motion does not quantize into uneven steps.
+func TestNewIsoCharacter_ScreenPositionF_SubPixel(t *testing.T) {
+	fsys, stateMap, spriteData, bodyRect := newIsoFixtures()
+	cfg := isomath.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+
+	c, err := isoactor.NewIsoCharacter(nil, fsys, stateMap, spriteData, bodyRect, nil, cfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// 10.5 world px: the half-pixel must survive projection.
+	c.SetPosition16(fp16.To16(10)+8, fp16.To16(20)+8)
+
+	sx, sy := c.ScreenPositionF()
+	// Foot anchor: +4 half-width, +8 full height.
+	wantX, wantY := cfg.WorldToScreenF(14.5, 28.5, 0)
+	if sx != wantX || sy != wantY {
+		t.Fatalf("ScreenPositionF = (%.4f,%.4f); want (%.4f,%.4f)", sx, sy, wantX, wantY)
 	}
 }
 
@@ -125,7 +148,8 @@ func TestNewIsoCharacter_ScreenPosition_AppliesAltitudeOnce(t *testing.T) {
 	c.SetAltitude(5)
 
 	sx, sy := c.ScreenPosition()
-	wantSX, wantSY := cfg.WorldToScreen(30, 40, 5)
+	// Foot anchor is body position + half width, full height (8x8 fixture).
+	wantSX, wantSY := cfg.WorldToScreen(34, 48, 5)
 	if sx != wantSX || sy != wantSY {
 		t.Fatalf("ScreenPosition = (%d,%d); want (%d,%d)", sx, sy, wantSX, wantSY)
 	}

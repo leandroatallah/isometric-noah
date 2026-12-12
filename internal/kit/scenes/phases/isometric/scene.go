@@ -5,6 +5,7 @@ import (
 	enginecamera "github.com/boilerplate/ebiten-template/internal/engine/render/camera"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/draworder"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
+	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/boilerplate/ebiten-template/internal/kit/render/shadow"
 	beatemupphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/beatemup"
@@ -56,6 +57,10 @@ func (s *IsoPhaseScene) OnStart() {
 	}
 	cam.SetFollowing(false)
 	cam.SetBounds(nil)
+	// Iso rendering uses integer projected coordinates. Smoothing interpolates
+	// the camera center to fractional pixels, which makes the pre-rendered
+	// tilemap shimmer and the sprite jitter. Lock the camera to the player.
+	cam.DisableSmoothing()
 	s.followProjectedPlayer()
 }
 
@@ -79,7 +84,17 @@ func applyIsoProjection(tm *tilemap.Tilemap, cfg isometrickit.IsoConfig) bool {
 	}
 	tm.IsoProjection = isometrickit.NewTileProjection(cfg)
 	tm.ResetImage()
+	if opts := tm.ImageOptions(); opts != nil {
+		// The camera moves at sub-pixel offsets so diagonal scrolling is smooth;
+		// linear filtering prevents the pre-rendered map from snapping/shimmering.
+		opts.Filter = ebiten.FilterLinear
+	}
 	return true
+}
+
+// fractionalScreenPlayer exposes sub-pixel projected positions.
+type fractionalScreenPlayer interface {
+	ScreenPositionF() (sx, sy float64)
 }
 
 // followProjectedPlayer centers the camera on the player's projected screen
@@ -92,8 +107,22 @@ func (s *IsoPhaseScene) followProjectedPlayer() {
 	if cam == nil {
 		return
 	}
+	if fp, ok := s.player.(fractionalScreenPlayer); ok {
+		sx, sy := fp.ScreenPositionF()
+		cam.SetCenter(sx, sy)
+		return
+	}
 	sx, sy := s.player.ScreenPosition()
 	cam.SetCenter(float64(sx), float64(sy))
+}
+
+// Draw centers the camera on the player's current position, then renders the
+// composed beat-em-up scene. The base Update path advances the camera before
+// actors move, leaving the sprite one frame ahead of the projection; snapping
+// again here avoids a 1-frame lag between sprite and map.
+func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
+	s.followProjectedPlayer()
+	s.BeatemupPhaseScene.Draw(screen)
 }
 
 // drawShadows draws ground shadows at the projected ground position. Only
@@ -143,10 +172,24 @@ func (s *IsoPhaseScene) drawProjected(screen *ebiten.Image, b body.Collidable, d
 	if opts == nil {
 		return
 	}
-	wx, wy := b.GetPositionMin() // ground position minus altitude
-	w, h := b.GetShape().Width(), b.GetShape().Height()
-	sx, sy := s.cfg.WorldToScreen(wx+w/2, wy+h, 0)
-	opts.GeoM.Translate(float64(sx-(wx+w/2)), float64(sy-(wy+h)))
+	// Match the sub-pixel camera; nearest filtering would snap the sprite and
+	// make diagonal motion jitter.
+	opts.Filter = ebiten.FilterLinear
+
+	// UpdateImageOptions anchored the sprite at GetPositionMin (ground minus
+	// altitude) in integer world pixels. Project the fractional ground anchor
+	// instead so the sprite tracks the camera exactly while scrolling.
+	x16, y16 := b.GetPosition16()
+	unit := float64(fp16.To16(1))
+	shape := b.GetShape()
+	w, h := float64(shape.Width()), float64(shape.Height())
+	gx, gy := float64(x16)/unit, float64(y16)/unit
+	altitude := float64(b.Altitude())
+
+	sx, sy := s.cfg.WorldToScreenF(gx+w/2, gy+h, altitude)
+
+	ax, ay := b.GetPositionMin()
+	opts.GeoM.Translate(sx-(float64(ax)+w/2), sy-(float64(ay)+h))
 	s.Camera().Draw(d.Image(), opts, screen)
 }
 

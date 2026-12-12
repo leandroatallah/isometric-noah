@@ -27,4 +27,20 @@
   movement integration test.
 - Fixed `TilemapScene.GetTilemapWidth` using `Tileheight`; on 256×128 iso tiles
   the play area was too narrow and clamped the player to the right edge.
+- Fixed diagonal drift and uneven speed: `IsoMovementSkill` now inverts the
+  diamond projection so WASD moves along the matching screen axis, with diagonal
+  key pairs resolving to the matching diamond tile edge. It sets velocity
+  directly; the demo sets `MaxSpeed 0` to avoid the model's scalar world cap
+  clipping screen-up vectors.
+- Demo speed is 1.75 horizontal-axis screen px/frame (fractional override), and
+  the camera uses the fractional `ScreenPositionF` projection with
+  linear-filtered map/sprites so sub-pixel diagonal scrolling no longer shakes;
+  the camera is snapped again in `Draw` after actors move.
+- Fixed vertical movement feeling too fast against the isometric perspective:
+  the skill had normalized *screen* speed, which made up/down cover twice the
+  ground per frame as horizontal. It now normalizes in tile space and exposes
+  `SetVerticalSpeedFactor` (1 = equal screen speed, `TileH/TileW` = physically
+  constant ground speed). An initial full 2:1 correction made horizontal feel
+  too quick, so the demo uses the intermediate `verticalSpeedFactor = 0.8` with
+  a 1.45 px/frame horizontal pace (vertical ≈1.16).
 - `go build ./...`, `go test ./...`, `golangci-lint run ./...`: clean.
