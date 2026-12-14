@@ -1,6 +1,6 @@
 # Physics Engine
 
-The `physics` package provides a high-performance, deterministic 2D physics engine designed for both top-down and platformer gameplay. It prioritizes precision, stability, and developer flexibility through a decoupled architecture.
+The `physics` package provides a high-performance, deterministic 2D physics engine for top-down, platformer, beat-em-up, and isometric gameplay. Isometric games run their physics on the flat world plane; the diamond-grid projection is applied only when drawing. The package prioritizes precision, stability, and developer flexibility through a decoupled architecture.
 
 ## Table of Contents
 

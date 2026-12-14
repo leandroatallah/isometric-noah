@@ -1,0 +1,155 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/noah/noah-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-idle-e.png" },
+          "se": { "path": "assets/images/noah/noah-idle-se.png" },
+          "ne": { "path": "assets/images/noah/noah-idle-ne.png" },
+          "n": { "path": "assets/images/noah/noah-idle-n.png" }
+        }
+      },
+      "walk": {
+        "path": "assets/images/noah/noah-walk.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-walk-e.png" },
+          "se": { "path": "assets/images/noah/noah-walk-se.png" },
+          "ne": { "path": "assets/images/noah/noah-walk-ne.png" },
+          "n": { "path": "assets/images/noah/noah-walk-n.png" }
+        }
+      },
+      "jump": {
+        "path": "assets/images/noah/noah-jump.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-jump-e.png" },
+          "se": { "path": "assets/images/noah/noah-jump-se.png" },
+          "ne": { "path": "assets/images/noah/noah-jump-ne.png" },
+          "n": { "path": "assets/images/noah/noah-jump-n.png" }
+        }
+      },
+      "fall": {
+        "path": "assets/images/noah/noah-fall.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-fall-e.png" },
+          "se": { "path": "assets/images/noah/noah-fall-se.png" },
+          "ne": { "path": "assets/images/noah/noah-fall-ne.png" },
+          "n": { "path": "assets/images/noah/noah-fall-n.png" }
+        }
+      },
+      "land": {
+        "path": "assets/images/noah/noah-land.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-land-e.png" },
+          "se": { "path": "assets/images/noah/noah-land-se.png" },
+          "ne": { "path": "assets/images/noah/noah-land-ne.png" },
+          "n": { "path": "assets/images/noah/noah-land-n.png" }
+        }
+      },
+      "hurt": {
+        "path": "assets/images/noah/noah-hurt.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-hurt-e.png" },
+          "se": { "path": "assets/images/noah/noah-hurt-se.png" },
+          "ne": { "path": "assets/images/noah/noah-hurt-ne.png" },
+          "n": { "path": "assets/images/noah/noah-hurt-n.png" }
+        }
+      },
+      "die": {
+        "path": "assets/images/noah/noah-die.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/noah/noah-die-e.png" },
+          "se": { "path": "assets/images/noah/noah-die-se.png" },
+          "ne": { "path": "assets/images/noah/noah-die-ne.png" },
+          "n": { "path": "assets/images/noah/noah-die-n.png" }
+        }
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 6,
+    "skills": {
+      "movement": {
+        "enabled": true,
+        "mode": "eight_dir"
+      },
+      "jump": {
+        "enabled": true,
+        "jump_cut_multiplier": 0.4
+      }
+    }
+  },
+  "stats": {
+    "health": 4,
+    "speed": 4,
+    "max_speed": 4
+  }
+}

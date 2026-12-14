@@ -136,6 +136,33 @@ func TestNewIsoCharacter_DefaultState(t *testing.T) {
 	}
 }
 
+// TestNewIsoCharacter_WiresMovementTransitions guards the walk/idle animation
+// path: the isometric actor reuses the beat-em-up movement model, so it must
+// also install that model's state transitions or Noah would slide while idling.
+func TestNewIsoCharacter_WiresMovementTransitions(t *testing.T) {
+	fsys, stateMap, spriteData, bodyRect := newIsoFixtures()
+
+	c, err := isoactor.NewIsoCharacter(nil, fsys, stateMap, spriteData, bodyRect, nil, isomath.DefaultIsoConfig())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if c.MovementTransitionHandler == nil {
+		t.Fatal("MovementTransitionHandler is nil")
+	}
+
+	c.SetVelocity(100, 0)
+	c.MovementTransitionHandler(c.Character)
+	if c.State() != actors.Walking {
+		t.Errorf("moving state = %v; want Walking", c.State())
+	}
+
+	c.SetVelocity(0, 0)
+	c.MovementTransitionHandler(c.Character)
+	if c.State() != actors.Idle {
+		t.Errorf("stopped state = %v; want Idle", c.State())
+	}
+}
+
 func TestNewIsoCharacter_ScreenPosition_AppliesAltitudeOnce(t *testing.T) {
 	fsys, stateMap, spriteData, bodyRect := newIsoFixtures()
 	cfg := isomath.DefaultIsoConfig()

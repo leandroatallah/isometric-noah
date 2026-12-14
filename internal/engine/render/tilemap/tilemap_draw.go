@@ -46,7 +46,7 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 	}
 
 	for _, layer := range t.Layers {
-		if !layer.Visible && layer.Type != "tilelayer" {
+		if !layer.Visible {
 			continue
 		}
 
@@ -81,6 +81,23 @@ type isoEntry struct {
 	x, y  int
 }
 
+// isoTileImageOrigin returns the native (pre-scale) top-left corner of a tile
+// image in the projected map canvas. Tiled anchors isometric tile images by
+// their bottom-left corner, offset half a tile to the left of the cell's
+// coordinate, so the image's top vertex lands on the projected cell vertex.
+// That is the same vertex the world-space projection (used by actors and
+// collision debug boxes) produces for the cell, which keeps tiles and bodies
+// aligned.
+func isoTileImageOrigin(
+	proj IsoProjection, tileX, tileY, imgH int, offsetX, offsetY float64,
+) (left, top float64) {
+	halfW := float64(proj.TileW) / 2
+	halfH := float64(proj.TileH) / 2
+	left = float64(tileX-tileY)*halfW - halfW + offsetX
+	top = float64(tileX+tileY)*halfH + float64(proj.TileH) - float64(imgH) + offsetY
+	return left, top
+}
+
 // isoBounds returns the native (pre-scale) pixel bounds of every painted tile,
 // including tall images and per-layer offsets. The bounds are used to crop the
 // pre-rendered map canvas to its visible content.
@@ -106,8 +123,7 @@ func (t *Tilemap) isoBounds(proj IsoProjection) (minX, minY, maxX, maxY int, ok 
 
 			tx := i % layer.Width
 			ty := i / layer.Width
-			left := (float64(tx-ty)*float64(proj.TileW))/2 + layer.OffsetX
-			top := (float64(tx+ty)*float64(proj.TileH))/2 + layer.OffsetY + float64(proj.TileH-imgH)
+			left, top := isoTileImageOrigin(proj, tx, ty, imgH, layer.OffsetX, layer.OffsetY)
 			right := left + float64(imgW)
 			bottom := top + float64(imgH)
 
@@ -445,18 +461,18 @@ func (t *Tilemap) ParseBaseIso(layer *Layer, result *ebiten.Image, proj IsoProje
 	})
 
 	for _, e := range entries {
-		// Tiled isometric cell: the image is anchored with its bottom-left at
-		// the bottom-left of the cell's diamond. This lets tall sprites such as
-		// walls and stairs overhang upward while floor tiles align exactly.
-		left := (float64(e.x-e.y)*float64(proj.TileW))/2 + layer.OffsetX
-		bottom := (float64(e.x+e.y)*float64(proj.TileH))/2 + float64(proj.TileH) + layer.OffsetY
+		// Tiled anchors the image's bottom-left at the cell's bottom-left
+		// bounding corner, which puts its top vertex on the projected cell
+		// vertex. This lets tall sprites such as walls and stairs overhang
+		// upward while floor tiles align exactly with world-space bodies.
+		left, top := isoTileImageOrigin(proj, e.x, e.y, e.imgH, layer.OffsetX, layer.OffsetY)
 
 		op := &ebiten.DrawImageOptions{}
 		applyFlips(op, e.flipH, e.flipV, e.flipD, float64(e.tileW), float64(e.tileH))
 		op.GeoM.Scale(scale, scale)
 		op.GeoM.Translate(
 			(left-t.isoOriginX)*scale,
-			(bottom-float64(e.imgH)-t.isoOriginY)*scale,
+			(top-t.isoOriginY)*scale,
 		)
 
 		result.DrawImage(e.tile, op)

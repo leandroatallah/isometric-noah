@@ -1,15 +1,41 @@
 package isometricphasescene
 
 import (
+	"image"
+	"image/color"
+	"log"
+	"time"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/navigation"
+	sequencestypes "github.com/boilerplate/ebiten-template/internal/engine/contracts/sequences"
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/tilemaplayer"
+	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
+	actorevents "github.com/boilerplate/ebiten-template/internal/engine/entity/actors/events"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
+	"github.com/boilerplate/ebiten-template/internal/engine/event"
+	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	enginecamera "github.com/boilerplate/ebiten-template/internal/engine/render/camera"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/draworder"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/screenutil"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
+	"github.com/boilerplate/ebiten-template/internal/engine/scene"
+	"github.com/boilerplate/ebiten-template/internal/engine/scene/pause"
+	"github.com/boilerplate/ebiten-template/internal/engine/scene/phases"
+	"github.com/boilerplate/ebiten-template/internal/engine/scene/transition"
+	"github.com/boilerplate/ebiten-template/internal/engine/sequences"
+	"github.com/boilerplate/ebiten-template/internal/engine/ui/menu"
+	"github.com/boilerplate/ebiten-template/internal/engine/utils"
 	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
+	"github.com/boilerplate/ebiten-template/internal/engine/utils/timing"
+	isoactor "github.com/boilerplate/ebiten-template/internal/kit/actors/isometric"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/boilerplate/ebiten-template/internal/kit/render/shadow"
-	beatemupphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/beatemup"
+	"github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/pausemenu"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 // removableDrawable is a non-actor entity that can be collected (items).
@@ -18,14 +44,88 @@ type removableDrawable interface {
 	IsRemoved() bool
 }
 
-// IsoPhaseScene is the kit-level isometric phase scene. It composes the
-// beat-em-up scene (physics, pause menu, sequences, goals, death handling) and
-// overrides the draw pipeline with diamond-grid projection and ordering.
-type IsoPhaseScene struct {
-	*beatemupphasescene.BeatemupPhaseScene
+// statefulBody is an internal interface for bodies that expose an actor state.
+// Used by the minimal Update path so mock types in tests are still matched.
+type statefulBody interface {
+	body.Collidable
+	State() actors.ActorStateEnum
+	Update(body.BodiesSpace) error
+}
 
-	cfg    isometrickit.IsoConfig
+// IsoPhaseScene is the kit-level isometric phase scene. It owns the full
+// phase lifecycle (tilemap, pause menu, sequences, goals, death handling) and
+// replaces the draw pipeline with diamond-grid projection and ordering.
+//
+// It deliberately does not embed another genre's scene: isometric is its own
+// game type and evolves independently from platformer and beat-em-up.
+type IsoPhaseScene struct {
+	camera       *enginecamera.Controller
+	space        body.BodiesSpace
+	hasPlayer    bool
+	cameraMode   scene.CameraMode
+	screenWidth  float64
+	screenHeight float64
+
+	cfg isometrickit.IsoConfig
+
+	// Player — holds the minimal interface; production code uses IsoCharacter.
 	player Player
+
+	// OnDeathStarted is called after the death sequence activates. Game layers
+	// set this to spawn VFX and enable navigation triggers.
+	OnDeathStarted func()
+
+	// OnActorDeath is invoked when a non-player actor enters the Dead state,
+	// just before the kit removes its body from the space. Game layers set this
+	// to spawn per-actor VFX (e.g. enemy death explosion). nil = silent removal.
+	OnActorDeath func(actors.ActorEntity)
+
+	// Death state tracking.
+	deathActive bool
+
+	// Hook for overriding SetNewStateFatal calls (used in tests for assertion).
+	setNewStateFatalHook func(actors.ActorStateEnum)
+
+	// Debug hook invoked at the end of Draw.
+	debugDrawHook func(*ebiten.Image)
+
+	// flashCount tracks screen-flash frames.
+	flashCount int
+
+	// Full-loop fields (nil when created via NewForTest)
+	tilemapScene                     *scene.TilemapScene
+	appCtx                           *app.AppContext
+	goal                             phases.Goal
+	sequencePlayer                   sequencestypes.Player
+	allowPause                       bool
+	pauseScreen                      *pause.PauseScreen
+	pauseMenu                        *menu.Menu
+	pauseContainer                   *ebiten.Image
+	pauseContainerW, pauseContainerH int
+	// pauseOpts caches the collaborators for the shared pause options so
+	// refreshPauseMenuLabels can re-render labels without rebuilding.
+	pauseOpts         pausemenu.Options
+	completionTrigger utils.DelayTrigger
+	deathTrigger      utils.DelayTrigger
+	rebootScene       navigation.SceneType
+	menuScene         navigation.SceneType
+	playerFactory     func(*app.AppContext) (Player, error)
+	initActors        func(*scene.TilemapScene)
+	count             int
+}
+
+// newScene creates a new IsoPhaseScene with the given camera and space.
+func newScene(
+	cam *enginecamera.Controller,
+	space body.BodiesSpace,
+	sw, sh float64,
+) *IsoPhaseScene {
+	return &IsoPhaseScene{
+		camera:       cam,
+		space:        space,
+		screenWidth:  sw,
+		screenHeight: sh,
+	}
 }
 
 // IsoConfig returns the projection configuration used by this scene.
@@ -33,35 +133,469 @@ func (s *IsoPhaseScene) IsoConfig() isometrickit.IsoConfig {
 	return s.cfg
 }
 
-// wireHooks installs the isometric overrides on the composed beat-em-up scene.
-func (s *IsoPhaseScene) wireHooks() {
-	base := s.BeatemupPhaseScene
-	base.SortBodies = draworder.SortByIsoDepth
-	base.SetShadowDrawer(s.drawShadows)
-	base.SetBodyDrawer(s.drawBody)
-	base.BeforeCameraUpdate = s.followProjectedPlayer
+// Camera returns the scene's camera controller (nil before OnStart when no
+// camera was supplied at construction).
+func (s *IsoPhaseScene) Camera() *enginecamera.Controller {
+	return s.camera
 }
 
-// OnStart starts the composed scene, then switches the camera to follow the
-// player's projected screen position. Isometric camera bounds clamping to map
-// extents is out of scope for the first version (see the epic parking lot), so
-// world-space bounds set by the beat-em-up start path are cleared.
+// TilemapScene returns the embedded tilemap scene (nil before full OnStart).
+func (s *IsoPhaseScene) TilemapScene() *scene.TilemapScene {
+	return s.tilemapScene
+}
+
+// SetAppContext implements navigation.Scene. The kit scene context is set at
+// construction time via NewWithOptions; this method satisfies the interface.
+func (s *IsoPhaseScene) SetAppContext(_ any) {}
+
+// OnStart initialises the scene for the current phase, then switches the camera
+// to follow the player's projected screen position.
 func (s *IsoPhaseScene) OnStart() {
-	s.BeatemupPhaseScene.OnStart()
+	if s.appCtx != nil {
+		s.fullOnStart()
+		s.installTilemapProjection()
+		s.lockCameraToProjectedPlayer()
+		return
+	}
 
+	// minimal path (NewForTest)
 	s.installTilemapProjection()
+	if s.camera == nil {
+		return
+	}
+	if s.hasPlayer {
+		s.cameraMode = scene.CameraModeFollow
+		s.camera.SetFollowing(false)
+		s.camera.SetBounds(nil)
+		// Iso rendering uses integer projected coordinates. Smoothing
+		// interpolates the camera center to fractional pixels, which makes the
+		// pre-rendered tilemap shimmer and the sprite jitter.
+		s.camera.DisableSmoothing()
+		s.followProjectedPlayer()
+	} else {
+		s.cameraMode = scene.CameraModeFixed
+		s.camera.SetFollowing(false)
+	}
+}
 
+// lockCameraToProjectedPlayer clears world-space bounds and locks the camera to
+// the player's projected screen position.
+func (s *IsoPhaseScene) lockCameraToProjectedPlayer() {
 	cam := s.Camera()
 	if cam == nil {
 		return
 	}
 	cam.SetFollowing(false)
+	// Isometric camera bounds clamping to map extents is out of scope for the
+	// first version (see the epic parking lot), so world-space bounds set by
+	// the start path are cleared.
 	cam.SetBounds(nil)
-	// Iso rendering uses integer projected coordinates. Smoothing interpolates
-	// the camera center to fractional pixels, which makes the pre-rendered
-	// tilemap shimmer and the sprite jitter. Lock the camera to the player.
 	cam.DisableSmoothing()
 	s.followProjectedPlayer()
+}
+
+func (s *IsoPhaseScene) fullOnStart() {
+	ts := scene.NewTilemapScene(s.appCtx)
+	ts.OnStart()
+	s.tilemapScene = ts
+	s.camera = ts.Camera()
+	s.space = s.appCtx.Space
+	s.count = 0
+
+	s.hasPlayer = ts.Tilemap().HasPlayerStartPosition()
+
+	if s.hasPlayer {
+		if s.player == nil {
+			p, err := s.playerFactory(s.appCtx)
+			if err != nil {
+				log.Fatal(err)
+			}
+			s.player = p
+		}
+		p := s.player
+		if ae, ok := any(p).(actors.ActorEntity); ok {
+			s.appCtx.ActorManager.Register(ae)
+			s.appCtx.ActorManager.RegisterPrimary(ae)
+		}
+		s.space.AddBody(p)
+		s.OnDeathStarted = func() {
+			if s.appCtx.VFX != nil {
+				deathX, deathY := s.player.GetPositionMin()
+				deathW, deathH := s.player.GetShape().Width(), s.player.GetShape().Height()
+				s.appCtx.VFX.SpawnDeathExplosion(
+					float64(deathX)+float64(deathW)/2,
+					float64(deathY)+float64(deathH)/2,
+					50,
+				)
+			}
+			s.deathTrigger.Enable(timing.FromDuration(time.Second))
+		}
+		if phase, err := s.appCtx.PhaseManager.GetCurrentPhase(); err == nil && phase.BlockPlayerMovement {
+			if pl, ok := s.appCtx.ActorManager.GetPlayer(); ok {
+				pl.BlockMovement()
+			}
+		}
+	}
+
+	if s.initActors != nil {
+		s.initActors(ts)
+	}
+	if s.hasPlayer {
+		if ae, ok := any(s.player).(actors.ActorEntity); ok {
+			ts.SetPlayerStartPosition(ae)
+		}
+	}
+
+	ts.Tilemap().CreateCollisionBodies(s.space, func(id string) body.Touchable {
+		return bodyphysics.NewTouchTrigger(func() {
+			s.endpointTrigger(id)
+		}, s.player)
+	})
+
+	if s.hasPlayer {
+		ts.SetCameraConfig(scene.CameraConfig{Mode: scene.CameraModeFollow})
+		s.camera.SetFollowing(true)
+		s.camera.SetVerticalOnlyUpward(false)
+		s.camera.SetFollowTarget(s.player)
+	} else {
+		ts.SetCameraConfig(scene.CameraConfig{Mode: scene.CameraModeFixed})
+		if x, y, found := ts.Tilemap().GetCameraStartPosition(); found {
+			s.camera.SetPositionTopLeft(float64(x), float64(y))
+		} else {
+			s.camera.SetPositionTopLeft(0, 0)
+		}
+	}
+
+	s.buildPauseScreen()
+	s.buildSequencePlayer()
+	s.initGoal()
+	s.subscribeEvents()
+}
+
+func (s *IsoPhaseScene) buildPauseScreen() {
+	s.pauseScreen = pause.NewPauseScreen(ebiten.KeyEnter, 250*time.Millisecond)
+	s.pauseScreen.DisableInputFor(time.Second)
+	s.pauseMenu = menu.NewMenu()
+	s.pauseMenu.SetFontSize(8)
+	s.applyPauseOptions()
+	s.pauseMenu.SetOnNavigate(func() {
+		s.appCtx.AudioManager.PlaySound("assets/audio/Menu_Click.ogg")
+	})
+	s.pauseMenu.SetOnSelect(func() {
+		s.appCtx.AudioManager.PlaySound("assets/audio/Menu_Select2.ogg")
+	})
+	s.pauseScreen.SetMenu(s.pauseMenu)
+	s.pauseScreen.SetFont(s.appCtx.Font)
+	s.refreshPauseMenuLabels()
+	s.pauseScreen.SetOnStart(func(p *pause.PauseScreen) {
+		p.SetMenu(s.pauseMenu)
+		if s.appCtx.AudioManager != nil {
+			s.appCtx.AudioManager.PauseCurrentMusic()
+		}
+	})
+	s.pauseScreen.SetOnFinish(func(_ *pause.PauseScreen) {
+		if s.appCtx.AudioManager != nil {
+			s.appCtx.AudioManager.ResumeCurrentMusic()
+		}
+	})
+}
+
+func (s *IsoPhaseScene) buildSequencePlayer() {
+	phase, err := s.appCtx.PhaseManager.GetCurrentPhase()
+	if err == nil && phase.SequencePath != "" {
+		s.sequencePlayer = sequences.NewSequencePlayer(s.appCtx)
+		s.allowPause = phase.GoalType != phases.SequenceGoalType
+		s.sequencePlayer.PlaySequence(phase.SequencePath)
+		if s.sequencePlayer != nil {
+			s.appCtx.SequenceSkipper = &app.PlayerSkipper{Player: s.sequencePlayer}
+		}
+	} else {
+		s.allowPause = true
+	}
+}
+
+// SequencePlayer exposes the scene's sequence player (nil when the phase
+// carries no sequence).
+func (s *IsoPhaseScene) SequencePlayer() sequencestypes.Player {
+	return s.sequencePlayer
+}
+
+func (s *IsoPhaseScene) initGoal() {
+	phase, _ := s.appCtx.PhaseManager.GetCurrentPhase()
+	switch phase.GoalType {
+	case phases.ReactEndpointType:
+		goal := &phases.ReachEndpointGoal{}
+		goal.OnCompletion_ = func() {
+			s.freezeAllActors()
+			if s.appCtx.AudioManager != nil {
+				s.appCtx.AudioManager.FadeOutCurrentTrack(time.Second)
+			}
+			s.completionTrigger.Enable(timing.FromDuration(time.Second))
+		}
+		s.goal = goal
+	case phases.SequenceGoalType:
+		s.goal = &phases.SequenceGoal{
+			Player: s.sequencePlayer,
+			OnCompleteFunc: func() {
+				s.completionTrigger.Enable(timing.FromDuration(time.Second))
+			},
+		}
+	default:
+		s.goal = &phases.NoGoal{}
+	}
+}
+
+func (s *IsoPhaseScene) freezeAllActors() {
+	if s.appCtx == nil || s.appCtx.ActorManager == nil {
+		return
+	}
+	s.appCtx.ActorManager.ForEach(func(actor actors.ActorEntity) {
+		actor.SetImmobile(true)
+		actor.SetFreeze(true)
+	})
+}
+
+// refreshPauseMenuLabels re-renders the pause menu labels from the current
+// config/i18n state (e.g. after an in-pause language switch).
+func (s *IsoPhaseScene) refreshPauseMenuLabels() {
+	if s.pauseMenu == nil {
+		return
+	}
+	pausemenu.Apply(s.pauseMenu, s.pauseOpts, func() { s.pauseScreen.Toggle() })
+}
+
+// applyPauseOptions attaches the shared pause options (language, fullscreen,
+// volume, main menu) to the pause menu via the kit pausemenu helper.
+func (s *IsoPhaseScene) applyPauseOptions() {
+	s.pauseOpts = pausemenu.Options{
+		I18n:  s.appCtx.I18n,
+		Audio: s.appCtx.AudioManager,
+		GoToMainMenu: func() {
+			s.pauseScreen.Toggle()
+			s.freezeAllActors()
+			if s.appCtx.AudioManager != nil {
+				s.appCtx.AudioManager.PauseCurrentMusic()
+			}
+			s.appCtx.SceneManager.NavigateTo(
+				s.menuScene,
+				transition.NewFader(0, 2*time.Second),
+				true,
+			)
+		},
+	}
+	pausemenu.Apply(s.pauseMenu, s.pauseOpts, func() { s.pauseScreen.Toggle() })
+}
+
+func (s *IsoPhaseScene) subscribeEvents() {
+	em := s.appCtx.EventManager
+	em.Subscribe(actorevents.ActorJumpedType, func(e event.Event) {
+		if s.appCtx.VFX == nil {
+			return
+		}
+		if evt, ok := e.(*actorevents.ActorJumpedEvent); ok {
+			s.appCtx.VFX.SpawnJumpPuff(evt.X, evt.Y+1.0, 1)
+			s.appCtx.AudioManager.PlaySoundAtVolume("assets/audio/Menu_Select.ogg", 0.3)
+		}
+	})
+	em.Subscribe(actorevents.ActorLandedType, func(e event.Event) {
+		if s.appCtx.VFX == nil {
+			return
+		}
+		if evt, ok := e.(*actorevents.ActorLandedEvent); ok {
+			s.appCtx.VFX.SpawnLandingPuff(evt.X, evt.Y+1.0, 1)
+		}
+	})
+}
+
+func (s *IsoPhaseScene) canPause() bool {
+	return s.allowPause && (s.sequencePlayer == nil || !s.sequencePlayer.IsPlaying())
+}
+
+func (s *IsoPhaseScene) endpointTrigger(id string) {
+	if !s.hasPlayer {
+		return
+	}
+	if s.deathActive {
+		return
+	}
+	switch id {
+	case "SPIKE":
+		s.startDeathSequence()
+	case "CUTSCENE":
+		// reserved
+	default:
+		if g, ok := s.goal.(*phases.ReachEndpointGoal); ok {
+			g.Reach()
+		}
+	}
+}
+
+// OnFinish is called when the scene is about to be replaced.
+func (s *IsoPhaseScene) OnFinish() {
+	if s.appCtx == nil {
+		return
+	}
+	app.ClearSequenceSkipper(s.appCtx)
+	if s.tilemapScene != nil {
+		s.tilemapScene.OnFinish()
+	}
+	if s.appCtx.ProjectileManager != nil {
+		s.appCtx.ProjectileManager.Clear()
+	}
+	if s.hasPlayer {
+		if p, ok := s.appCtx.ActorManager.GetPlayer(); ok {
+			p.UnblockMovement()
+		}
+		if ae, ok := any(s.player).(actors.ActorEntity); ok {
+			s.appCtx.ActorManager.Unregister(ae)
+		}
+	}
+}
+
+// Update advances the scene by one frame.
+func (s *IsoPhaseScene) Update() error {
+	// full mode
+	if s.tilemapScene != nil && s.tilemapScene.Tilemap() != nil {
+		return s.fullUpdate()
+	}
+	// minimal mode
+	if s.space == nil {
+		return nil
+	}
+	for _, i := range s.space.Bodies() {
+		switch b := i.(type) {
+		case statefulBody:
+			if b.State() == actors.Dead {
+				if s.OnActorDeath != nil {
+					if ae, ok := b.(actors.ActorEntity); ok {
+						s.OnActorDeath(ae)
+					}
+				}
+				s.space.RemoveBody(i)
+				continue
+			}
+			if err := b.Update(s.space); err != nil {
+				return err
+			}
+		case body.Obstacle:
+			continue
+		}
+	}
+	s.space.ProcessRemovals()
+	return nil
+}
+
+func (s *IsoPhaseScene) fullUpdate() error {
+	if s.pauseScreen != nil && s.canPause() {
+		s.pauseScreen.Update()
+		if s.pauseScreen.IsPaused() {
+			return nil
+		}
+	}
+	if s.sequencePlayer != nil {
+		s.sequencePlayer.Update()
+		if s.sequencePlayer.IsDebugPaused() {
+			return nil
+		}
+	}
+	if s.appCtx.VFX != nil {
+		s.appCtx.VFX.Update()
+	}
+	if s.hasPlayer && s.player != nil && !s.deathActive &&
+		(s.player.State() == actors.Dying || s.player.State() == actors.Dead) {
+		s.startDeathSequence()
+	}
+	s.completionTrigger.Update()
+	s.deathTrigger.Update()
+	if s.deathTrigger.Trigger() {
+		s.appCtx.SceneManager.NavigateTo(
+			s.rebootScene,
+			transition.NewFader(0, config.Get().FadeVisibleDuration),
+			false,
+		)
+	}
+	if s.goal != nil && s.goal.IsCompleted() && !s.completionTrigger.IsEnabled() {
+		s.goal.OnCompletion()
+	}
+	if config.Get().CamDebug {
+		s.camera.CamDebug()
+	}
+	if s.completionTrigger.Trigger() {
+		s.appCtx.CompleteCurrentPhase(transition.NewFader(0, config.Get().FadeVisibleDuration), true)
+	}
+	s.BeforeCameraUpdate()
+	s.camera.Update()
+	if err := s.tilemapScene.BaseScene.Update(); err != nil {
+		return err
+	}
+	s.count++
+	space := s.space
+	for _, i := range space.Bodies() {
+		switch b := i.(type) {
+		case isoactor.IsoActorEntity:
+			if b.State() == actors.Dead {
+				if s.OnActorDeath != nil {
+					s.OnActorDeath(b)
+				}
+				space.RemoveBody(i)
+				continue
+			}
+			if err := b.Update(space); err != nil {
+				return err
+			}
+		case items.Item:
+			if b.IsRemoved() {
+				space.RemoveBody(i)
+				continue
+			}
+			if err := b.Update(space); err != nil {
+				return err
+			}
+		case body.Obstacle:
+			continue
+		}
+	}
+	if s.appCtx.ProjectileManager != nil {
+		s.appCtx.ProjectileManager.Update()
+	}
+	if s.hasPlayer && s.player != nil {
+		space.ResolveCollisions(s.player)
+	}
+	space.ProcessRemovals()
+	return nil
+}
+
+// SetPlayer wires a player into the scene. Calling with non-nil sets
+// hasPlayer=true; calling with nil clears the player.
+func (s *IsoPhaseScene) SetPlayer(p Player) {
+	s.player = p
+	s.hasPlayer = p != nil
+}
+
+// DeathActive reports whether the death sequence has been triggered.
+func (s *IsoPhaseScene) DeathActive() bool { return s.deathActive }
+
+// StartDeathSequence triggers the death sequence programmatically.
+func (s *IsoPhaseScene) StartDeathSequence() { s.startDeathSequence() }
+
+// startDeathSequence activates the death state on the player.
+func (s *IsoPhaseScene) startDeathSequence() {
+	if s.deathActive {
+		return
+	}
+	s.deathActive = true
+	if s.player == nil {
+		return
+	}
+	if s.setNewStateFatalHook != nil {
+		s.setNewStateFatalHook(actors.Dying)
+	} else if ch := s.player.GetCharacter(); ch != nil {
+		ch.SetNewStateFatal(actors.Dying)
+	}
+	s.player.SetImmobile(true)
+	if s.OnDeathStarted != nil {
+		s.OnDeathStarted()
+	}
 }
 
 // installTilemapProjection enables the diamond-grid draw path on the loaded
@@ -116,17 +650,90 @@ func (s *IsoPhaseScene) followProjectedPlayer() {
 	cam.SetCenter(float64(sx), float64(sy))
 }
 
+// BeforeCameraUpdate retargets the camera in screen space once per frame,
+// immediately before the camera advances.
+func (s *IsoPhaseScene) BeforeCameraUpdate() {
+	s.followProjectedPlayer()
+}
+
 // Draw centers the camera on the player's current position, then renders the
-// composed beat-em-up scene. The base Update path advances the camera before
-// actors move, leaving the sprite one frame ahead of the projection; snapping
-// again here avoids a 1-frame lag between sprite and map.
+// scene. The base Update path advances the camera before actors move, leaving
+// the sprite one frame ahead of the projection; snapping again here avoids a
+// 1-frame lag between sprite and map.
 func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
 	s.followProjectedPlayer()
-	s.BeatemupPhaseScene.Draw(screen)
+	if s.tilemapScene != nil && s.tilemapScene.Tilemap() != nil {
+		s.fullDraw(screen)
+		return
+	}
+
+	screen.Fill(color.RGBA{0, 0, 0, 0xff})
+	if s.space != nil {
+		s.drawShadows(screen, s.space.Bodies())
+		for _, b := range draworder.SortByIsoDepth(s.space.Bodies()) {
+			s.drawBody(screen, b)
+		}
+	}
+	if s.flashCount > 0 {
+		screenutil.DrawScreenFlash(screen)
+		s.flashCount--
+	}
+	if s.debugDrawHook != nil {
+		s.debugDrawHook(screen)
+	}
+}
+
+func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
+	screen.Fill(color.RGBA{0, 0, 0, 0xff})
+	tilemapImg, _ := s.tilemapScene.Tilemap().Image(screen)
+	s.camera.Draw(tilemapImg, s.tilemapScene.Tilemap().ImageOptions(), screen)
+	space := s.space
+	if space != nil {
+		s.drawShadows(screen, space.Bodies())
+		for _, b := range draworder.SortByIsoDepth(space.Bodies()) {
+			s.drawBody(screen, b)
+		}
+	}
+	if s.appCtx.ProjectileManager != nil {
+		camX, camY := s.camera.GetActualCenter()
+		camX -= float64(config.Get().ScreenWidth) / 2
+		camY -= float64(config.Get().ScreenHeight) / 2
+		s.appCtx.ProjectileManager.DrawWithOffset(screen, camX, camY)
+	}
+	if config.Get().CollisionBox {
+		if pm := s.appCtx.ProjectileManager; pm != nil {
+			pm.DrawCollisionBoxesWithOffset(func(b body.Collidable) {
+				s.camera.DrawCollisionBox(screen, b)
+			})
+		}
+	}
+	if s.flashCount > 0 {
+		screenutil.DrawScreenFlash(screen)
+		s.flashCount--
+	}
+	if s.appCtx.VFX != nil {
+		s.appCtx.VFX.Draw(screen, s.camera)
+	}
+	if s.debugDrawHook != nil {
+		s.debugDrawHook(screen)
+	}
+	if s.pauseScreen != nil && s.pauseScreen.IsPaused() {
+		s.drawPause(screen)
+	}
+	if s.sequencePlayer != nil {
+		s.sequencePlayer.Draw(screen)
+	}
+}
+
+// DrawOver renders overlays that must cover every screen image.
+func (s *IsoPhaseScene) DrawOver(screen *ebiten.Image) {
+	if s.sequencePlayer != nil {
+		s.sequencePlayer.DrawOver(screen)
+	}
 }
 
 // drawShadows draws ground shadows at the projected ground position. Only
-// airborne bodies produce a shadow, matching the beat-em-up behaviour.
+// airborne bodies produce a shadow.
 func (s *IsoPhaseScene) drawShadows(screen *ebiten.Image, bodies []body.Collidable) {
 	cam := s.Camera()
 	if cam == nil {
@@ -148,18 +755,86 @@ func (s *IsoPhaseScene) drawShadows(screen *ebiten.Image, bodies []body.Collidab
 	}
 }
 
-// drawBody draws one body at its projected screen position. It returns false
-// for bodies it does not handle so the beat-em-up fallback can render them.
-func (s *IsoPhaseScene) drawBody(screen *ebiten.Image, b body.Collidable) bool {
-	d, ok := b.(body.Drawable)
-	if !ok {
-		return false
-	}
+// drawBody draws one body at its projected screen position. Removed items are
+// skipped and tilemap obstacles only render collision boxes when debugging.
+func (s *IsoPhaseScene) drawBody(screen *ebiten.Image, b body.Collidable) {
 	if r, ok := b.(removableDrawable); ok && r.IsRemoved() {
-		return true
+		return
 	}
-	s.drawProjected(screen, b, d)
-	return true
+
+	// Tilemap obstacles are drawable but have no sprite. Skip their transparent
+	// image allocation and only render the collision box when debugging.
+	if _, isTileObstacle := b.(*bodyphysics.ObstacleRect); !isTileObstacle {
+		if d, ok := b.(body.Drawable); ok {
+			s.drawProjected(screen, b, d)
+		}
+	}
+
+	if config.Get().CollisionBox {
+		s.drawProjectedCollisionBox(screen, b)
+	}
+}
+
+// drawProjectedCollisionBox draws a body's collision rectangles in isometric
+// screen space. The world-space axis-aligned rectangles become diamonds on
+// screen, so each edge is projected independently and then run through the
+// camera transform so panning and zooming move the boxes with the tiles.
+func (s *IsoPhaseScene) drawProjectedCollisionBox(screen *ebiten.Image, b body.Collidable) {
+	cam := s.Camera()
+	if cam == nil {
+		return
+	}
+
+	clr := color.RGBA{G: 0xff, A: 0xff} // non-obstructive
+	if b.IsObstructive() {
+		clr = color.RGBA{R: 0xff, A: 0xff}
+	}
+
+	for _, r := range b.CollisionPosition() {
+		for _, e := range s.screenCollisionEdges(cam, r) {
+			vector.StrokeLine(
+				screen,
+				float32(e[0]), float32(e[1]),
+				float32(e[2]), float32(e[3]),
+				1, clr, false,
+			)
+		}
+	}
+}
+
+// screenCollisionEdges projects a world-space collision rectangle and applies
+// the camera transform, returning screen-space edges.
+func (s *IsoPhaseScene) screenCollisionEdges(
+	cam *enginecamera.Controller, r image.Rectangle,
+) [][4]float64 {
+	edges := s.projectedCollisionEdges(r)
+	k := cam.Kamera()
+	for i := range edges {
+		x0, y0 := k.ApplyCameraTransformToPoint(edges[i][0], edges[i][1])
+		x1, y1 := k.ApplyCameraTransformToPoint(edges[i][2], edges[i][3])
+		edges[i] = [4]float64{x0, y0, x1, y1}
+	}
+	return edges
+}
+
+// projectedCollisionEdges projects the four corners of a world-space collision
+// rectangle and returns its edges in absolute projected coordinates.
+func (s *IsoPhaseScene) projectedCollisionEdges(r image.Rectangle) [][4]float64 {
+	corners := [4][2]float64{
+		{float64(r.Min.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Max.Y)},
+		{float64(r.Min.X), float64(r.Max.Y)},
+	}
+
+	edges := make([][4]float64, 0, len(corners))
+	for i := range corners {
+		next := (i + 1) % len(corners)
+		x0, y0 := s.cfg.WorldToScreenF(corners[i][0], corners[i][1], 0)
+		x1, y1 := s.cfg.WorldToScreenF(corners[next][0], corners[next][1], 0)
+		edges = append(edges, [4]float64{x0, y0, x1, y1})
+	}
+	return edges
 }
 
 // drawProjected draws d, whose ImageOptions encode world-space placement,
@@ -193,11 +868,48 @@ func (s *IsoPhaseScene) drawProjected(screen *ebiten.Image, b body.Collidable, d
 	s.Camera().Draw(d.Image(), opts, screen)
 }
 
-// SetPlayerForTest injects a mock player into both the composed scene and the
-// isometric projection path.
-func (s *IsoPhaseScene) SetPlayerForTest(p Player) {
-	s.player = p
-	s.BeatemupPhaseScene.SetPlayerForTest(p)
+func (s *IsoPhaseScene) drawPause(screen *ebiten.Image) {
+	if !s.canPause() || s.pauseScreen == nil || !s.pauseScreen.IsPaused() {
+		return
+	}
+	cfg := config.Get()
+	for x := 0; x < cfg.ScreenWidth; x++ {
+		for y := 0; y < cfg.ScreenWidth; y++ {
+			if x%2 == 0 && y%2 == 0 {
+				vector.FillRect(screen, float32(x), float32(y), 1, 1, color.Black, false)
+			}
+		}
+	}
+	speed := 10
+	initialW, initialH := cfg.ScreenWidth/4, cfg.ScreenHeight/4
+	w := max(min(initialW+s.pauseScreen.Count()*speed, cfg.ScreenWidth/2), 1)
+	h := max(min(initialH+s.pauseScreen.Count()*speed, cfg.ScreenHeight/2), 1)
+	if s.pauseContainer == nil || s.pauseContainerW != w || s.pauseContainerH != h {
+		s.pauseContainer = ebiten.NewImage(w, h)
+		s.pauseContainerW, s.pauseContainerH = w, h
+	}
+	container := s.pauseContainer
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(float64(cfg.ScreenWidth)/2, float64(cfg.ScreenHeight)/2)
+	op.GeoM.Translate(-float64(w/2), -float64(h/2))
+	container.Fill(color.Black)
+	screen.DrawImage(container, op)
+	if m := s.pauseScreen.Menu(); m != nil {
+		m.Draw(screen, s.pauseScreen.Font(), cfg.ScreenWidth/2, cfg.ScreenHeight/2)
+	}
+}
+
+// TriggerScreenFlash triggers a white screen flash effect for feedback.
+func (s *IsoPhaseScene) TriggerScreenFlash() {
+	s.flashCount = 2
+}
+
+// ResetTilemapImage clears the cached pre-rendered tilemap image.
+func (s *IsoPhaseScene) ResetTilemapImage() {
+	if s.tilemapScene == nil || s.tilemapScene.Tilemap() == nil {
+		return
+	}
+	s.tilemapScene.Tilemap().ResetImage()
 }
 
 // --- test support -----------------------------------------------------------
@@ -219,23 +931,90 @@ func NewForTest(opts TestOptions) *IsoPhaseScene {
 	if cfg == (isometrickit.IsoConfig{}) {
 		cfg = isometrickit.DefaultIsoConfig()
 	}
-	base := beatemupphasescene.NewForTest(beatemupphasescene.TestOptions{
-		CameraCenterX:          opts.CameraCenterX,
-		CameraCenterY:          opts.CameraCenterY,
-		ScreenWidth:            opts.ScreenWidth,
-		ScreenHeight:           opts.ScreenHeight,
-		HasPlayerStartPosition: opts.HasPlayerStartPosition,
-	})
-
-	s := &IsoPhaseScene{
-		BeatemupPhaseScene: base,
-		cfg:                cfg,
+	appCfg := config.Get()
+	sw := opts.ScreenWidth
+	if sw == 0 {
+		sw = float64(appCfg.ScreenWidth)
 	}
-	s.wireHooks()
+	sh := opts.ScreenHeight
+	if sh == 0 {
+		sh = float64(appCfg.ScreenHeight)
+	}
+
+	cam := enginecamera.NewController(opts.CameraCenterX, opts.CameraCenterY)
+	cam.DisableSmoothing()
+	cam.SetCenter(opts.CameraCenterX, opts.CameraCenterY)
+
+	s := newScene(cam, &testSpace{}, sw, sh)
+	s.cfg = cfg
+	s.hasPlayer = opts.HasPlayerStartPosition
 	return s
 }
+
+// AddBodyForTest adds a body directly to the space for testing.
+func (s *IsoPhaseScene) AddBodyForTest(b body.Collidable) {
+	s.space.AddBody(b)
+}
+
+// SpaceContainsBodyForTest reports whether the given body is still in the space.
+func (s *IsoPhaseScene) SpaceContainsBodyForTest(b body.Collidable) bool {
+	for _, c := range s.space.Bodies() {
+		if c == b {
+			return true
+		}
+	}
+	return false
+}
+
+// SetPlayerForTest injects a mock player for testing. Delegates to SetPlayer.
+func (s *IsoPhaseScene) SetPlayerForTest(p Player) {
+	s.SetPlayer(p)
+}
+
+// SetSetNewStateFatalRecorder overrides the SetNewStateFatal call path so tests
+// can assert it was invoked with the correct state.
+func (s *IsoPhaseScene) SetSetNewStateFatalRecorder(f func(actors.ActorStateEnum)) {
+	s.setNewStateFatalHook = f
+}
+
+// DeathActiveForTest returns whether the death sequence is active.
+func (s *IsoPhaseScene) DeathActiveForTest() bool { return s.DeathActive() }
 
 // CameraForTest returns the underlying engine camera controller.
 func (s *IsoPhaseScene) CameraForTest() *enginecamera.Controller {
 	return s.Camera()
 }
+
+// --- minimal in-test space implementation -----------------------------------
+
+type testSpace struct {
+	bodies []body.Collidable
+}
+
+func (s *testSpace) AddBody(b body.Collidable) { s.bodies = append(s.bodies, b) }
+func (s *testSpace) Bodies() []body.Collidable { return s.bodies }
+func (s *testSpace) RemoveBody(b body.Collidable) {
+	for i, c := range s.bodies {
+		if c == b {
+			s.bodies = append(s.bodies[:i], s.bodies[i+1:]...)
+			return
+		}
+	}
+}
+func (s *testSpace) QueueForRemoval(body.Collidable)                                     {}
+func (s *testSpace) ProcessRemovals()                                                    {}
+func (s *testSpace) Clear()                                                              {}
+func (s *testSpace) ResolveCollisions(body.Collidable) (bool, bool)                      { return false, false }
+func (s *testSpace) SetTilemapDimensionsProvider(tilemaplayer.TilemapDimensionsProvider) {}
+func (s *testSpace) GetTilemapDimensionsProvider() tilemaplayer.TilemapDimensionsProvider {
+	return nil
+}
+func (s *testSpace) Find(id string) body.Collidable {
+	for _, b := range s.bodies {
+		if b.ID() == id {
+			return b
+		}
+	}
+	return nil
+}
+func (s *testSpace) Query(image.Rectangle) []body.Collidable { return nil }

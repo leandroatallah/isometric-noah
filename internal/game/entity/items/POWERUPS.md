@@ -1,9 +1,14 @@
-# Power-Up Items Guide
+# Interactable Items Guide
 
-This boilerplate includes `FallingPlatformType` and the `PowerUpItem` base as examples.
-To add a new power-up (e.g., a "Grow" or "Freeze" skill):
+This game layer includes `FallingPlatformType` and the `PowerUpItem` base as
+framework examples. Isometric Noah's Tiled resource nodes (fallen timber, rock)
+will follow the same item-registration pattern: a Tiled object spawns an
+`Item`, the item owns its obstacle body, and the interact action removes it and
+grants the material.
 
-## 1. Define the skill in `internal/game/physics/skill/`
+To add a new power-up or interactable (e.g., a "Grow" or "Freeze" skill):
+
+## 1. Define the skill in `internal/kit/skills/` or `internal/engine/physics/skill/`
 
 ```go
 type GrowSkill struct { /* ... */ }
@@ -62,5 +67,5 @@ if invincible, ok := owner.(interface{ IsGrowActive() bool }); ok {
 
 ## 6. Reset on player death / phase restart
 
-In `internal/game/scenes/phases/scene.go`, call `player.ResetSkills()` after death
-and in the phase restart block.
+In the active phase scene (e.g. `internal/game/scenes/phases/platformer/scene.go`),
+call `player.ResetSkills()` after death and in the phase restart block.

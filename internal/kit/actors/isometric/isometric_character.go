@@ -13,6 +13,7 @@ import (
 	physicsmovement "github.com/boilerplate/ebiten-template/internal/engine/physics/movement"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/sprites"
 	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
+	"github.com/boilerplate/ebiten-template/internal/kit/actors/beatemup"
 	"github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	kitskills "github.com/boilerplate/ebiten-template/internal/kit/skills"
 )
@@ -54,8 +55,10 @@ func NewIsoCharacter(
 	}
 
 	c.SetMovementModel(physicsmovement.NewBeatEmUpMovementModel(blocker))
+	c.SetMovementTransitionHandler(beatemup.MovementTransitions)
 	c.SetFaceDirection(spriteData.FacingDirection)
 	c.SetFrameRate(spriteData.FrameRate)
+	c.SetDirectionResolver(isoDirectionResolver(cfg))
 	c.SetOwner(ic)
 	moveSkill := kitskills.NewIsoMovementSkill()
 	moveSkill.SetProjection(cfg.TileW, cfg.TileH, cfg.ScaleOr1())
@@ -63,6 +66,24 @@ func NewIsoCharacter(
 	c.AddSkill(moveSkill)
 
 	return ic, nil
+}
+
+// isoDirectionResolver maps the character's movement to one of the eight
+// screen facings. World velocity is projected to screen space first, so the
+// sprite the player sees matches the way the sprite moves on the diamond grid.
+// Acceleration is the fallback for the frames before physics sets a velocity.
+func isoDirectionResolver(cfg isometric.IsoConfig) func(*actors.Character) (animation.Direction8, bool) {
+	return func(c *actors.Character) (animation.Direction8, bool) {
+		vx, vy := c.Velocity()
+		if vx == 0 && vy == 0 {
+			vx, vy = c.Acceleration()
+		}
+		if vx == 0 && vy == 0 {
+			return animation.DirectionE, false
+		}
+		sx, sy := cfg.ScreenVectorFromWorld(float64(vx), float64(vy))
+		return animation.Direction8FromScreenVector(sx, sy)
+	}
 }
 
 // SetScreenSpeed overrides the iso movement speed with a fractional value in

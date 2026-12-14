@@ -108,15 +108,6 @@ type BeatemupPhaseScene struct {
 	// shadowDrawer overrides the shadow draw pass (used in tests to record draw order).
 	shadowDrawer func(screen *ebiten.Image, bodies []body.Collidable)
 
-	// SortBodies, when non-nil, replaces the default altitude-aware draw-order
-	// sort. Genres with a different depth model (isometric) install their own.
-	SortBodies func(in []body.Collidable) []body.Collidable
-
-	// BeforeCameraUpdate, when non-nil, runs once per frame immediately before
-	// the camera advances. Genres whose camera follows a projected position
-	// (isometric) retarget the camera in screen space here.
-	BeforeCameraUpdate func()
-
 	// Debug hook invoked at the end of Draw.
 	debugDrawHook func(*ebiten.Image)
 
@@ -183,12 +174,8 @@ func (s *BeatemupPhaseScene) TilemapScene() *scene.TilemapScene {
 	return s.tilemapScene
 }
 
-// sortedBodies returns the draw-ordered body list, honouring the SortBodies
-// override when installed.
+// sortedBodies returns the body list in altitude-aware draw order.
 func (s *BeatemupPhaseScene) sortedBodies(in []body.Collidable) []body.Collidable {
-	if s.SortBodies != nil {
-		return s.SortBodies(in)
-	}
 	return draworder.SortByGroundYAltitude(in)
 }
 
@@ -552,9 +539,6 @@ func (s *BeatemupPhaseScene) fullUpdate() error {
 	}
 	if s.completionTrigger.Trigger() {
 		s.appCtx.CompleteCurrentPhase(transition.NewFader(0, config.Get().FadeVisibleDuration), true)
-	}
-	if s.BeforeCameraUpdate != nil {
-		s.BeforeCameraUpdate()
 	}
 	s.camera.Update()
 	if err := s.tilemapScene.BaseScene.Update(); err != nil {

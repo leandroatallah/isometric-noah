@@ -156,8 +156,36 @@ func (t *Tilemap) ImageOptions() *ebiten.DrawImageOptions {
 	return t.imageOptions
 }
 
+// objectWorldScale returns the factor that converts Tiled object-layer pixel
+// coordinates into engine world coordinates.
+//
+// Tiled's isometric object space is a square grid measured in tile heights:
+// one tile is Tileheight pixels on both axes. Engine world space gives a tile
+// its full Tilewidth on X and Tileheight on Y, so object X values and widths
+// must be multiplied by Tilewidth/Tileheight. Orthogonal maps already store
+// object pixels in world space, so they use a scale of 1.
+func (t *Tilemap) objectWorldScale() float64 {
+	if t == nil || t.Orientation != "isometric" || t.Tileheight <= 0 {
+		return 1
+	}
+	return float64(t.Tilewidth) / float64(t.Tileheight)
+}
+
+// objectToWorldPoint converts a Tiled object position to world coordinates.
+func (t *Tilemap) objectToWorldPoint(x, y float64) (wx, wy int) {
+	scale := t.objectWorldScale()
+	return int(math.Round(x * scale)), int(math.Round(y))
+}
+
+// objectToWorldRect converts a Tiled object rectangle to world coordinates.
+func (t *Tilemap) objectToWorldRect(x, y, width, height float64) (wx, wy, ww, wh int) {
+	scale := t.objectWorldScale()
+	return int(math.Round(x * scale)), int(math.Round(y)),
+		int(math.Round(width * scale)), int(math.Round(height))
+}
+
 // GetPlayerStartPosition searches for a layer named "PlayerStart" in the tilemap's object layers.
-// It assumes there is only one object in this layer and returns its x, y coordinates.
+// It assumes there is only one object in this layer and returns its world-space x, y coordinates.
 // The y coordinate is adjusted to account for the tilemap's rendering offset.
 func (t *Tilemap) GetPlayerStartPosition() (x, y int, found bool) {
 	if t == nil {
@@ -171,8 +199,7 @@ func (t *Tilemap) GetPlayerStartPosition() (x, y int, found bool) {
 	}
 
 	obj := layer.Objects[0]
-	px := int(math.Round(obj.X))
-	py := int(math.Round(obj.Y))
+	px, py := t.objectToWorldPoint(obj.X, obj.Y)
 
 	return px, py, true
 }
@@ -208,8 +235,7 @@ func (t *Tilemap) GetCameraStartPosition() (x, y int, found bool) {
 	}
 
 	obj := layer.Objects[0]
-	px := int(math.Round(obj.X))
-	py := int(math.Round(obj.Y))
+	px, py := t.objectToWorldPoint(obj.X, obj.Y)
 
 	return px, py, true
 }
@@ -251,15 +277,14 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 
 	itemCount := 0
 	for _, obj := range layer.Objects {
-		x16 := int(math.Round(obj.X))
-		yValue := obj.Y
+		x16, yValue := t.objectToWorldPoint(obj.X, obj.Y)
 
 		gid, _, _, _ := extractGIDAndFlags(obj.Gid)
 
 		if gid > 0 {
-			yValue -= (obj.Height * 1)
+			yValue -= int(math.Round(obj.Height))
 		}
-		y16 := int(math.Round(yValue))
+		y16 := yValue
 		if firstgid == 0 {
 			firstgid = gid
 			ts = t.findTileset(firstgid)
@@ -306,15 +331,14 @@ func (t *Tilemap) GetEnemiesPositionID() []*EnemyPosition {
 
 	enemyCount := 0
 	for _, obj := range layer.Objects {
-		x16 := int(math.Round(obj.X))
-		yValue := obj.Y
+		x16, yValue := t.objectToWorldPoint(obj.X, obj.Y)
 
 		gid, _, _, _ := extractGIDAndFlags(obj.Gid)
 
 		if gid > 0 {
-			yValue -= obj.Height
+			yValue -= int(math.Round(obj.Height))
 		}
-		y16 := int(math.Round(yValue))
+		y16 := yValue
 
 		var id, enemyType string
 		for _, p := range obj.Properties {
@@ -361,12 +385,11 @@ func (t *Tilemap) GetNpcsPositionID() []*NpcPosition {
 
 	npcCount := 0
 	for _, obj := range layer.Objects {
-		x16 := int(math.Round(obj.X))
-		yValue := obj.Y
+		x16, yValue := t.objectToWorldPoint(obj.X, obj.Y)
 		if obj.Gid > 0 {
-			yValue -= obj.Height
+			yValue -= int(math.Round(obj.Height))
 		}
-		y16 := int(math.Round(yValue))
+		y16 := yValue
 
 		var id, npcType string
 		for _, p := range obj.Properties {

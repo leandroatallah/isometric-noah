@@ -1,10 +1,13 @@
 package gameisometricphase
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/physics/space"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -42,6 +45,47 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 	if x != 8048 || y != 2112 {
 		t.Errorf("PlayerStart = (%d,%d); want (8048,2112)", x, y)
 	}
+}
+
+func TestDemoTilemapSpawnsDogNPC(t *testing.T) {
+	tm := loadDemoTilemap(t)
+	npcs := tm.GetNpcsPositionID()
+	if len(npcs) != 1 {
+		t.Fatalf("NPCs = %d; want 1", len(npcs))
+	}
+	dog := npcs[0]
+	if dog.NpcType != "DOG" {
+		t.Errorf("npc_type = %q; want DOG", dog.NpcType)
+	}
+	if dog.ID != "dog_0" {
+		t.Errorf("body_id = %q; want dog_0", dog.ID)
+	}
+	if dog.X != 8312 || dog.Y != 1984 {
+		t.Errorf("dog spawn = (%d,%d); want (8312,1984)", dog.X, dog.Y)
+	}
+}
+
+func TestDemoTilemapObstacleRectsAlignWithWalls(t *testing.T) {
+	tm := loadDemoTilemap(t)
+
+	sp := space.NewSpace()
+	tm.CreateCollisionBodies(sp, func(string) body.Touchable { return nil })
+
+	// Tiled authored the obstacle rectangles in its isometric pixel grid.
+	// After conversion, the one-tile rectangle drawn over the wall at tile
+	// (34,15) must land exactly on that world-space cell.
+	want := image.Rect(34*256, 15*128, 35*256, 16*128)
+	for _, b := range sp.Bodies() {
+		if !b.IsObstructive() {
+			continue
+		}
+		for _, r := range b.CollisionPosition() {
+			if r == want {
+				return
+			}
+		}
+	}
+	t.Fatalf("no obstacle body covers the wall cell %v; obstacles are not converted to world space", want)
 }
 
 func TestDemoTilemapExternalTilesetResolved(t *testing.T) {

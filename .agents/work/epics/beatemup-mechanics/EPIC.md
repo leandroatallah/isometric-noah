@@ -1,5 +1,10 @@
 # Epic: Beat-em-up Mechanics
 
+> **Status:** Framework foundation complete. The isometric scene composes this
+> genre's scene for physics, pause, sequences, and goals. Story `070` remains
+> parked; Isometric Noah work lives in the
+> [MVP epic](../isometric-noah/EPIC.md).
+
 ## Goal
 
 Extend the current 2D platformer engine into a hybrid 2.5D beat-em-up system while maintaining 100% compatibility with existing 2D side-scrolling levels.

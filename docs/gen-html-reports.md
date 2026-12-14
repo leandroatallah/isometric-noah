@@ -60,18 +60,24 @@ Generate a navigable documentation site:
 ```bash
 cat << 'EOF' | ./scripts/gen/cmd/domain-docs/domain-docs
 {
-  "title": "Firefly Engine Domain Model",
+  "title": "Isometric Noah Domain Model",
   "entries": [
     {
       "name": "Physics Engine",
       "slug": "physics",
-      "description": "Handles collision detection and body movement using fixed-point arithmetic.",
+      "description": "Handles world-space collision detection and body movement using fixed-point arithmetic.",
       "keytypes": ["Body", "Space", "Obstacle"]
+    },
+    {
+      "name": "Isometric Projection",
+      "slug": "isometric",
+      "description": "Projects flat world coordinates onto the diamond grid for rendering and pointer hit-testing.",
+      "keytypes": ["IsoConfig", "WorldToScreen", "ScreenToWorld", "IsoDepth"]
     },
     {
       "name": "Scene System",
       "slug": "scene",
-      "description": "Manages actor lifecycle and state transitions across game phases.",
+      "description": "Manages actor lifecycle, regions, and state transitions across game phases.",
       "keytypes": ["Scene", "Actor", "PhaseState"]
     }
   ]

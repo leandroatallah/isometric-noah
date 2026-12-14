@@ -48,19 +48,40 @@ for _, tt := range tests {
   - Multiple collidables in one space
   - Fast movement (skipping over thin walls)
 
-## 4. Scene Lifecycle
+## 4. Isometric Projection and Render Order
+
+Isometric rules are in [ADR-010](../docs/adr/ADR-010-isometric-projection.md).
+
+- Test `WorldToScreen` and `ScreenToWorld` as a round trip. The inverse is exact
+  for screen points that correspond to a world pixel; otherwise assert the
+  documented quantization.
+- Test the projection at tile boundaries: tile `(1,0)` and `(0,1)` must move in
+  opposite screen-X directions and the same screen-Y direction for a diamond
+  grid.
+- Test `IsoDepth(wx, wy)` ordering and `draworder.SortByIsoDepth` output. Lower
+  `wx + wy` draws first (behind).
+- Test altitude: increasing altitude decreases screen Y by
+  `altitude * ScaleOr1()`; it must not change world position.
+- Test `ScreenToWorld` pointer hit-testing separately from physics. Never assert
+  gameplay collision in projected coordinates.
+- Test `IsoConfig` variations (`TileW`, `TileH`, `OriginX`, `OriginY`, `Scale`);
+  no test or production path may assume the demo's 256×128 / 0.25 settings.
+- Tilemap projection installation must be idempotent for non-isometric or
+  already-configured maps.
+
+## 5. Scene Lifecycle
 
 - Test `OnStart()`, `Update()`, `Draw()`, `OnFinish()` in correct order.
 - Validate `NavigateTo` and `NavigateBack` using a mock `SceneManager`.
 
-## 5. Headless Ebitengine
+## 6. Headless Ebitengine
 
 - For tests requiring `ebiten.Image`: use `ebiten.NewImage(w, h)` in a headless environment.
 - Never use `ebiten.RunGame` or GPU-dependent calls in unit tests.
 - Avoid tests dependent on human interaction or specific frame timings; use `timing` package mocks.
 - No `time.Sleep` — use frame counters or virtual time.
 
-## 6. Internationalization (i18n)
+## 7. Internationalization (i18n)
 
 The `I18nManager` loads from `assets/lang/{langCode}.json`. Use `T(key, args...)`.
 
@@ -70,7 +91,7 @@ When testing i18n-dependent code:
 - Test formatting args: `T("key_with_%d", count)`.
 - Test missing language files (should return error from `Load()`).
 
-## 7. Determinism
+## 8. Determinism
 
 - Tests must be deterministic and non-flaky.
 - Never use real clocks or random seeds without explicit seeding.

@@ -31,7 +31,7 @@ func Setup(assets fs.FS) error {
 	// Basic Ebiten setup
 	ebiten.SetWindowSize(cfg.ScreenWidth*3, cfg.ScreenHeight*3)
 	ebiten.SetFullscreen(cfg.Fullscreen)
-	ebiten.SetWindowTitle("Ebitengine Boilerplate")
+	ebiten.SetWindowTitle("Isometric Noah")
 
 	// Initialize all systems and managers
 	audioManager := audio.NewAudioManager()
@@ -76,7 +76,7 @@ func Setup(assets fs.FS) error {
 	for _, p := range GetPhases() {
 		phaseManager.AddPhase(p)
 	}
-	phaseManager.SetCurrentPhase(1)
+	phaseManager.SetCurrentPhase(3)
 
 	appContext := &app.AppContext{
 		AudioManager:      audioManager,

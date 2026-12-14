@@ -130,6 +130,13 @@ func (c *BeatEmUpCharacter) LaneHalfWidth() int {
 	return space.DefaultLaneHalfWidth
 }
 
+// MovementTransitions exposes the shared beat-em-up ground/air state
+// transitions for character archetypes that reuse the beat-em-up movement
+// model without embedding BeatEmUpCharacter (for example IsoCharacter).
+func MovementTransitions(c *actors.Character) {
+	beatemupMovementTransitions(c)
+}
+
 func beatemupMovementTransitions(c *actors.Character) {
 	vx, vy := c.Velocity()
 	threshold := config.Get().Physics.DownwardGravity

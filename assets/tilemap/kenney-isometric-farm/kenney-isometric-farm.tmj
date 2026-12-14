@@ -5812,14 +5812,49 @@
    "objects": [
     {
      "height": 0,
-     "id": 1,
+     "id": 7,
      "name": "",
      "rotation": 0,
      "type": "",
      "visible": true,
      "width": 0,
-     "x": 8048,
+     "x": 4024,
      "y": 2112
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 12,
+   "name": "NPCs",
+   "objects": [
+    {
+     "height": 0,
+     "id": 8,
+     "name": "Dog",
+     "properties": [
+      {
+       "name": "body_id",
+       "type": "string",
+       "value": "dog_0"
+      },
+      {
+       "name": "npc_type",
+       "type": "string",
+       "value": "DOG"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4156,
+     "y": 1984
     }
    ],
    "opacity": 1,
@@ -5832,7 +5867,63 @@
    "draworder": "topdown",
    "id": 10,
    "name": "Obstacles",
-   "objects": [],
+   "objects": [
+    {
+     "height": 640,
+     "id": 1,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 128,
+     "x": 3584,
+     "y": 1792
+    },
+    {
+     "height": 0,
+     "id": 2,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4356.51127819549,
+     "y": 2723.18796992481
+    },
+    {
+     "height": 119.157894736842,
+     "id": 3,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 115.067669172933,
+     "x": 3724.93233082707,
+     "y": 1792
+    },
+    {
+     "height": 128,
+     "id": 5,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 128,
+     "x": 4352,
+     "y": 1920
+    },
+    {
+     "height": 0,
+     "id": 6,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4385.08270676692,
+     "y": 1605.8947368421
+    }
+   ],
    "opacity": 1,
    "type": "objectgroup",
    "visible": true,
@@ -5851,8 +5942,8 @@
    "y": 0
   }
  ],
- "nextlayerid": 12,
- "nextobjectid": 1,
+ "nextlayerid": 13,
+ "nextobjectid": 9,
  "orientation": "isometric",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

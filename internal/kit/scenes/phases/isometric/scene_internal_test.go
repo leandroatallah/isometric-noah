@@ -1,10 +1,14 @@
 package isometricphasescene
 
 import (
+	"image"
+	"math"
 	"testing"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func TestApplyIsoProjection(t *testing.T) {
@@ -50,4 +54,131 @@ func TestApplyIsoProjection(t *testing.T) {
 			t.Error("existing projection must be preserved")
 		}
 	})
+}
+
+func TestIsoPhaseScene_TriggerScreenFlashConsumedByDraw(t *testing.T) {
+	prev := *config.Get()
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 200})
+	defer config.Set(&prev)
+
+	scene := NewForTest(TestOptions{ScreenWidth: 320, ScreenHeight: 200})
+	scene.TriggerScreenFlash()
+	if scene.flashCount != 2 {
+		t.Fatalf("flashCount = %d; want 2", scene.flashCount)
+	}
+
+	scene.Draw(ebiten.NewImage(320, 200))
+
+	if scene.flashCount != 1 {
+		t.Errorf("flashCount after Draw = %d; want 1", scene.flashCount)
+	}
+}
+
+func TestProjectedCollisionEdgesUsesIsoProjection(t *testing.T) {
+	scene := NewForTest(TestOptions{
+		IsoConfig: isometrickit.IsoConfig{TileW: 64, TileH: 32},
+	})
+
+	rect := image.Rect(32, 32, 48, 48)
+	got := scene.projectedCollisionEdges(rect)
+
+	want := [][4]float64{
+		{-16, 24, -8, 28},
+		{-8, 28, -24, 36},
+		{-24, 36, -32, 32},
+		{-32, 32, -16, 24},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("edges = %d; want %d", len(got), len(want))
+	}
+	for i := range want {
+		for j := range want[i] {
+			if math.Abs(got[i][j]-want[i][j]) > 0.001 {
+				t.Fatalf("edge[%d][%d] = %.3f; want %.3f", i, j, got[i][j], want[i][j])
+			}
+		}
+	}
+}
+
+// TestScreenCollisionEdgesAppliesCameraTransform guards the debug boxes against
+// staying pinned to the screen when -cam-debug zooms or pans: every projected
+// edge must be run through the same camera transform used for the tilemap.
+func TestScreenCollisionEdgesAppliesCameraTransform(t *testing.T) {
+	const (
+		screenW = 320.0
+		screenH = 200.0
+		centerX = 160.0
+		centerY = 100.0
+		zoom    = 2.0
+	)
+
+	scene := NewForTest(TestOptions{
+		ScreenWidth:   screenW,
+		ScreenHeight:  screenH,
+		CameraCenterX: centerX,
+		CameraCenterY: centerY,
+		IsoConfig:     isometrickit.IsoConfig{TileW: 64, TileH: 32},
+	})
+	cam := scene.CameraForTest()
+	cam.DisableSmoothing()
+	cam.Kamera().ZoomFactor = zoom
+	cam.SetCenter(centerX, centerY)
+
+	rect := image.Rect(32, 32, 64, 64)
+	projected := scene.projectedCollisionEdges(rect)
+	got := scene.screenCollisionEdges(cam, rect)
+
+	cx, cy := cam.GetActualCenter()
+	screenCX := cam.Width() / 2
+	screenCY := cam.Height() / 2
+
+	if len(got) != len(projected) {
+		t.Fatalf("edges = %d; want %d", len(got), len(projected))
+	}
+	for i := range projected {
+		for j := 0; j < 4; j += 2 {
+			wx := projected[i][j]
+			wy := projected[i][j+1]
+			wantX := (wx-cx)*zoom + screenCX
+			wantY := (wy-cy)*zoom + screenCY
+			if math.Abs(got[i][j]-wantX) > 0.001 || math.Abs(got[i][j+1]-wantY) > 0.001 {
+				t.Fatalf("screen edge[%d] point = (%.2f,%.2f); want (%.2f,%.2f)",
+					i, got[i][j], got[i][j+1], wantX, wantY)
+			}
+		}
+	}
+}
+
+// TestScreenCollisionEdgesScaleWithZoom proves the debug boxes are not pinned
+// to a fixed screen rectangle: an increased zoom must scale the edges about the
+// camera center.
+func TestScreenCollisionEdgesScaleWithZoom(t *testing.T) {
+	scene := NewForTest(TestOptions{
+		ScreenWidth:   320,
+		ScreenHeight:  200,
+		CameraCenterX: 160,
+		CameraCenterY: 100,
+		IsoConfig:     isometrickit.IsoConfig{TileW: 64, TileH: 32},
+	})
+	cam := scene.CameraForTest()
+	cam.DisableSmoothing()
+	cam.SetCenter(160, 100)
+
+	rect := image.Rect(160, 100, 224, 132)
+
+	cam.Kamera().ZoomFactor = 1
+	cam.SetCenter(160, 100)
+	atOne := scene.screenCollisionEdges(cam, rect)
+	cam.Kamera().ZoomFactor = 2
+	cam.SetCenter(160, 100)
+	atTwo := scene.screenCollisionEdges(cam, rect)
+
+	for i := range atOne {
+		lenOne := math.Hypot(atOne[i][2]-atOne[i][0], atOne[i][3]-atOne[i][1])
+		lenTwo := math.Hypot(atTwo[i][2]-atTwo[i][0], atTwo[i][3]-atTwo[i][1])
+		if math.Abs(lenTwo-2*lenOne) > 0.001 {
+			t.Fatalf("edge[%d] length at zoom 2 = %.2f; want 2× zoom-1 length %.2f",
+				i, lenTwo, 2*lenOne)
+		}
+	}
 }

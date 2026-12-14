@@ -21,11 +21,13 @@ Use a **three-layer architecture**:
 - **`internal/engine/`**: Abstractions (contracts/interfaces) + minimal core systems (`app`, `entity`, `physics`, `scene`, `sequences`, `render`, `audio`, `input`, `data`). Nothing here should depend on genre-specific concepts.
 - **`internal/kit/`**: Genre-reusable concrete implementations that depend on `engine` contracts but are not game-specific. Includes:
   - `combat/` — weapon inventory, projectile lifecycle, melee controller, faction system.
-  - `skills/` — `JumpSkill`, `DashSkill`, `HorizontalMovementSkill`, `ShootingSkill`, and a JSON `FromConfig` factory.
-  - `actors/` — reusable actor trait compositions (`MeleeCharacter`, `ShooterCharacter`, `DeathBehavior`).
+  - `skills/` — `IsoMovementSkill`, `JumpSkill`, `DashSkill`, `HorizontalMovementSkill`, `ShootingSkill`, and a JSON `FromConfig` factory.
+  - `actors/` — reusable actor trait compositions (`MeleeCharacter`, `ShooterCharacter`, `DeathBehavior`) and the `isometric` actor archetype.
+  - `isometric/` — diamond-grid projection and depth math.
   - `states/` — genre-reusable state machine states.
+  - `scenes/phases/` — isometric, platformer, and beat-em-up phase scenes.
   - `ui/speech/` — `speech.Manager` dialogue implementation.
-- **`internal/game/`**: Project-specific concrete implementations (player, enemies, scenes, custom states, level-specific logic).
+- **`internal/game/`**: Project-specific concrete implementations (Noah, animals, companions, Ark, scenes, custom states, level-specific logic).
 
 ## Placement Rules
 

@@ -11,7 +11,7 @@
 Accepted
 
 ## Context
-Game physics requires sub-pixel precision for smooth movement and accurate collision detection. Using `float64` introduces floating-point rounding errors that accumulate over time and produce non-deterministic collision results. Integer arithmetic is deterministic and fast, but whole-pixel resolution is too coarse for smooth platformer movement.
+Game physics requires sub-pixel precision for smooth movement and accurate collision detection. Using `float64` introduces floating-point rounding errors that accumulate over time and produce non-deterministic collision results. Integer arithmetic is deterministic and fast, but whole-pixel resolution is too coarse for smooth movement and isometric rendering.
 
 ## Decision
 All body positions are stored as `x16`/`y16` integers scaled by a factor of 16 (one pixel = 16 units). The `fp16` package provides two helpers: `To16(v int) int` (multiply by 16) and `From16(v int) int` (divide by 16). `Body.SetPosition` converts to x16 on write; `Body.Position()` converts back to pixels on read.

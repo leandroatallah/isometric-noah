@@ -90,6 +90,19 @@ func (c IsoConfig) ScreenToWorld(sx, sy int) (wx, wy int) {
 	return int(math.Round(u * float64(c.TileW))), int(math.Round(v * float64(c.TileH)))
 }
 
+// ScreenVectorFromWorld returns the screen-space direction of a world-space
+// vector (wx, wy). Screen X grows to the right and screen Y grows downward.
+// The origin and the scale shift and resize the result but never change its
+// direction, so they are ignored.
+func (c IsoConfig) ScreenVectorFromWorld(wx, wy float64) (sx, sy float64) {
+	if c.TileW == 0 || c.TileH == 0 {
+		return wx, wy
+	}
+	u := wx / float64(c.TileW)
+	v := wy / float64(c.TileH)
+	return (u - v) * float64(c.TileW) / 2, (u + v) * float64(c.TileH) / 2
+}
+
 // IsoDepth returns the painter's-algorithm sort key for an entity at world
 // position (wx, wy). Entities with a lower key are drawn first (behind).
 //

@@ -148,6 +148,49 @@ func TestParseToImage_IsoBranch(t *testing.T) {
 	}
 }
 
+// TestIsoTileImageOriginAnchorsToProjectedCell pins the Tiled tile-image
+// anchoring contract: the image is placed half a tile left of the cell's
+// coordinate, so its top vertex and bottom edge line up with the world-space
+// projection of the cell. Actors and collision debug boxes are projected with
+// that same formula, so this is what keeps tiles, sprites, and boxes together.
+func TestIsoTileImageOriginAnchorsToProjectedCell(t *testing.T) {
+	proj := IsoProjection{TileW: 256, TileH: 128}
+	halfW := float64(proj.TileW) / 2
+	halfH := float64(proj.TileH) / 2
+
+	cases := []struct {
+		name               string
+		tileX, tileY, imgH int
+		wantLeft, wantTop  float64
+	}{
+		{name: "origin", tileX: 0, tileY: 0, imgH: 128, wantLeft: -128, wantTop: 0},
+		{name: "crate", tileX: 34, tileY: 15, imgH: 512, wantLeft: 2304, wantTop: 2752},
+		{name: "wall", tileX: 29, tileY: 16, imgH: 512, wantLeft: 1536, wantTop: 2496},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			left, top := isoTileImageOrigin(proj, tc.tileX, tc.tileY, tc.imgH, 0, 0)
+			if left != tc.wantLeft || top != tc.wantTop {
+				t.Fatalf("origin = (%.0f,%.0f); want (%.0f,%.0f)",
+					left, top, tc.wantLeft, tc.wantTop)
+			}
+
+			// The image's top vertex must equal the projected cell's top vertex.
+			cellTopX := float64(tc.tileX-tc.tileY) * halfW
+			if got := left + halfW; got != cellTopX {
+				t.Errorf("image top vertex x = %.0f; want cell top vertex %.0f", got, cellTopX)
+			}
+
+			// The image's bottom edge must equal the projected cell's bottom.
+			cellBottomY := float64(tc.tileX+tc.tileY)*halfH + float64(proj.TileH)
+			if got := top + float64(tc.imgH); got != cellBottomY {
+				t.Errorf("image bottom y = %.0f; want cell bottom %.0f", got, cellBottomY)
+			}
+		})
+	}
+}
+
 func TestParseToImage_OrthogonalUnchanged(t *testing.T) {
 	// A tilemap with no Orientation set must still work (orthogonal path).
 	tsImg := ebiten.NewImage(16, 16)

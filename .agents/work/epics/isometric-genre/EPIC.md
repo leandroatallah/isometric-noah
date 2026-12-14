@@ -1,5 +1,8 @@
 # Epic: Isometric Genre
 
+> **Status:** Foundation complete. Game-specific work now lives in the
+> [Isometric Noah — MVP](../isometric-noah/EPIC.md) epic.
+
 ## Goal
 
 Add a 2D classic diamond-grid isometric genre to the framework, following the

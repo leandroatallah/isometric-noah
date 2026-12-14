@@ -1,0 +1,85 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 24
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/dog/dog-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -36,
+            "y": 0,
+            "width": 96,
+            "height": 48
+          }
+        ],
+        "directions": {
+          "se": { "path": "assets/images/dog/dog-idle-se.png" },
+          "s": { "path": "assets/images/dog/dog-idle-s.png" },
+          "ne": { "path": "assets/images/dog/dog-idle-ne.png" },
+          "n": { "path": "assets/images/dog/dog-idle-n.png" }
+        }
+      },
+      "walk": {
+        "path": "assets/images/dog/dog-walk.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -36,
+            "y": 0,
+            "width": 96,
+            "height": 48
+          }
+        ],
+        "directions": {
+          "se": { "path": "assets/images/dog/dog-walk-se.png" },
+          "s": { "path": "assets/images/dog/dog-walk-s.png" },
+          "ne": { "path": "assets/images/dog/dog-walk-ne.png" },
+          "n": { "path": "assets/images/dog/dog-walk-n.png" }
+        }
+      },
+      "hurt": {
+        "path": "assets/images/dog/dog-hurt.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -36,
+            "y": 0,
+            "width": 96,
+            "height": 48
+          }
+        ]
+      },
+      "die": {
+        "path": "assets/images/dog/dog-die.png",
+        "loop": false,
+        "collision_rect": [
+          {
+            "x": -36,
+            "y": 0,
+            "width": 96,
+            "height": 48
+          }
+        ]
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 6,
+    "skills": {
+      "movement": {
+        "enabled": true,
+        "mode": "eight_dir"
+      }
+    }
+  },
+  "stats": {
+    "health": 3,
+    "speed": 3,
+    "max_speed": 3
+  }
+}

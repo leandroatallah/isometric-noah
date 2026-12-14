@@ -2,7 +2,7 @@
 
 **Request:** Drag-and-drop mechanic for card-game interactions (LoR / Slay the Spire style) plus reusable interactive UI widgets (buttons, menus).
 **Done Gate:** Story `078-card-game-demo-scene` — minimal playable card scene with Hand, Board drop zone, and a clickable button.
-**Epic:** `card-ui` (own epic, unrelated to active `beatemup-mechanics`).
+**Epic:** `card-ui` (deferred sample; unrelated to the active `isometric-noah` epic).
 
 ## Context
 

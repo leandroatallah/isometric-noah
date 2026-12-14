@@ -37,7 +37,7 @@ During projectile implementation, we discovered:
 ### Positive
 - Smaller integer values (easier to debug)
 - Less risk of overflow with 32-bit integers
-- Sufficient precision for pixel-perfect platformer physics
+- Sufficient precision for pixel-perfect movement and collision in all genres, including isometric
 
 ### Negative
 - Misleading name "fp16" suggests 16-bit fixed-point (65536 scale)

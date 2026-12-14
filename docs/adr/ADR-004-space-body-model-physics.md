@@ -11,7 +11,7 @@
 Accepted
 
 ## Context
-A monolithic physics object that owns position, collision, and movement logic becomes hard to test and reuse. Movement rules differ significantly between game types (top-down vs. platformer), and collision resolution must be independent of how an entity moves. Mixing these concerns forces every test to construct a full physics object even when only one aspect is under test.
+A monolithic physics object that owns position, collision, and movement logic becomes hard to test and reuse. Movement rules differ significantly between game types (top-down, platformer, beat-em-up, isometric), and collision resolution must be independent of how an entity moves. Mixing these concerns forces every test to construct a full physics object even when only one aspect is under test.
 
 ## Decision
 Physics is split into three distinct layers:

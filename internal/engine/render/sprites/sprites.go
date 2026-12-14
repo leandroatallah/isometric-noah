@@ -14,6 +14,28 @@ import (
 type Sprite struct {
 	Image *ebiten.Image
 	Loop  bool
+	// Directions holds one optional sheet per facing, keyed by the 8-way
+	// facing. A state with no directional sheets draws Image for every
+	// facing.
+	Directions map[animation.Direction8]*Sprite
+}
+
+// Directional returns the sheet to draw for facing d, and whether it must be
+// drawn flipped horizontally. It prefers the exact facing sheet, then the
+// mirror facing sheet, and finally the base sheet. ok reports whether a
+// directional sheet was used, so callers can keep the legacy single-sheet
+// facing flip when it was not.
+func (s *Sprite) Directional(d animation.Direction8) (sprite *Sprite, mirrored, ok bool) {
+	if s == nil || len(s.Directions) == 0 {
+		return s, false, false
+	}
+	if sub, found := s.Directions[d]; found {
+		return sub, false, true
+	}
+	if sub, found := s.Directions[d.Mirror()]; found {
+		return sub, true, true
+	}
+	return s, d.FacesWest(), false
 }
 
 type SpriteEntity struct {

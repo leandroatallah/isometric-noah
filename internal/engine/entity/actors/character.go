@@ -39,7 +39,11 @@ type Character struct {
 	movementModel        physicsmovement.MovementModel // platform physics model
 	movementBlockers     int                           // reference-counted movement lock
 	invulnerabilityTimer int                           // frames remaining of post-hurt invulnerability
-	imageOptions         *ebiten.DrawImageOptions
+
+	direction         animation.Direction8                          // current 8-way facing
+	hasDirection      bool                                          // true once a facing has been resolved
+	directionResolver func(*Character) (animation.Direction8, bool) // optional per-frame facing source
+	imageOptions      *ebiten.DrawImageOptions
 
 	faction contractscombat.Faction // faction for damage resolution; default FactionNeutral
 
@@ -294,6 +298,9 @@ func (c *Character) Update(space body.BodiesSpace) error {
 	// Update physics and apply movement
 	c.UpdateMovement(space)
 
+	// Resolve the facing after movement so the sprite matches this frame's motion.
+	c.updateDirection()
+
 	c.handleState()
 
 	if debug.Enabled("player_state") {
@@ -317,12 +324,12 @@ func (c *Character) UpdateImageOptions() {
 	}
 	c.imageOptions.GeoM.Reset()
 
-	sprite := c.GetSpriteByState(c.state.State())
+	sprite, mirrored, directional := c.SpriteForState(c.state.State())
 	if sprite == nil || sprite.Image == nil {
-		sprite = c.GetSpriteByState(Idle)
+		sprite, mirrored, directional = c.SpriteForState(Idle)
 	}
 	if sprite == nil || sprite.Image == nil {
-		sprite = c.GetFirstSprite()
+		sprite, mirrored, directional = c.GetFirstSprite(), false, false
 	}
 
 	if sprite == nil || sprite.Image == nil {
@@ -336,10 +343,15 @@ func (c *Character) UpdateImageOptions() {
 	bodyHeight := float64(pos.Dy())
 	scale := c.Scale()
 
-	accX, _ := c.Acceleration()
 	fDirection := c.FaceDirection()
 
-	if accX > 0 {
+	if directional {
+		// The sheet already shows the facing, so flip only a borrowed mirror sheet.
+		fDirection = animation.FaceDirectionRight
+		if mirrored {
+			fDirection = animation.FaceDirectionLeft
+		}
+	} else if accX, _ := c.Acceleration(); accX > 0 {
 		fDirection = animation.FaceDirectionRight
 	} else if accX < 0 {
 		fDirection = animation.FaceDirectionLeft
@@ -487,10 +499,10 @@ func (c *Character) SetTouchable(t body.Touchable) {
 }
 
 func (c *Character) Image() *ebiten.Image {
-	sprite := c.GetSpriteByState(c.state.State())
+	sprite, _, _ := c.SpriteForState(c.state.State())
 	if sprite == nil || sprite.Image == nil {
 		// Try to fallback to idle sprite
-		sprite = c.GetSpriteByState(Idle)
+		sprite, _, _ = c.SpriteForState(Idle)
 	}
 	if sprite == nil || sprite.Image == nil {
 		sprite = c.GetFirstSprite()
@@ -512,6 +524,50 @@ func (c *Character) Image() *ebiten.Image {
 
 func (c *Character) ImageOptions() *ebiten.DrawImageOptions {
 	return c.imageOptions
+}
+
+// SetDirectionResolver installs a per-frame source for the 8-way facing. The
+// resolver returns false to keep the previous facing, e.g. while standing
+// still or when the actor is not moving.
+func (c *Character) SetDirectionResolver(resolve func(*Character) (animation.Direction8, bool)) {
+	c.directionResolver = resolve
+}
+
+// SetDirection fixes the 8-way facing and marks it resolved.
+func (c *Character) SetDirection(d animation.Direction8) {
+	c.direction = d
+	c.hasDirection = true
+}
+
+// Direction returns the current 8-way facing. ok is false until a facing has
+// been resolved, in which case the character keeps its single-sheet drawing.
+func (c *Character) Direction() (animation.Direction8, bool) {
+	return c.direction, c.hasDirection
+}
+
+// updateDirection polls the direction resolver, if any.
+func (c *Character) updateDirection() {
+	if c.directionResolver == nil {
+		return
+	}
+	if d, ok := c.directionResolver(c); ok {
+		c.SetDirection(d)
+	}
+}
+
+// SpriteForState returns the sheet to draw for state at the current facing and
+// whether it must be drawn mirrored. directional is true when a per-facing
+// sheet was used; false means the character draws its one sheet and the
+// acceleration flip applies.
+func (c *Character) SpriteForState(state ActorStateEnum) (sprite *sprites.Sprite, mirrored, directional bool) {
+	base := c.GetSpriteByState(state)
+	if base == nil {
+		return nil, false, false
+	}
+	if !c.hasDirection {
+		return base, false, false
+	}
+	return base.Directional(c.direction)
 }
 
 // BlockMovement increases the count of systems blocking movement.

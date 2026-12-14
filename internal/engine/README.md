@@ -1,6 +1,6 @@
 # Engine Module
 
-This module contains the core, reusable game engine components. It is designed to be game-agnostic and provides the fundamental building blocks for creating a 2D game.
+This module contains the core, reusable game engine components. It is designed to be game-agnostic and provides the fundamental building blocks for creating a 2D game. Isometric Noah's projection and genre assembly live in `internal/kit/`; the engine stays in flat world-space coordinates.
 
 > **Three-layer architecture:** `engine` (abstractions + core systems) ← `kit` (genre-reusable concrete implementations: combat, skills, actor archetypes, UI) ← `game` (project-specific code). See [ADR-006](../../docs/adr/ADR-006-engine-game-layer-separation.md).
 
@@ -33,7 +33,7 @@ This module contains the core, reusable game engine components. It is designed t
   - `animation_utils.go`: Helper functions for animation logic.
 - `physics/`: Implements the physics simulation.
   - `body/`: Defines physical body interfaces and implementations.
-  - `movement/`: Provides movement models (e.g., platformer physics). Includes one-way platform drop-through logic.
+  - `movement/`: Provides movement models (platformer, top-down, beat-em-up, and altitude-aware physics). Includes one-way platform drop-through logic.
   - `space/`: Handles collision detection and spatial partitioning.
   - `tween/`: Interpolation utilities.
     - `InOutSineTween`: Smooth `InOutSine` tween used by the dash deceleration.
@@ -83,3 +83,4 @@ Key non-obvious design choices are documented in [`docs/adr/`](../../docs/adr/):
 - [ADR-007](../../docs/adr/ADR-007-fp16-scale-factor.md) — FP16 scale factor is 16, not 65536
 - [ADR-008](../../docs/adr/ADR-008-state-contributor-pattern.md) — StateContributor hook for extensible state transitions
 - [ADR-009](../../docs/adr/ADR-009-per-actor-state-instance-override.md) — Per-actor state instance override for states requiring complex injection or shared identity across enums
+- [ADR-010](../../docs/adr/ADR-010-isometric-projection.md) — Isometric projection in kit, physics in flat world space

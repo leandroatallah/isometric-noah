@@ -4,6 +4,12 @@
 
 A multi-agent workflow for implementing features with formal specification and TDD. The spec is the source of truth — code is its expression.
 
+## Design Source
+
+Every feature must trace back to the game design in [`docs/GDD.md`](../docs/GDD.md)
+or to a documented decision in `docs/adr/`. If a request contradicts the GDD,
+raise the conflict before writing a spec.
+
 ## Entry Point
 
 Any feature request, task, or improvement idea. The pipeline starts from a human-readable description.
@@ -80,7 +86,7 @@ Add a `## Playtest` section so it's clear how to observe the story's behaviour a
 ```markdown
 ## Playtest
 
-**Standalone:** Yes — run `go run cmd/game/main.go`, [steps to reproduce].
+**Standalone:** Yes — run `go run main.go`, choose **Isometric Farm**, [steps to reproduce].
 
 -- or --
 

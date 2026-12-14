@@ -124,10 +124,12 @@ func TestIsoBounds_TallImageAndLayerOffset(t *testing.T) {
 	if !ok {
 		t.Fatal("isoBounds reported empty map")
 	}
-	// Cell top-left (0, 0); tall 96px image bottom-anchored: top = 32-96 = -64,
-	// then offset (10, 5) → left=10, top=-59, right=74, bottom=37.
-	if minX != 10 || minY != -59 || maxX != 74 || maxY != 37 {
-		t.Fatalf("bounds = (%d,%d,%d,%d); want (10,-59,74,37)", minX, minY, maxX, maxY)
+	// Cell top vertex (0, 0); the image is anchored half a tile left of the
+	// cell coordinate (-32), and the tall 96px image is bottom-anchored:
+	// top = 32-96 = -64. With offset (10, 5) → left=-22, top=-59, right=42,
+	// bottom=37.
+	if minX != -22 || minY != -59 || maxX != 42 || maxY != 37 {
+		t.Fatalf("bounds = (%d,%d,%d,%d); want (-22,-59,42,37)", minX, minY, maxX, maxY)
 	}
 }
 

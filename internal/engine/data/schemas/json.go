@@ -30,6 +30,13 @@ type SpriteOffset struct {
 	Y int `json:"y"`
 }
 
+// DirectionalAssetData overrides the sprite sheet of a state for one facing.
+// The key of the entry is the facing name: "e", "se", "s", "sw", "w",
+// "nw", "n" or "ne".
+type DirectionalAssetData struct {
+	Path string `json:"path"`
+}
+
 // AssetData holds information about a single asset, including its path and collision areas.
 type AssetData struct {
 	Path           string            `json:"path"`
@@ -38,6 +45,9 @@ type AssetData struct {
 	Loop           *bool             `json:"loop,omitempty"`
 	HitboxFrames   *HitboxFrameRange `json:"hitbox_frames,omitempty"`
 	RenderOffset   *SpriteOffset     `json:"render_offset,omitempty"`
+	// Directions holds one optional sheet per facing. A facing with no entry
+	// reuses its mirror facing flipped, then Path.
+	Directions map[string]DirectionalAssetData `json:"directions,omitempty"`
 }
 
 // MovementConfig defines horizontal movement parameters.

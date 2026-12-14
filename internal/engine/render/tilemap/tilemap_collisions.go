@@ -3,6 +3,7 @@ package tilemap
 import (
 	"fmt"
 	"log"
+	"math"
 	"strings"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
@@ -13,6 +14,7 @@ type LayerNameID int
 
 const (
 	ObstaclesLayer LayerNameID = iota
+	CollisionLayer
 	EnemiesLayer
 	ItemsLayer
 	PlayerStartLayer
@@ -24,10 +26,23 @@ const (
 //nolint:gochecknoglobals
 var LayerNameMap = map[string]LayerNameID{
 	"Obstacles":   ObstaclesLayer,
+	"Collision":   CollisionLayer,
 	"Enemies":     EnemiesLayer,
 	"Items":       ItemsLayer,
 	"PlayerStart": PlayerStartLayer,
 	"Endpoint":    EndpointLayer,
+}
+
+// isObstacleLayer reports whether a layer name marks blocking cells. Both the
+// legacy "Obstacles" convention and the more common Tiled "Collision" name are
+// accepted, case-insensitively.
+func isObstacleLayer(name string) bool {
+	name = strings.ToLower(name)
+	return strings.Contains(name, "obstacle") || strings.Contains(name, "collision")
+}
+
+func isEndpointLayer(name string) bool {
+	return strings.Contains(strings.ToLower(name), "endpoint")
 }
 
 func (t *Tilemap) CreateCollisionBodies(space body.BodiesSpace, endpointTriggerFactory func(id string) body.Touchable) {
@@ -36,11 +51,16 @@ func (t *Tilemap) CreateCollisionBodies(space body.BodiesSpace, endpointTriggerF
 
 	eventCount := 0
 	for _, layer := range t.Layers {
-		if !layer.Visible {
+		isEndpoint := isEndpointLayer(layer.Name)
+		isObstacles := isObstacleLayer(layer.Name)
+
+		// Collision layers are commonly hidden in Tiled so they do not render;
+		// visibility is a presentation concern and must not disable physics.
+		if !layer.Visible && !isObstacles {
 			continue
 		}
 
-		if strings.Contains(layer.Name, "Endpoint") {
+		if isEndpoint {
 			foundEndpoint = true
 			if layer.Type == "tilelayer" {
 				for i, tileID := range layer.Data {
@@ -110,7 +130,7 @@ func (t *Tilemap) CreateCollisionBodies(space body.BodiesSpace, endpointTriggerF
 			}
 		}
 
-		if strings.Contains(layer.Name, "Obstacles") {
+		if isObstacles {
 			foundObstacles = true
 			if layer.Type == "tilelayer" {
 				for i, tileID := range layer.Data {
@@ -150,16 +170,33 @@ func (t *Tilemap) CreateCollisionBodies(space body.BodiesSpace, endpointTriggerF
 }
 
 func (t *Tilemap) NewObstacleRect(obj *Obstacle, prefix string, isObstructive bool) *bodyphysics.ObstacleRect {
-	y := int(obj.Y)
+	x, y := t.objectToWorldPoint(obj.X, obj.Y)
+	width, height := int(math.Round(obj.Width)), int(math.Round(obj.Height))
+	if obj.Gid == 0 {
+		// Plain rectangle objects store their size in Tiled's isometric pixel
+		// grid, so the width needs the same X scaling as the position. Tile
+		// objects already carry their image size in screen pixels.
+		_, _, width, _ = t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+	}
 
-	rect := bodyphysics.NewRect(int(obj.X), y, int(obj.Width), int(obj.Height))
+	rect := bodyphysics.NewRect(x, y, width, height)
 	o := bodyphysics.NewObstacleRect(rect)
-	o.SetPosition(int(obj.X), y)
+	o.SetPosition(x, y)
 	var id string
 	for _, p := range obj.Properties {
 		if p.Name == "body_id" {
 			id = p.Value
 			break
+		}
+	}
+	if id == "" {
+		// The physics space keys bodies by ID, so every obstacle needs a
+		// distinct one. Tiled object IDs are unique per map; fall back to the
+		// converted position for hand-built maps without IDs.
+		if obj.Id != 0 {
+			id = fmt.Sprintf("%d", obj.Id)
+		} else {
+			id = fmt.Sprintf("%d_%d", x, y)
 		}
 	}
 	o.SetID(fmt.Sprintf("%v_%v", prefix, id))
