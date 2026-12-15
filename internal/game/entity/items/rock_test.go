@@ -4,7 +4,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
 	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
 )
@@ -34,6 +33,9 @@ func TestNewRockItem(t *testing.T) {
 	}
 	if rock.Materials() == nil {
 		t.Error("rock must get a material counter")
+	}
+	if got := rock.InteractionPrompt(); got != "Mine rock" {
+		t.Errorf("InteractionPrompt() = %q; want %q", got, "Mine rock")
 	}
 }
 
@@ -66,7 +68,7 @@ func TestRockItemSpriteSheetsMatchBodyRect(t *testing.T) {
 	}
 }
 
-func TestRockItemHitsChangeAspectAndGrantStone(t *testing.T) {
+func TestRockItemInteractHitsGrantStoneOnlyOnRemoval(t *testing.T) {
 	ctx := newTestCtx()
 	materials := NewMaterials()
 
@@ -79,97 +81,154 @@ func TestRockItemHitsChangeAspectAndGrantStone(t *testing.T) {
 	}
 
 	player := &mocks.MockActor{Id: "player"}
+	player.SetPosition(110, 110)
 	ctx.ActorManager.Register(player)
 
-	// First contact cracks the rock and collects one stone.
+	// Collision contact alone must not mine: harvesting uses the interact key.
 	rock.OnTouch(player)
+	if rock.Hits() != 0 {
+		t.Fatalf("hits = %d after collision touch; want 0", rock.Hits())
+	}
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d after collision touch; want 0", materials.Stone())
+	}
+
+	// First interact cracks the rock without granting stone.
+	rock.Interact(player)
 	if rock.Hits() != 1 {
-		t.Fatalf("hits = %d after one touch; want 1", rock.Hits())
+		t.Fatalf("hits = %d after one interact; want 1", rock.Hits())
 	}
 	if rock.State() != RockCracked {
 		t.Errorf("state = %v; want cracked", rock.State())
 	}
-	if materials.Stone() != RockStonePerHit {
-		t.Errorf("stone = %d after one hit; want %d", materials.Stone(), RockStonePerHit)
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d after first hit; want 0", materials.Stone())
 	}
 
-	// Touching again during the cooldown must not hit.
-	rock.OnTouch(player)
+	// Interacting again during the cooldown must not hit.
+	rock.Interact(player)
 	if rock.Hits() != 1 {
 		t.Errorf("hits = %d during cooldown; want 1", rock.Hits())
 	}
-	if materials.Stone() != RockStonePerHit {
-		t.Errorf("stone = %d during cooldown; want %d", materials.Stone(), RockStonePerHit)
-	}
 
-	// The second hit reduces the rock to its small stage.
+	// The second hit reduces the rock to its small stage; still no stone.
 	rock.cooldown = 0
-	rock.OnTouch(player)
+	rock.Interact(player)
 	if rock.Hits() != 2 {
-		t.Fatalf("hits = %d after two touches; want 2", rock.Hits())
+		t.Fatalf("hits = %d after two interacts; want 2", rock.Hits())
 	}
 	if rock.State() != RockReduced {
 		t.Errorf("state = %v; want reduced", rock.State())
 	}
-	if materials.Stone() != 2*RockStonePerHit {
-		t.Errorf("stone = %d after two hits; want %d", materials.Stone(), 2*RockStonePerHit)
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d after second hit; want 0", materials.Stone())
 	}
 
-	// The last hit breaks the rock and collects the final stone.
+	// The last hit breaks the rock, but stone waits until the rock is removed.
 	rock.cooldown = 0
-	rock.OnTouch(player)
+	rock.Interact(player)
 	if rock.Hits() != RockHitsNeeded {
 		t.Fatalf("hits = %d; want %d", rock.Hits(), RockHitsNeeded)
 	}
 	if rock.State() != RockBroken {
 		t.Errorf("state = %v; want broken", rock.State())
 	}
-	if materials.Stone() != RockHitsNeeded*RockStonePerHit {
-		t.Errorf("stone = %d; want %d", materials.Stone(), RockHitsNeeded*RockStonePerHit)
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d on break; want 0 until removal", materials.Stone())
+	}
+
+	// A broken rock ignores interact even after the cooldown ends.
+	rock.cooldown = 0
+	rock.Interact(player)
+	if rock.Hits() != RockHitsNeeded {
+		t.Errorf("hits = %d on a broken rock; want %d", rock.Hits(), RockHitsNeeded)
+	}
+
+	// The break sheet is 6 frames at frame rate 4, so 24 updates finish it.
+	for i := 0; i < 23; i++ {
+		if err := rock.Update(nil); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	if rock.IsRemoved() {
+		t.Fatal("rock must stay during its break animation")
+	}
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d during break animation; want 0", materials.Stone())
+	}
+
+	if err := rock.Update(nil); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if !rock.IsRemoved() {
+		t.Error("broken rock must remove itself after the break animation")
+	}
+	if materials.Stone() != RockStoneReward {
+		t.Errorf("stone = %d on removal; want %d", materials.Stone(), RockStoneReward)
+	}
+
+	// Further updates must not grant the reward again.
+	if err := rock.Update(nil); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if materials.Stone() != RockStoneReward {
+		t.Errorf("stone = %d after extra update; want %d", materials.Stone(), RockStoneReward)
 	}
 }
 
-func TestRockItemIgnoresOtherBodiesAndBrokenRocks(t *testing.T) {
+func TestRockItemInteractRequiresProximityAndLiveRock(t *testing.T) {
 	ctx := newTestCtx()
-	rock, err := NewRockItem(ctx, 100, 100, "rock-other", nil)
+	materials := NewMaterials()
+	rock, err := NewRockItem(ctx, 100, 100, "rock-other", materials)
 	if err != nil {
 		t.Fatalf("NewRockItem: %v", err)
 	}
 
 	player := &mocks.MockActor{Id: "player"}
-	ctx.ActorManager.Register(player)
-	other := &mocks.MockActor{Id: "cow"}
+	player.SetPosition(110, 110)
+	if !rock.CanInteract(player) {
+		t.Error("rock must be interactable when the player is adjacent")
+	}
 
-	rock.OnTouch(other)
+	far := &mocks.MockActor{Id: "far"}
+	far.SetPosition(2000, 2000)
+	if rock.CanInteract(far) {
+		t.Error("rock must not be interactable from far away")
+	}
+	rock.Interact(far)
 	if rock.Hits() != 0 {
-		t.Errorf("hits = %d after a non-player touch; want 0", rock.Hits())
+		t.Errorf("hits = %d after out-of-range interact; want 0", rock.Hits())
 	}
 
-	// A context without an actor manager must not panic.
-	bareCtx := &app.AppContext{Assets: os.DirFS(".")}
-	bare, err := NewRockItem(bareCtx, 0, 0, "rock-bare", nil)
-	if err != nil {
-		t.Fatalf("NewRockItem: %v", err)
+	if rock.CanInteract(nil) {
+		t.Error("rock must not be interactable with a nil player")
 	}
-	bare.OnTouch(player)
-	if bare.Hits() != 0 {
-		t.Errorf("hits = %d without an actor manager; want 0", bare.Hits())
-	}
+	rock.Interact(nil)
 
-	// A broken rock ignores contacts even after the cooldown ends.
+	// A broken rock ignores interaction.
 	rock.setState(RockBroken)
+	if rock.CanInteract(player) {
+		t.Error("broken rock must not be interactable")
+	}
 	rock.cooldown = 0
-	rock.OnTouch(player)
+	rock.Interact(player)
 	if rock.Hits() != 0 {
 		t.Errorf("hits = %d on a broken rock; want 0", rock.Hits())
 	}
 
-	// A removed rock ignores contacts.
-	rock.SetRemoved(true)
+	// A removed rock ignores interaction even if its state is reset.
 	rock.setState(items.Idle)
-	rock.OnTouch(player)
+	rock.SetRemoved(true)
+	if rock.CanInteract(player) {
+		t.Error("removed rock must not be interactable")
+	}
+	rock.cooldown = 0
+	rock.Interact(player)
 	if rock.Hits() != 0 {
 		t.Errorf("hits = %d after removal; want 0", rock.Hits())
+	}
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d from ignored interactions; want 0", materials.Stone())
 	}
 }
 

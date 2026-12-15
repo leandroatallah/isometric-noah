@@ -8,7 +8,6 @@ import (
 	"testing/fstest"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
-	gamesetup "github.com/boilerplate/ebiten-template/internal/game/app"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -33,9 +32,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 
-	// Initialize config
-	cfg := gamesetup.NewConfig()
-	config.Set(cfg)
+	// Initialize config for StatusBar/ResourcesHUD tests.
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 224})
 
 	os.Exit(m.Run())
 }

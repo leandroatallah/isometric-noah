@@ -17,9 +17,8 @@ const (
 	// TreeChopsNeeded is how many chops fell one tree.
 	TreeChopsNeeded = 3
 
-	// TreeChopCooldownFrames is the pause between two chops, in frames. The
-	// player keeps overlapping the trunk while walking into it, so the cooldown
-	// turns one collision into one chop.
+	// TreeChopCooldownFrames is the pause between two chops, in frames. It paces
+	// repeated interact presses so chopping a tree takes three deliberate hits.
 	TreeChopCooldownFrames = 20
 
 	// TreeWoodPerLog is the wood one felled tree gives.
@@ -50,9 +49,9 @@ func init() {
 // no input, never moves, and leaves the space when felled, so a map can hold
 // many of them without an actor state machine each.
 //
-// The player chops by walking into the trunk. Each chop shakes the tree; the
-// last chop fells it, grants wood to the shared Materials counter, and removes
-// the tree once the fall animation ends.
+// The player chops by pressing the interact key near the trunk. Each chop shakes
+// the tree; the last chop fells it, grants wood to the shared Materials counter,
+// and removes the tree once the fall animation ends.
 type TreeItem struct {
 	items.BaseItem
 
@@ -123,28 +122,25 @@ func (t *TreeItem) Update(space body.BodiesSpace) error {
 	return t.BaseItem.Update(space)
 }
 
-// OnTouch turns one player contact into one chop. Contacts during the cooldown
-// are ignored, so holding a direction into the trunk chops at a steady pace.
-func (t *TreeItem) OnTouch(other body.Collidable) {
+// CanInteract reports whether the player is close enough to chop the tree.
+func (t *TreeItem) CanInteract(player body.Collidable) bool {
 	if t.IsRemoved() || t.State() == Felled {
+		return false
+	}
+	return inInteractRange(t, player)
+}
+
+// Interact lands one chop when the player is in range and the cooldown is over.
+func (t *TreeItem) Interact(player body.Collidable) {
+	if !t.CanInteract(player) || t.cooldown > 0 {
 		return
 	}
-
-	ctx := t.TypedAppContext()
-	if ctx == nil || ctx.ActorManager == nil {
-		return
-	}
-
-	player, found := ctx.ActorManager.GetPlayer()
-	if !found || other.ID() != player.ID() {
-		return
-	}
-
-	if t.cooldown > 0 {
-		return
-	}
-
 	t.chop()
+}
+
+// InteractionPrompt returns the action label shown while the tree is in range.
+func (t *TreeItem) InteractionPrompt() string {
+	return "Chop tree"
 }
 
 // Chops returns how many chops the tree has taken.

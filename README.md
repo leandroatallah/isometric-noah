@@ -19,8 +19,11 @@ are functional; the first playable slice is being built story by story.
   map, placeholder Noah player sprites, and a dog NPC spawned from the Tiled
   `NPCs` layer that follows Noah.
 
-Noah movement and companion follow are wired. Harvesting, Ark construction,
-animal taming, and mount systems are planned in the
+Noah movement, companion follow, and key-action harvesting are wired: press
+`E` near a tree or rock to chop or mine it, and the top-left HUD tracks wood and
+stone. The target resource gets a highlight outline and a bottom-center action
+prompt. Rocks grant stone when they are removed. Ark construction, animal
+taming, and mount systems are planned in the
 [Isometric Noah epic](.agents/work/epics/isometric-noah/EPIC.md).
 
 ## Gameplay Loop
@@ -49,11 +52,12 @@ sector. There are no punishing Game Over screens.
 | Action | Current input |
 |---|---|
 | Move | `WASD` / arrow keys |
+| Interact / harvest | `E` |
 | Pause | `Esc` |
 | Debug overlay | `F1` |
 
-Jump, interact/use tool, and companion ability are part of the roadmap and are
-not wired into the demo yet.
+Jump and companion ability are part of the roadmap and are not wired into the
+demo yet.
 
 ## Getting Started
 

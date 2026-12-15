@@ -17,13 +17,12 @@ const (
 	// RockHitsNeeded is how many hits mine one rock.
 	RockHitsNeeded = 3
 
-	// RockHitCooldownFrames is the pause between two hits, in frames. The player
-	// keeps overlapping the rock while walking into it, so the cooldown turns
-	// one collision into one hit.
+	// RockHitCooldownFrames is the pause between two hits, in frames. It paces
+	// repeated interact presses so mining a rock takes three deliberate hits.
 	RockHitCooldownFrames = 20
 
-	// RockStonePerHit is the stone each mining hit adds.
-	RockStonePerHit = 1
+	// RockStoneReward is the stone granted when the broken rock is removed.
+	RockStoneReward = 1
 
 	// rockHitSound plays on every mining hit.
 	rockHitSound = "assets/audio/Hit_Enemy_02.ogg"
@@ -54,15 +53,17 @@ func init() {
 // no input, never moves, and leaves the space once broken, so a map can hold
 // many of them without an actor state machine each.
 //
-// The player mines by walking into the rock. Every hit collects stone and
+// The player mines by pressing the interact key near the rock. Every hit
 // changes the rock aspect from intact to cracked to reduced; the last hit
-// breaks it apart and removes it once the break animation ends.
+// breaks it apart, and the stone is granted when the break animation ends and
+// the rock is removed.
 type RockItem struct {
 	items.BaseItem
 
 	materials *Materials
 	hits      int
 	cooldown  int
+	rewarded  bool
 }
 
 // NewRockItem builds a rock from a Tiled Items layer spawn point. materials
@@ -116,41 +117,44 @@ func NewRockItem(
 	return rock, nil
 }
 
-// Update ticks the hit cooldown and removes the rock when the break ends.
+// Update ticks the hit cooldown, grants stone when the break ends, and removes
+// the rock.
 func (r *RockItem) Update(space body.BodiesSpace) error {
 	if r.cooldown > 0 {
 		r.cooldown--
 	}
 
-	if r.State() == RockBroken && r.IsAnimationFinished() {
+	if !r.IsRemoved() && r.State() == RockBroken && r.IsAnimationFinished() {
+		if !r.rewarded {
+			r.rewarded = true
+			r.materials.AddStone(RockStoneReward)
+		}
 		r.SetRemoved(true)
 	}
 
 	return r.BaseItem.Update(space)
 }
 
-// OnTouch turns one player contact into one hit. Contacts during the cooldown
-// are ignored, so holding a direction into the rock mines at a steady pace.
-func (r *RockItem) OnTouch(other body.Collidable) {
+// CanInteract reports whether the player is close enough to mine the rock.
+func (r *RockItem) CanInteract(player body.Collidable) bool {
 	if r.IsRemoved() || r.State() == RockBroken {
+		return false
+	}
+	return inInteractRange(r, player)
+}
+
+// Interact lands one mining hit when the player is in range and the cooldown is
+// over.
+func (r *RockItem) Interact(player body.Collidable) {
+	if !r.CanInteract(player) || r.cooldown > 0 {
 		return
 	}
-
-	ctx := r.TypedAppContext()
-	if ctx == nil || ctx.ActorManager == nil {
-		return
-	}
-
-	player, found := ctx.ActorManager.GetPlayer()
-	if !found || other.ID() != player.ID() {
-		return
-	}
-
-	if r.cooldown > 0 {
-		return
-	}
-
 	r.hit()
+}
+
+// InteractionPrompt returns the action label shown while the rock is in range.
+func (r *RockItem) InteractionPrompt() string {
+	return "Mine rock"
 }
 
 // Hits returns how many hits the rock has taken.
@@ -163,12 +167,11 @@ func (r *RockItem) Materials() *Materials {
 	return r.materials
 }
 
-// hit lands one mining hit: it collects stone and advances the rock aspect,
-// breaking the rock on the last hit.
+// hit lands one mining hit: it advances the rock aspect and breaks the rock on
+// the last hit. Stone is granted later, when the broken rock is removed.
 func (r *RockItem) hit() {
 	r.hits++
 	r.cooldown = RockHitCooldownFrames
-	r.materials.AddStone(RockStonePerHit)
 	r.playHitSound()
 
 	switch {

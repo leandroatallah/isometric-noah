@@ -51,6 +51,8 @@ type Options struct {
 	IsoConfig isometrickit.IsoConfig
 	// DebugDrawHook is called at the end of Draw when non-nil (optional).
 	DebugDrawHook func(*ebiten.Image)
+	// DrawOverlay renders HUD content in DrawOver when non-nil (optional).
+	DrawOverlay func(*ebiten.Image)
 	// RebootSceneType is the scene navigated to after the player dies.
 	RebootSceneType navigation.SceneType
 	// MenuSceneType is the scene navigated to when exiting to the main menu.
@@ -84,6 +86,7 @@ func NewWithOptions(opts Options) (*IsoPhaseScene, error) {
 	s.rebootScene = opts.RebootSceneType
 	s.menuScene = opts.MenuSceneType
 	s.debugDrawHook = opts.DebugDrawHook
+	s.overlayDrawHook = opts.DrawOverlay
 
 	p, err := opts.PlayerFactory(opts.Ctx)
 	if err != nil {

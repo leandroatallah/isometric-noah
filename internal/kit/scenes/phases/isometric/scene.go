@@ -89,6 +89,14 @@ type IsoPhaseScene struct {
 	// Debug hook invoked at the end of Draw.
 	debugDrawHook func(*ebiten.Image)
 
+	// overlayDrawHook renders game HUD/overlay content above the scene.
+	overlayDrawHook func(*ebiten.Image)
+
+	// interactHeld tracks the interact key for edge detection.
+	interactHeld bool
+	// interactTarget is the nearest eligible interactable for the current frame.
+	interactTarget Interactable
+
 	// flashCount tracks screen-flash frames.
 	flashCount int
 
@@ -481,6 +489,7 @@ func (s *IsoPhaseScene) Update() error {
 			continue
 		}
 	}
+	s.handleInteraction()
 	s.space.ProcessRemovals()
 	return nil
 }
@@ -561,6 +570,7 @@ func (s *IsoPhaseScene) fullUpdate() error {
 	if s.hasPlayer && s.player != nil {
 		space.ResolveCollisions(s.player)
 	}
+	s.handleInteraction()
 	space.ProcessRemovals()
 	return nil
 }
@@ -681,6 +691,7 @@ func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{0, 0, 0, 0xff})
 	if s.space != nil {
 		s.drawShadows(screen, s.space.Bodies())
+		s.drawInteractionOutline(screen)
 		for _, b := range draworder.SortByIsoDepth(s.space.Bodies()) {
 			s.drawBody(screen, b)
 		}
@@ -706,6 +717,7 @@ func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
 	space := s.space
 	if space != nil {
 		s.drawShadows(screen, space.Bodies())
+		s.drawInteractionOutline(screen)
 		for _, b := range draworder.SortByIsoDepth(space.Bodies()) {
 			s.drawBody(screen, b)
 		}
@@ -745,6 +757,9 @@ func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
 func (s *IsoPhaseScene) DrawOver(screen *ebiten.Image) {
 	if s.sequencePlayer != nil {
 		s.sequencePlayer.DrawOver(screen)
+	}
+	if s.overlayDrawHook != nil {
+		s.overlayDrawHook(screen)
 	}
 }
 

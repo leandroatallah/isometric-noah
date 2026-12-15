@@ -15,6 +15,7 @@ type PlayerCommands struct {
 	Cancel     bool
 	WeaponNext bool
 	WeaponPrev bool
+	Interact   bool
 }
 
 // ReadPlayerCommands returns the default keyboard mapping.
@@ -33,6 +34,7 @@ func ReadPlayerCommands() PlayerCommands {
 		Cancel:     isKeyPressed(ebiten.KeyEscape),
 		WeaponNext: isKeyPressed(ebiten.KeyE),
 		WeaponPrev: isKeyPressed(ebiten.KeyQ),
+		Interact:   isKeyPressed(ebiten.KeyE),
 	}
 }
 

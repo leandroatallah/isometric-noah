@@ -4,7 +4,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
 	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
 )
@@ -32,6 +31,9 @@ func TestNewTreeItem(t *testing.T) {
 	if tree.Materials() == nil {
 		t.Error("tree must get a material counter")
 	}
+	if got := tree.InteractionPrompt(); got != "Chop tree" {
+		t.Errorf("InteractionPrompt() = %q; want %q", got, "Chop tree")
+	}
 }
 
 func TestTreeItemSpriteSheetsMatchBodyRect(t *testing.T) {
@@ -58,7 +60,7 @@ func TestTreeItemSpriteSheetsMatchBodyRect(t *testing.T) {
 	}
 }
 
-func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
+func TestTreeItemInteractChopsFallsAndGrantsWood(t *testing.T) {
 	ctx := newTestCtx()
 	materials := NewMaterials()
 
@@ -68,12 +70,19 @@ func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
 	}
 
 	player := &mocks.MockActor{Id: "player"}
+	player.SetPosition(110, 110)
 	ctx.ActorManager.Register(player)
 
-	// First contact chops once and starts the shake.
+	// Collision contact alone must not chop: harvesting uses the interact key.
 	tree.OnTouch(player)
+	if tree.Chops() != 0 {
+		t.Fatalf("chops = %d after collision touch; want 0", tree.Chops())
+	}
+
+	// First interact chops once and starts the shake.
+	tree.Interact(player)
 	if tree.Chops() != 1 {
-		t.Fatalf("chops = %d after one touch; want 1", tree.Chops())
+		t.Fatalf("chops = %d after one interact; want 1", tree.Chops())
 	}
 	if tree.State() != Chopping {
 		t.Errorf("state = %v; want chopping", tree.State())
@@ -82,8 +91,8 @@ func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
 		t.Errorf("wood = %d after one chop; want 0", materials.Wood())
 	}
 
-	// Touching again during the cooldown must not chop.
-	tree.OnTouch(player)
+	// Interacting again during the cooldown must not chop.
+	tree.Interact(player)
 	if tree.Chops() != 1 {
 		t.Errorf("chops = %d during cooldown; want 1", tree.Chops())
 	}
@@ -91,7 +100,7 @@ func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
 	// Wait out the cooldown, then land the remaining chops.
 	for i := 1; i < TreeChopsNeeded; i++ {
 		tree.cooldown = 0
-		tree.OnTouch(player)
+		tree.Interact(player)
 	}
 
 	if tree.Chops() != TreeChopsNeeded {
@@ -105,7 +114,7 @@ func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
 	}
 }
 
-func TestTreeItemIgnoresOtherBodiesAndFelledTrees(t *testing.T) {
+func TestTreeItemInteractRequiresProximityAndLiveTree(t *testing.T) {
 	ctx := newTestCtx()
 	tree, err := NewTreeItem(ctx, 100, 100, "tree-other", nil)
 	if err != nil {
@@ -113,28 +122,32 @@ func TestTreeItemIgnoresOtherBodiesAndFelledTrees(t *testing.T) {
 	}
 
 	player := &mocks.MockActor{Id: "player"}
-	ctx.ActorManager.Register(player)
-	other := &mocks.MockActor{Id: "cow"}
+	player.SetPosition(110, 110)
+	if !tree.CanInteract(player) {
+		t.Error("tree must be interactable when the player is adjacent")
+	}
 
-	tree.OnTouch(other)
+	far := &mocks.MockActor{Id: "far"}
+	far.SetPosition(2000, 2000)
+	if tree.CanInteract(far) {
+		t.Error("tree must not be interactable from far away")
+	}
+	tree.Interact(far)
 	if tree.Chops() != 0 {
-		t.Errorf("chops = %d after a non-player touch; want 0", tree.Chops())
+		t.Errorf("chops = %d after out-of-range interact; want 0", tree.Chops())
 	}
 
-	// A context without an actor manager must not panic.
-	bareCtx := &app.AppContext{Assets: os.DirFS(".")}
-	bare, err := NewTreeItem(bareCtx, 0, 0, "tree-bare", nil)
-	if err != nil {
-		t.Fatalf("NewTreeItem: %v", err)
+	if tree.CanInteract(nil) {
+		t.Error("tree must not be interactable with a nil player")
 	}
-	bare.OnTouch(player)
-	if bare.Chops() != 0 {
-		t.Errorf("chops = %d without an actor manager; want 0", bare.Chops())
-	}
+	tree.Interact(nil)
 
-	// A removed tree ignores contacts.
+	// A removed tree ignores interaction.
 	tree.SetRemoved(true)
-	tree.OnTouch(player)
+	if tree.CanInteract(player) {
+		t.Error("removed tree must not be interactable")
+	}
+	tree.Interact(player)
 	if tree.Chops() != 0 {
 		t.Errorf("chops = %d after removal; want 0", tree.Chops())
 	}

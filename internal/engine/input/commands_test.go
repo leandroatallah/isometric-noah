@@ -108,6 +108,11 @@ func TestReadPlayerCommands(t *testing.T) {
 			want:     PlayerCommands{Confirm: true},
 		},
 		{
+			name:     "interact via KeyE",
+			stubKeys: map[ebiten.Key]bool{ebiten.KeyE: true},
+			want:     PlayerCommands{WeaponNext: true, Interact: true},
+		},
+		{
 			name:     "cancel",
 			stubKeys: map[ebiten.Key]bool{ebiten.KeyEscape: true},
 			want:     PlayerCommands{Cancel: true},

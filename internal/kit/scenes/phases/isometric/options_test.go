@@ -7,6 +7,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	isometricphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/isometric"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func TestNewWithOptions_RejectsNilPlayerFactory(t *testing.T) {
@@ -65,5 +66,24 @@ func TestNewWithOptions_BuildsSceneAndDefaultsConfig(t *testing.T) {
 	}
 	if got, want := s.IsoConfig(), isometrickit.DefaultIsoConfig(); got != want {
 		t.Errorf("IsoConfig = %+v; want default %+v", got, want)
+	}
+}
+
+func TestNewWithOptions_DrawOverCallsOverlayHook(t *testing.T) {
+	calls := 0
+	s, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
+		Ctx: &app.AppContext{},
+		PlayerFactory: func(*app.AppContext) (isometricphasescene.Player, error) {
+			return newMockIsoPlayer("p", 0, 0, isometrickit.DefaultIsoConfig()), nil
+		},
+		DrawOverlay: func(*ebiten.Image) { calls++ },
+	})
+	if err != nil {
+		t.Fatalf("NewWithOptions error: %v", err)
+	}
+
+	s.DrawOver(ebiten.NewImage(32, 32))
+	if calls != 1 {
+		t.Errorf("overlay calls = %d; want 1", calls)
 	}
 }
