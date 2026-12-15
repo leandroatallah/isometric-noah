@@ -58,6 +58,20 @@ func newTestDog(t *testing.T) *DogCompanion {
 	return dog
 }
 
+// relayTarget is a follow target that keeps a fixed world gap to the dog, so a
+// test can move the "player" closer and farther without guessing body sizes.
+type relayTarget struct {
+	dog *DogCompanion
+	gap int
+}
+
+func (t *relayTarget) GetPositionMin() (int, int) {
+	minX, minY := t.dog.GetPositionMin()
+	return minX, minY + t.gap
+}
+
+func (t *relayTarget) GetShape() body.Shape { return t.dog.GetShape() }
+
 func TestDogCompanionWalksTowardTarget(t *testing.T) {
 	dog := newTestDog(t)
 	// Target far to the south (world +Y) of the dog's spawn.
@@ -93,9 +107,125 @@ func TestDogCompanionWalksTowardTarget(t *testing.T) {
 	}
 }
 
+func TestDogCompanionWaitsWhilePlayerIsNear(t *testing.T) {
+	dog := newTestDog(t)
+	target := &relayTarget{dog: dog, gap: DogFollowStartRange - 1}
+	dog.SetTarget(func() (FollowTarget, bool) { return target, true })
+
+	world := newTestWorld()
+	for range 10 {
+		if err := dog.Update(world); err != nil {
+			t.Fatalf("dog.Update: %v", err)
+		}
+	}
+	if dog.Following() {
+		t.Error("Following() = true; want false while the player is near")
+	}
+	if vx, vy := dog.Velocity(); vx != 0 || vy != 0 {
+		t.Errorf("velocity = (%d,%d); want zero while the player is near", vx, vy)
+	}
+	if got := dog.State(); got != actors.Idle {
+		t.Errorf("state = %v; want Idle while the player is near", got)
+	}
+	if _, y := dog.GetPositionMin(); y != 240 {
+		t.Errorf("Y = %d; want the spawn 240 while the player is near", y)
+	}
+}
+
+func TestDogCompanionStartsWhenPlayerIsFar(t *testing.T) {
+	dog := newTestDog(t)
+	target := &relayTarget{dog: dog, gap: DogFollowStartRange + 100}
+	dog.SetTarget(func() (FollowTarget, bool) { return target, true })
+
+	world := newTestWorld()
+	if err := dog.Update(world); err != nil {
+		t.Fatalf("dog.Update: %v", err)
+	}
+	if !dog.Following() {
+		t.Error("Following() = false; want true when the player is far")
+	}
+	if _, vy := dog.Velocity(); vy <= 0 {
+		t.Errorf("velocity Y = %d; want motion toward the far player", vy)
+	}
+}
+
+func TestDogCompanionRepeatsTheFollow(t *testing.T) {
+	dog := newTestDog(t)
+	target := &relayTarget{dog: dog, gap: DogFollowStartRange + 200}
+	dog.SetTarget(func() (FollowTarget, bool) { return target, true })
+
+	world := newTestWorld()
+	update := func() {
+		t.Helper()
+		if err := dog.Update(world); err != nil {
+			t.Fatalf("dog.Update: %v", err)
+		}
+	}
+
+	// Round one: the player walks away, the dog follows, then it stops.
+	update()
+	if !dog.Following() {
+		t.Fatal("round 1: Following() = false; want true with a far player")
+	}
+	target.gap = DogFollowStopRange - 10
+	update()
+	if dog.Following() {
+		t.Error("round 1: Following() = true; want false once the player is close")
+	}
+	if vx, vy := dog.Velocity(); vx != 0 || vy != 0 {
+		t.Errorf("round 1: velocity = (%d,%d); want zero when the dog stops", vx, vy)
+	}
+	if got := dog.State(); got != actors.Idle {
+		t.Errorf("round 1: state = %v; want Idle", got)
+	}
+
+	// A gap between the two ranges keeps the dog waiting.
+	target.gap = DogFollowStartRange - 1
+	update()
+	if dog.Following() {
+		t.Error("Following() = true; want false between the stop and start ranges")
+	}
+
+	// Round two: the same rule fires again.
+	target.gap = DogFollowStartRange + 200
+	update()
+	if !dog.Following() {
+		t.Error("round 2: Following() = false; want true with a far player")
+	}
+	target.gap = DogFollowStopRange - 10
+	update()
+	if dog.Following() {
+		t.Error("round 2: Following() = true; want false once the player is close")
+	}
+}
+
+func TestDogCompanionSetFollowRanges(t *testing.T) {
+	dog := newTestDog(t)
+
+	dog.SetFollowRanges(400, 120)
+	if start, stop := dog.FollowRanges(); start != 400 || stop != 120 {
+		t.Errorf("FollowRanges() = (%v,%v); want (400,120)", start, stop)
+	}
+
+	// Values that invert the leash or drop to zero restore the defaults.
+	for _, tc := range []struct{ start, stop float64 }{
+		{50, 100},
+		{0, 50},
+		{200, 0},
+		{-10, -10},
+	} {
+		dog.SetFollowRanges(tc.start, tc.stop)
+		start, stop := dog.FollowRanges()
+		if start != DogFollowStartRange || stop != DogFollowStopRange {
+			t.Errorf("SetFollowRanges(%v,%v) left (%v,%v); want the defaults",
+				tc.start, tc.stop, start, stop)
+		}
+	}
+}
+
 func TestDogCompanionStopsNearTarget(t *testing.T) {
 	dog := newTestDog(t)
-	// Target within DogFollowStopRange of the dog.
+	// Target well inside DogFollowStartRange, so the leash never fires.
 	dog.SetTarget(func() (FollowTarget, bool) {
 		minX, minY := dog.GetPositionMin()
 		return stubTarget{x: minX, y: minY + 8, w: 24, h: 24}, true

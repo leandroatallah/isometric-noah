@@ -80,5 +80,13 @@ The dog art is a side view that faces east, so `dog-idle.png` / `dog-walk.png`
 already are the `e` facing, and `w` is that sheet flipped. The dog needs its own
 `s` sheet because a side view is not a front view.
 
+Cow (32×32 cells, 6 walk frames, 4 idle frames):
+
+- `assets/images/cow/cow-{idle,walk}-{se,s,ne,n}.png` — done
+
+The cow follows the same rule as the dog: the base sheet is the east view, so
+`e` and `w` use `cow-idle.png` / `cow-walk.png`, and `s` has its own sheet.
+`cow-hurt.png` and `cow-die.png` stay single sheets.
+
 Until the files and the `directions` blocks exist, the actors keep their current
 single-sheet sprite.

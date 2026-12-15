@@ -5855,6 +5855,29 @@
      "width": 0,
      "x": 4156,
      "y": 1984
+    },
+    {
+     "height": 0,
+     "id": 13,
+     "name": "Cow",
+     "properties": [
+      {
+       "name": "body_id",
+       "type": "string",
+       "value": "cow_0"
+      },
+      {
+       "name": "npc_type",
+       "type": "string",
+       "value": "COW"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4220,
+     "y": 1920
     }
    ],
    "opacity": 1,
@@ -5940,10 +5963,166 @@
    "visible": true,
    "x": 0,
    "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 13,
+   "name": "Items",
+   "objects": [
+    {
+     "height": 0,
+     "id": 100,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 3950,
+     "y": 2260
+    },
+    {
+     "height": 0,
+     "id": 101,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4100,
+     "y": 2300
+    },
+    {
+     "height": 0,
+     "id": 102,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4250,
+     "y": 2340
+    },
+    {
+     "height": 0,
+     "id": 103,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4400,
+     "y": 2380
+    },
+    {
+     "height": 0,
+     "id": 104,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 3980,
+     "y": 2440
+    },
+    {
+     "height": 0,
+     "id": 105,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4130,
+     "y": 2480
+    },
+    {
+     "height": 0,
+     "id": 106,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4280,
+     "y": 2520
+    },
+    {
+     "height": 0,
+     "id": 107,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4430,
+     "y": 2560
+    },
+    {
+     "height": 0,
+     "id": 108,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4010,
+     "y": 2620
+    },
+    {
+     "height": 0,
+     "id": 109,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4160,
+     "y": 2660
+    },
+    {
+     "height": 0,
+     "id": 110,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4310,
+     "y": 2700
+    },
+    {
+     "height": 0,
+     "id": 111,
+     "name": "Tree",
+     "properties": [ { "name": "item_type", "type": "string", "value": "TREE" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4460,
+     "y": 2740
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
   }
  ],
- "nextlayerid": 13,
- "nextobjectid": 9,
+ "nextlayerid": 14,
+ "nextobjectid": 112,
  "orientation": "isometric",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

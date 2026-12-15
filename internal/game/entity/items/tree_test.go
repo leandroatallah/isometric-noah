@@ -1,0 +1,187 @@
+package gameitems
+
+import (
+	"os"
+	"testing"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/app"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
+	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
+)
+
+func TestNewTreeItem(t *testing.T) {
+	ctx := newTestCtx()
+
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-1", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+
+	if tree.ID() != "tree-1" {
+		t.Errorf("ID = %q; want tree-1", tree.ID())
+	}
+	if tree.State() != items.Idle {
+		t.Errorf("state = %v; want idle", tree.State())
+	}
+	if !tree.IsObstructive() {
+		t.Error("tree must block the path")
+	}
+	if tree.IsRemoved() {
+		t.Error("a new tree must not be removed")
+	}
+	if tree.Materials() == nil {
+		t.Error("tree must get a material counter")
+	}
+}
+
+func TestTreeItemSpriteSheetsMatchBodyRect(t *testing.T) {
+	ctx := newTestCtx()
+
+	tree, err := NewTreeItem(ctx, 0, 0, "tree-sheets", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+
+	width := tree.Position().Dx()
+	for name, state := range map[string]items.ItemStateEnum{
+		"idle": items.Idle,
+		"chop": Chopping,
+		"fall": Felled,
+	} {
+		sprite := tree.GetSpriteByState(state)
+		if sprite == nil || sprite.Image == nil {
+			t.Fatalf("%s sprite not loaded", name)
+		}
+		if got := sprite.Image.Bounds().Dx(); got%width != 0 {
+			t.Errorf("%s sheet width %d is not a multiple of the frame width %d", name, got, width)
+		}
+	}
+}
+
+func TestTreeItemChopsFallAndGrantWood(t *testing.T) {
+	ctx := newTestCtx()
+	materials := NewMaterials()
+
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-chop", materials)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+
+	player := &mocks.MockActor{Id: "player"}
+	ctx.ActorManager.Register(player)
+
+	// First contact chops once and starts the shake.
+	tree.OnTouch(player)
+	if tree.Chops() != 1 {
+		t.Fatalf("chops = %d after one touch; want 1", tree.Chops())
+	}
+	if tree.State() != Chopping {
+		t.Errorf("state = %v; want chopping", tree.State())
+	}
+	if materials.Wood() != 0 {
+		t.Errorf("wood = %d after one chop; want 0", materials.Wood())
+	}
+
+	// Touching again during the cooldown must not chop.
+	tree.OnTouch(player)
+	if tree.Chops() != 1 {
+		t.Errorf("chops = %d during cooldown; want 1", tree.Chops())
+	}
+
+	// Wait out the cooldown, then land the remaining chops.
+	for i := 1; i < TreeChopsNeeded; i++ {
+		tree.cooldown = 0
+		tree.OnTouch(player)
+	}
+
+	if tree.Chops() != TreeChopsNeeded {
+		t.Fatalf("chops = %d; want %d", tree.Chops(), TreeChopsNeeded)
+	}
+	if tree.State() != Felled {
+		t.Errorf("state = %v; want felled", tree.State())
+	}
+	if materials.Wood() != TreeWoodPerLog {
+		t.Errorf("wood = %d; want %d", materials.Wood(), TreeWoodPerLog)
+	}
+}
+
+func TestTreeItemIgnoresOtherBodiesAndFelledTrees(t *testing.T) {
+	ctx := newTestCtx()
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-other", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+
+	player := &mocks.MockActor{Id: "player"}
+	ctx.ActorManager.Register(player)
+	other := &mocks.MockActor{Id: "cow"}
+
+	tree.OnTouch(other)
+	if tree.Chops() != 0 {
+		t.Errorf("chops = %d after a non-player touch; want 0", tree.Chops())
+	}
+
+	// A context without an actor manager must not panic.
+	bareCtx := &app.AppContext{Assets: os.DirFS(".")}
+	bare, err := NewTreeItem(bareCtx, 0, 0, "tree-bare", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+	bare.OnTouch(player)
+	if bare.Chops() != 0 {
+		t.Errorf("chops = %d without an actor manager; want 0", bare.Chops())
+	}
+
+	// A removed tree ignores contacts.
+	tree.SetRemoved(true)
+	tree.OnTouch(player)
+	if tree.Chops() != 0 {
+		t.Errorf("chops = %d after removal; want 0", tree.Chops())
+	}
+}
+
+func TestTreeItemRemovesItselfWhenFallen(t *testing.T) {
+	ctx := newTestCtx()
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-fall", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+
+	tree.setState(Felled)
+
+	// The fall sheet is 6 frames at frame rate 4, so 24 updates finish it.
+	for i := 0; i < 24; i++ {
+		if err := tree.Update(nil); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	if !tree.IsRemoved() {
+		t.Error("fallen tree must remove itself")
+	}
+}
+
+func TestMaterialsCountsWood(t *testing.T) {
+	m := NewMaterials()
+	m.AddWood(2)
+	m.AddWood(0)
+	m.AddWood(-3)
+	if got := m.Wood(); got != 2 {
+		t.Errorf("Wood() = %d; want 2", got)
+	}
+
+	var nilMaterials *Materials
+	nilMaterials.AddWood(1)
+	if got := nilMaterials.Wood(); got != 0 {
+		t.Errorf("nil Wood() = %d; want 0", got)
+	}
+}
+
+func TestInitItemMapHasTree(t *testing.T) {
+	ctx := newTestCtx()
+	ctx.Assets = os.DirFS(".")
+
+	m := InitItemMap(ctx)
+	if _, ok := m[TreeType]; !ok {
+		t.Fatal("TreeType missing from ItemMap")
+	}
+}

@@ -1,0 +1,208 @@
+package gameitems
+
+import (
+	"fmt"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/app"
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/data/jsonutil"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
+)
+
+const (
+	// TreeSpritePath is the low-poly tree sprite definition.
+	TreeSpritePath = "assets/entities/items/tree.json"
+
+	// TreeChopsNeeded is how many chops fell one tree.
+	TreeChopsNeeded = 3
+
+	// TreeChopCooldownFrames is the pause between two chops, in frames. The
+	// player keeps overlapping the trunk while walking into it, so the cooldown
+	// turns one collision into one chop.
+	TreeChopCooldownFrames = 20
+
+	// TreeWoodPerLog is the wood one felled tree gives.
+	TreeWoodPerLog = 1
+
+	// treeChopSound plays on every chop.
+	treeChopSound = "assets/audio/Hit_Enemy_02.ogg"
+)
+
+// State enum: part of the game API, so resource checks can read it.
+//
+//nolint:gochecknoglobals
+var (
+	Chopping items.ItemStateEnum
+	Felled   items.ItemStateEnum
+)
+
+func init() {
+	Chopping = items.RegisterState("chopping", func(b items.BaseState) items.ItemState {
+		return &ChoppingState{BaseState: b}
+	})
+	Felled = items.RegisterState("felled", func(b items.BaseState) items.ItemState {
+		return &FelledState{BaseState: b}
+	})
+}
+
+// TreeItem is a harvestable low-poly tree. It is an item, not an NPC: it reads
+// no input, never moves, and leaves the space when felled, so a map can hold
+// many of them without an actor state machine each.
+//
+// The player chops by walking into the trunk. Each chop shakes the tree; the
+// last chop fells it, grants wood to the shared Materials counter, and removes
+// the tree once the fall animation ends.
+type TreeItem struct {
+	items.BaseItem
+
+	materials *Materials
+	chops     int
+	cooldown  int
+}
+
+// NewTreeItem builds a tree from a Tiled Items layer spawn point. materials may
+// be nil; the tree then gets a private counter, which is only useful in tests.
+func NewTreeItem(
+	ctx *app.AppContext,
+	x, y int,
+	id string,
+	materials *Materials,
+) (*TreeItem, error) {
+	spriteData, statData, err := jsonutil.ParseSpriteAndStats[items.StatData](ctx.Assets, TreeSpritePath)
+	if err != nil {
+		return nil, err
+	}
+
+	states := map[string]animation.SpriteState{
+		"chop": Chopping,
+		"fall": Felled,
+	}
+
+	base, err := CreateAnimatedItem(ctx.Assets, id, spriteData, states)
+	if err != nil {
+		return nil, err
+	}
+
+	tree := &TreeItem{
+		BaseItem:  *base,
+		materials: materials,
+	}
+	if tree.materials == nil {
+		tree.materials = NewMaterials()
+	}
+
+	tree.SetPosition(x, y)
+	tree.SetAppContext(ctx)
+	tree.SetOwner(tree)
+	// A tree blocks the path until it is felled.
+	tree.SetIsObstructive(true)
+
+	if err = SetItemBodies(tree, spriteData, states); err != nil {
+		return nil, fmt.Errorf("SetItemBodies: %w", err)
+	}
+	if err = SetItemStats(tree, statData); err != nil {
+		return nil, fmt.Errorf("SetItemStats: %w", err)
+	}
+
+	tree.RefreshCollisions()
+
+	return tree, nil
+}
+
+// Update ticks the chop cooldown and removes the tree when the fall ends.
+func (t *TreeItem) Update(space body.BodiesSpace) error {
+	if t.cooldown > 0 {
+		t.cooldown--
+	}
+
+	if t.State() == Felled && t.IsAnimationFinished() {
+		t.SetRemoved(true)
+	}
+
+	return t.BaseItem.Update(space)
+}
+
+// OnTouch turns one player contact into one chop. Contacts during the cooldown
+// are ignored, so holding a direction into the trunk chops at a steady pace.
+func (t *TreeItem) OnTouch(other body.Collidable) {
+	if t.IsRemoved() || t.State() == Felled {
+		return
+	}
+
+	ctx := t.TypedAppContext()
+	if ctx == nil || ctx.ActorManager == nil {
+		return
+	}
+
+	player, found := ctx.ActorManager.GetPlayer()
+	if !found || other.ID() != player.ID() {
+		return
+	}
+
+	if t.cooldown > 0 {
+		return
+	}
+
+	t.chop()
+}
+
+// Chops returns how many chops the tree has taken.
+func (t *TreeItem) Chops() int {
+	return t.chops
+}
+
+// Materials returns the counter this tree grants wood to.
+func (t *TreeItem) Materials() *Materials {
+	return t.materials
+}
+
+// chop lands one hit: it starts the shake and fells the tree on the last hit.
+func (t *TreeItem) chop() {
+	t.chops++
+	t.cooldown = TreeChopCooldownFrames
+	t.playChopSound()
+
+	if t.chops >= TreeChopsNeeded {
+		t.fell()
+		return
+	}
+
+	if t.State() != Chopping {
+		t.setState(Chopping)
+	}
+}
+
+// fell grants the wood and starts the fall animation.
+func (t *TreeItem) fell() {
+	t.materials.AddWood(TreeWoodPerLog)
+	t.setState(Felled)
+}
+
+func (t *TreeItem) setState(state items.ItemStateEnum) {
+	next, err := items.NewState(t, state)
+	if err != nil {
+		return
+	}
+	t.SetState(next)
+}
+
+func (t *TreeItem) playChopSound() {
+	ctx := t.TypedAppContext()
+	if ctx == nil || ctx.AudioManager == nil {
+		return
+	}
+	ctx.AudioManager.PlaySound(treeChopSound)
+}
+
+type ChoppingState struct {
+	items.BaseState
+}
+
+func (s *ChoppingState) OnStart() {}
+
+type FelledState struct {
+	items.BaseState
+}
+
+func (s *FelledState) OnStart() {}

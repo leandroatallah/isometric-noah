@@ -6,9 +6,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
 	"github.com/boilerplate/ebiten-template/internal/engine/physics/space"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
+	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -47,21 +51,81 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 	}
 }
 
-func TestDemoTilemapSpawnsDogNPC(t *testing.T) {
+func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	tm := loadDemoTilemap(t)
-	npcs := tm.GetNpcsPositionID()
-	if len(npcs) != 1 {
-		t.Fatalf("NPCs = %d; want 1", len(npcs))
+	positions := tm.GetNpcsPositionID()
+	if len(positions) != 2 {
+		t.Fatalf("NPCs = %d; want 2", len(positions))
 	}
-	dog := npcs[0]
-	if dog.NpcType != "DOG" {
-		t.Errorf("npc_type = %q; want DOG", dog.NpcType)
+
+	byType := map[string]*tilemap.NpcPosition{}
+	for _, n := range positions {
+		byType[n.NpcType] = n
+	}
+
+	dog, ok := byType["DOG"]
+	if !ok {
+		t.Fatal("no DOG npc in the map")
 	}
 	if dog.ID != "dog_0" {
-		t.Errorf("body_id = %q; want dog_0", dog.ID)
+		t.Errorf("dog body_id = %q; want dog_0", dog.ID)
 	}
 	if dog.X != 8312 || dog.Y != 1984 {
 		t.Errorf("dog spawn = (%d,%d); want (8312,1984)", dog.X, dog.Y)
+	}
+
+	cow, ok := byType["COW"]
+	if !ok {
+		t.Fatal("no COW npc in the map")
+	}
+	if cow.ID != "cow_0" {
+		t.Errorf("cow body_id = %q; want cow_0", cow.ID)
+	}
+	if cow.X != 8440 || cow.Y != 1920 {
+		t.Errorf("cow spawn = (%d,%d); want (8440,1920)", cow.X, cow.Y)
+	}
+}
+
+func TestDemoTilemapSpawnsTrees(t *testing.T) {
+	tm := loadDemoTilemap(t)
+	positions := tm.GetItemsPositionID()
+	if len(positions) != 12 {
+		t.Fatalf("items = %d; want 12 trees", len(positions))
+	}
+	for _, p := range positions {
+		if p.ItemType != "TREE" {
+			t.Errorf("item_type = %q; want TREE", p.ItemType)
+		}
+	}
+}
+
+// TestDemoTreesSpawnAsItems runs the real Tiled spawn path: every TREE object
+// on the Items layer must come out of the line item factory as a tree item.
+func TestDemoTreesSpawnAsItems(t *testing.T) {
+	tm := loadDemoTilemap(t)
+
+	ctx := &app.AppContext{
+		ActorManager: actors.NewManager(),
+		Assets:       os.DirFS(repoRoot()),
+	}
+	factory := items.NewItemFactory(gameitems.InitItemMapWithMaterials(ctx, gameitems.NewMaterials()))
+
+	positions := tm.GetItemsPositionID()
+	if len(positions) == 0 {
+		t.Fatal("no items on the demo map")
+	}
+	for _, p := range positions {
+		item, err := factory.Create(items.ItemType(p.ItemType), p.X, p.Y, p.ID)
+		if err != nil {
+			t.Fatalf("create %q at (%d,%d): %v", p.ItemType, p.X, p.Y, err)
+		}
+		tree, ok := item.(*gameitems.TreeItem)
+		if !ok {
+			t.Fatalf("%q spawned %T; want *gameitems.TreeItem", p.ItemType, item)
+		}
+		if !tree.IsObstructive() {
+			t.Errorf("tree %q must block the path", p.ID)
+		}
 	}
 }
 

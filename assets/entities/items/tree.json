@@ -1,0 +1,44 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 64
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/tree/tree-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 8,
+            "y": 44,
+            "width": 80,
+            "height": 40
+          }
+        ]
+      },
+      "chop": {
+        "path": "assets/images/tree/tree-chop.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 8,
+            "y": 44,
+            "width": 80,
+            "height": 40
+          }
+        ]
+      },
+      "fall": {
+        "path": "assets/images/tree/tree-fall.png",
+        "loop": false,
+        "collision_rect": []
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 4
+  },
+  "stats": {}
+}

@@ -285,11 +285,16 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 			yValue -= int(math.Round(obj.Height))
 		}
 		y16 := yValue
-		if firstgid == 0 {
-			firstgid = gid
-			ts = t.findTileset(firstgid)
+		// Point objects carry no gid, so there is no tileset to read an item
+		// type from. They must be typed by their item_type property.
+		itemType := ""
+		if gid > 0 {
+			if firstgid == 0 {
+				firstgid = gid
+				ts = t.findTileset(firstgid)
+			}
+			itemType = fmt.Sprintf("%d", tilesetSourceID(ts, gid))
 		}
-		itemType := fmt.Sprintf("%d", tilesetSourceID(ts, gid))
 		var id string
 		for _, p := range obj.Properties {
 			if p.Name == "body_id" {

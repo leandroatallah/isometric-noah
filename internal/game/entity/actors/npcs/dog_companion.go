@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
-	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
 	isoactor "github.com/boilerplate/ebiten-template/internal/kit/actors/isometric"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 )
@@ -15,8 +14,14 @@ const (
 	// up after it stopped to wait.
 	DogFollowSpeed = 1.7
 
-	// DogFollowStopRange is the world-pixel distance at which the dog stops
-	// walking, so it stands beside Noah instead of on top of him.
+	// DogFollowStartRange is the world-pixel gap between the dog and Noah at
+	// which the dog starts to walk. It works as a leash: the dog waits at its
+	// spot until Noah is this far away.
+	DogFollowStartRange = 160
+
+	// DogFollowStopRange is the world-pixel gap at which the dog stops walking,
+	// so it stands beside Noah instead of on top of him. It is smaller than
+	// DogFollowStartRange so the dog does not flicker near one threshold.
 	DogFollowStopRange = 72
 )
 
@@ -29,16 +34,19 @@ type FollowTarget interface {
 }
 
 // DogCompanion is the Noah companion dog. It is an isometric character that
-// walks toward a target actor. Steering sets the body velocity in world space
-// before the shared character update runs, so the movement transition handler
-// switches between Idle and Walking for us and the 8-way facing resolves from
-// the same velocity as the walk animation.
+// walks toward a target actor once the target gets far enough away. Steering
+// sets the body velocity in world space before the shared character update
+// runs, so the movement transition handler switches between Idle and Walking
+// for us and the 8-way facing resolves from the same velocity as the walk
+// animation.
 type DogCompanion struct {
 	*isoactor.IsoCharacter
-	cfg       isometrickit.IsoConfig
-	speed     float64
-	stopRange float64
-	target    func() (FollowTarget, bool)
+	cfg        isometrickit.IsoConfig
+	speed      float64
+	startRange float64
+	stopRange  float64
+	moving     bool
+	target     func() (FollowTarget, bool)
 }
 
 // Update steers toward the target, then advances the character.
@@ -75,22 +83,44 @@ func (d *DogCompanion) FollowSpeed() float64 {
 	return d.speed
 }
 
-// steer sets the body velocity toward the target, or stops the dog when there
-// is no target or the target is already close enough.
+// SetFollowRanges sets the world-pixel gaps that start and stop the follow and
+// clears the latch, so the dog waits for Noah to get away again. Values that
+// are not positive, or that invert the leash, restore the defaults.
+func (d *DogCompanion) SetFollowRanges(start, stop float64) {
+	if start <= 0 || stop <= 0 || start < stop {
+		start, stop = DogFollowStartRange, DogFollowStopRange
+	}
+	d.startRange = start
+	d.stopRange = stop
+	d.moving = false
+}
+
+// FollowRanges returns the world-pixel gaps that start and stop the follow.
+func (d *DogCompanion) FollowRanges() (start, stop float64) {
+	return d.startRange, d.stopRange
+}
+
+// Following reports whether the dog is walking toward the target now.
+func (d *DogCompanion) Following() bool {
+	return d.moving
+}
+
+// steer sets the body velocity toward the target while the leash says the dog
+// should walk, and stops it otherwise.
 func (d *DogCompanion) steer() {
 	if d.Immobile() {
-		d.halt()
+		d.stand()
 		return
 	}
 	target, ok := d.Target()
 	if !ok || target == nil {
-		d.halt()
+		d.stand()
 		return
 	}
 
 	dx, dy := d.gapTo(target)
-	if math.Hypot(dx, dy) <= d.stopRange {
-		d.halt()
+	if !d.updateFollowLatch(math.Hypot(dx, dy)) {
+		d.stand()
 		return
 	}
 
@@ -103,7 +133,7 @@ func (d *DogCompanion) steer() {
 		d.halt()
 		return
 	}
-	vx16, vy16 := d.worldVelocity(sx/mag*d.speed, sy/mag*d.speed)
+	vx16, vy16 := screenVelocityToWorld(d.cfg, sx/mag*d.speed, sy/mag*d.speed)
 	d.SetVelocity(vx16, vy16)
 }
 
@@ -113,6 +143,30 @@ func (d *DogCompanion) gapTo(target FollowTarget) (dx, dy float64) {
 	tx, ty := footAnchor(target)
 	ox, oy := footAnchor(d)
 	return float64(tx - ox), float64(ty - oy)
+}
+
+// updateFollowLatch applies the leash and returns true while the dog walks.
+// The walk starts when the gap reaches the start range and holds until the gap
+// closes to the stop range. The latch makes the rule repeat every time Noah
+// comes close and walks away again.
+func (d *DogCompanion) updateFollowLatch(gap float64) bool {
+	if d.moving {
+		if gap <= d.stopRange {
+			d.moving = false
+		}
+		return d.moving
+	}
+	if gap >= d.startRange {
+		d.moving = true
+	}
+	return d.moving
+}
+
+// stand clears the follow latch and the body motion, so the character falls
+// back to Idle.
+func (d *DogCompanion) stand() {
+	d.moving = false
+	d.halt()
 }
 
 // halt clears the body motion so the character falls back to Idle.
@@ -127,16 +181,4 @@ func footAnchor(t FollowTarget) (x, y int) {
 	minX, minY := t.GetPositionMin()
 	shape := t.GetShape()
 	return minX + shape.Width()/2, minY + shape.Height()
-}
-
-// worldVelocity converts a screen-space velocity in pixels per frame into a
-// world-space velocity in 1/16 px units. It inverts the projection the same way
-// IsoMovementSkill does, so both actors share one definition of pace.
-func (d *DogCompanion) worldVelocity(sx, sy float64) (vx16, vy16 int) {
-	scale := d.cfg.ScaleOr1()
-	aspect := float64(d.cfg.TileW) / float64(d.cfg.TileH)
-	wx := (sx + aspect*sy) / scale
-	wy := (sy - sx/aspect) / scale
-	unit := float64(fp16.To16(1))
-	return int(math.Round(wx * unit)), int(math.Round(wy * unit))
 }

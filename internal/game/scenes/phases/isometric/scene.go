@@ -7,8 +7,10 @@ import (
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors/npcs"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
 	enginescene "github.com/boilerplate/ebiten-template/internal/engine/scene"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
+	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	isometricphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/isometric"
@@ -30,6 +32,11 @@ func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseSc
 		IsoConfig:     IsoConfig,
 		InitActors: func(ts *enginescene.TilemapScene) {
 			if err := enginescene.InitNPCs(ts, npcs.NewNpcFactory(gamenpcs.InitIsometricNpcMap(ctx, IsoConfig))); err != nil {
+				log.Fatal(err)
+			}
+			// Items come from the Tiled "Items" layer. The map's trees spawn here
+			// and share one material counter.
+			if err := enginescene.InitItems(ts, items.NewItemFactory(gameitems.InitItemMap(ctx))); err != nil {
 				log.Fatal(err)
 			}
 		},

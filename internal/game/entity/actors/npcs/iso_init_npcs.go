@@ -15,8 +15,12 @@ import (
 const (
 	// DogNpcType is the Tiled npc_type value for the Noah companion dog.
 	DogNpcType npcs.NpcType = "DOG"
+	// CowNpcType is the Tiled npc_type value for the wandering farm cow.
+	CowNpcType npcs.NpcType = "COW"
 	// dogSprite is the placeholder dog sprite definition.
 	dogSprite = "assets/entities/npcs/dog.json"
+	// cowSprite is the placeholder cow sprite definition.
+	cowSprite = "assets/entities/npcs/cow.json"
 )
 
 // NewDogNPC builds the companion dog. The dog reads no input, so it drops the
@@ -73,6 +77,7 @@ func NewDogNPC(
 		IsoCharacter: dog,
 		cfg:          cfg,
 		speed:        DogFollowSpeed,
+		startRange:   DogFollowStartRange,
 		stopRange:    DogFollowStopRange,
 	}
 	if ctx.ActorManager != nil {
@@ -89,17 +94,25 @@ func NewDogNPC(
 }
 
 // InitIsometricNpcMap maps Tiled npc_type values to isometric NPC factories.
+// Each factory returns the actor interface, so one map can hold every NPC kind.
 func InitIsometricNpcMap(
 	ctx *app.AppContext,
 	cfg isometrickit.IsoConfig,
-) npcs.NpcMap[*DogCompanion] {
-	return map[npcs.NpcType]func(x, y int, id string) *DogCompanion{
-		DogNpcType: func(x, y int, id string) *DogCompanion {
+) npcs.NpcMap[actors.ActorEntity] {
+	return map[npcs.NpcType]func(x, y int, id string) actors.ActorEntity{
+		DogNpcType: func(x, y int, id string) actors.ActorEntity {
 			dog, err := NewDogNPC(ctx, cfg, x, y, id)
 			if err != nil {
 				log.Fatalf("create DOG npc: %v", err)
 			}
 			return dog
+		},
+		CowNpcType: func(x, y int, id string) actors.ActorEntity {
+			cow, err := NewCowNPC(ctx, cfg, x, y, id)
+			if err != nil {
+				log.Fatalf("create COW npc: %v", err)
+			}
+			return cow
 		},
 	}
 }

@@ -65,6 +65,14 @@ func TestNewDogNPC(t *testing.T) {
 	} else if b := dog.Image().Bounds(); b.Dx() != 24 || b.Dy() != 24 {
 		t.Errorf("dog frame = %dx%d; want 24x24", b.Dx(), b.Dy())
 	}
+	start, stop := dog.FollowRanges()
+	if start != DogFollowStartRange || stop != DogFollowStopRange {
+		t.Errorf("follow ranges = (%v,%v); want (%d,%d)", start, stop,
+			DogFollowStartRange, DogFollowStopRange)
+	}
+	if dog.Following() {
+		t.Error("Following() = true at spawn; want false until the player is far")
+	}
 
 	// With no player registered the dog has nothing to follow and must stay at
 	// its Tiled spawn position.
