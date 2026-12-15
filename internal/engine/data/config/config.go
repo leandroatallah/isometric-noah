@@ -47,14 +47,15 @@ type AppConfig struct {
 	MainFontFace  string
 	SmallFontFace string
 
-	CamDebug      bool
-	CollisionBox  bool
-	SequenceDebug bool
-	NoSound       bool
-	SkipIntro     bool
-	SkipSequences bool
-	Fullscreen    bool
-	Language      string
+	CamDebug        bool
+	IsoLinearFilter bool // isometric scenes use linear filtering instead of crisp nearest-neighbor
+	CollisionBox    bool
+	SequenceDebug   bool
+	NoSound         bool
+	SkipIntro       bool
+	SkipSequences   bool
+	Fullscreen      bool
+	Language        string
 
 	// DisableDebugHotkeys turns off all F-key debug handlers in the engine
 	// Update loop (F1 debug overlay, F2 phase overlay, F3 slow-mo, F4

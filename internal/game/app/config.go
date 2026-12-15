@@ -54,6 +54,7 @@ func NewConfig() *config.AppConfig {
 	}
 
 	flag.BoolVar(&cfg.CamDebug, "cam-debug", false, "Enable camera debug")
+	flag.BoolVar(&cfg.IsoLinearFilter, "iso-linear-filter", false, "Use linear filtering in isometric scenes (default: crisp nearest-neighbor)")
 	flag.BoolVar(&cfg.CollisionBox, "collision-box", false, "Enable collision box debug")
 	flag.BoolVar(&cfg.SequenceDebug, "sequence-debug", false, "Enable sequence step-through debug (Enter: next, Esc: end)")
 	flag.BoolVar(&cfg.NoSound, "no-sound", false, "Disable game sound")
@@ -77,6 +78,7 @@ func NewConfig() *config.AppConfig {
 func RegisterDebugFlags() {
 	c := config.Get()
 	debug.Register("cam_debug", &c.CamDebug)
+	debug.Register("iso_linear_filter", &c.IsoLinearFilter)
 	debug.Register("collision_box", &c.CollisionBox)
 	debug.Register("sequence_debug", &c.SequenceDebug)
 	debug.Register("slow_mo", &c.SlowMo)

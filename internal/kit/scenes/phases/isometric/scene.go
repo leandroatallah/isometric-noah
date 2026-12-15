@@ -619,11 +619,22 @@ func applyIsoProjection(tm *tilemap.Tilemap, cfg isometrickit.IsoConfig) bool {
 	tm.IsoProjection = isometrickit.NewTileProjection(cfg)
 	tm.ResetImage()
 	if opts := tm.ImageOptions(); opts != nil {
-		// The camera moves at sub-pixel offsets so diagonal scrolling is smooth;
-		// linear filtering prevents the pre-rendered map from snapping/shimmering.
-		opts.Filter = ebiten.FilterLinear
+		// Default is crisp nearest-neighbor. The iso_linear_filter debug flag
+		// swaps it for linear smoothing; the camera moves at sub-pixel offsets so
+		// diagonal scrolling is smoother at the cost of softened pixels.
+		opts.Filter = isoFilter()
 	}
 	return true
+}
+
+// isoFilter returns the filter used by isometric tilemap and sprite draws.
+// Default is nearest-neighbor for crisp pixels; the --iso-linear-filter debug
+// flag enables linear smoothing for sub-pixel camera motion.
+func isoFilter() ebiten.Filter {
+	if config.Get().IsoLinearFilter {
+		return ebiten.FilterLinear
+	}
+	return ebiten.FilterNearest
 }
 
 // fractionalScreenPlayer exposes sub-pixel projected positions.
@@ -685,8 +696,13 @@ func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
 
 func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{0, 0, 0, 0xff})
-	tilemapImg, _ := s.tilemapScene.Tilemap().Image(screen)
-	s.camera.Draw(tilemapImg, s.tilemapScene.Tilemap().ImageOptions(), screen)
+	tm := s.tilemapScene.Tilemap()
+	tilemapImg, _ := tm.Image(screen)
+	opts := tm.ImageOptions()
+	if opts != nil {
+		opts.Filter = isoFilter()
+	}
+	s.camera.Draw(tilemapImg, opts, screen)
 	space := s.space
 	if space != nil {
 		s.drawShadows(screen, space.Bodies())
@@ -847,9 +863,9 @@ func (s *IsoPhaseScene) drawProjected(screen *ebiten.Image, b body.Collidable, d
 	if opts == nil {
 		return
 	}
-	// Match the sub-pixel camera; nearest filtering would snap the sprite and
-	// make diagonal motion jitter.
-	opts.Filter = ebiten.FilterLinear
+	// Match the crisp nearest-neighbor default; the iso_linear_filter debug
+	// flag enables smoothing for sub-pixel camera motion.
+	opts.Filter = isoFilter()
 
 	// UpdateImageOptions anchored the sprite at GetPositionMin (ground minus
 	// altitude) in integer world pixels. Project the fractional ground anchor

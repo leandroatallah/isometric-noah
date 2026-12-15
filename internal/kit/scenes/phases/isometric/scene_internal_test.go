@@ -6,10 +6,82 @@ import (
 	"testing"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
+	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
 )
+
+func TestIsoFilterDefaultCrisp(t *testing.T) {
+	prev := *config.Get()
+	t.Cleanup(func() { config.Set(&prev) })
+
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 200})
+	live := config.Get()
+
+	if got := isoFilter(); got != ebiten.FilterNearest {
+		t.Fatalf("default isoFilter() = %v, want FilterNearest", got)
+	}
+
+	live.IsoLinearFilter = true
+	if got := isoFilter(); got != ebiten.FilterLinear {
+		t.Fatalf("toggled isoFilter() = %v, want FilterLinear", got)
+	}
+
+	live.IsoLinearFilter = false
+	if got := isoFilter(); got != ebiten.FilterNearest {
+		t.Fatalf("restored isoFilter() = %v, want FilterNearest", got)
+	}
+}
+
+type filterTestBody struct {
+	*bodyphysics.CollidableBody
+	img  *ebiten.Image
+	opts *ebiten.DrawImageOptions
+}
+
+func (b *filterTestBody) Image() *ebiten.Image                   { return b.img }
+func (b *filterTestBody) ImageOptions() *ebiten.DrawImageOptions { return b.opts }
+func (b *filterTestBody) UpdateImageOptions()                    {}
+
+func TestDrawProjectedAppliesFilterToggle(t *testing.T) {
+	prev := *config.Get()
+	t.Cleanup(func() { config.Set(&prev) })
+
+	cfg := &config.AppConfig{ScreenWidth: 320, ScreenHeight: 200}
+	config.Set(cfg)
+	live := config.Get()
+
+	scene := NewForTest(TestOptions{
+		ScreenWidth:   320,
+		ScreenHeight:  200,
+		CameraCenterX: 160,
+		CameraCenterY: 100,
+	})
+	b := &filterTestBody{
+		CollidableBody: bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, 16, 16)),
+		img:            ebiten.NewImage(16, 16),
+		opts:           &ebiten.DrawImageOptions{},
+	}
+	screen := ebiten.NewImage(320, 200)
+
+	scene.drawProjected(screen, b, b)
+	if b.opts.Filter != ebiten.FilterNearest {
+		t.Fatalf("default sprite filter = %v, want FilterNearest", b.opts.Filter)
+	}
+
+	live.IsoLinearFilter = true
+	scene.drawProjected(screen, b, b)
+	if b.opts.Filter != ebiten.FilterLinear {
+		t.Fatalf("toggled sprite filter = %v, want FilterLinear", b.opts.Filter)
+	}
+
+	live.IsoLinearFilter = false
+	scene.drawProjected(screen, b, b)
+	if b.opts.Filter != ebiten.FilterNearest {
+		t.Fatalf("restored sprite filter = %v, want FilterNearest", b.opts.Filter)
+	}
+}
 
 func TestApplyIsoProjection(t *testing.T) {
 	cfg := isometrickit.IsoConfig{TileW: 64, TileH: 32, OriginX: 5, OriginY: 7}
