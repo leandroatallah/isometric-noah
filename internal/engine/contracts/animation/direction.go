@@ -29,17 +29,27 @@ const (
 	DirectionNE
 )
 
-// direction8Names are the asset keys of each facing, in Direction8 order.
-// They are the JSON keys under "directions".
-var direction8Names = [8]string{"e", "se", "s", "sw", "w", "nw", "n", "ne"}
-
 // String returns the asset key of the facing: "e", "se", "s", "sw", "w",
-// "nw", "n" or "ne".
+// "nw", "n" or "ne". These are the JSON keys under "directions".
 func (d Direction8) String() string {
-	if int(d) < 0 || int(d) >= len(direction8Names) {
-		return direction8Names[DirectionE]
+	switch d {
+	case DirectionSE:
+		return "se"
+	case DirectionS:
+		return "s"
+	case DirectionSW:
+		return "sw"
+	case DirectionW:
+		return "w"
+	case DirectionNW:
+		return "nw"
+	case DirectionN:
+		return "n"
+	case DirectionNE:
+		return "ne"
+	default:
+		return "e"
 	}
-	return direction8Names[d]
 }
 
 // Mirror returns the facing across the vertical screen axis: E↔W, SE↔SW,
@@ -57,9 +67,9 @@ func (d Direction8) FacesWest() bool {
 // Direction8FromName parses an asset key ("e", "se", "s", "sw", "w", "nw",
 // "n", "ne"). The match ignores case.
 func Direction8FromName(name string) (Direction8, bool) {
-	for i, n := range direction8Names {
-		if strings.EqualFold(name, n) {
-			return Direction8(i), true
+	for d := DirectionE; d <= DirectionNE; d++ {
+		if strings.EqualFold(name, d.String()) {
+			return d, true
 		}
 	}
 	return DirectionE, false

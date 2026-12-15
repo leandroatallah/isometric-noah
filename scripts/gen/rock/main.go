@@ -96,7 +96,7 @@ func inside(t, a, b, c pt) bool {
 	d1, d2, d3 := cross(t, a, b), cross(t, b, c), cross(t, c, a)
 	neg := d1 < 0 || d2 < 0 || d3 < 0
 	pos := d1 > 0 || d2 > 0 || d3 > 0
-	return !(neg && pos)
+	return !neg || !pos
 }
 
 func drawFacet(img *image.RGBA, f facet) {

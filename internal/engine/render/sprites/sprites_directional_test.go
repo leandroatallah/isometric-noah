@@ -70,9 +70,9 @@ func TestSpriteDirectionalNilSprite(t *testing.T) {
 
 func TestGetSpritesFromAssets_Directions(t *testing.T) {
 	fsys := fstest.MapFS{
-		"walk.png":    {Data: pngBytes(t, 64, 32)},
-		"walk-e.png":  {Data: pngBytes(t, 64, 32)},
-		"walk-se.png": {Data: pngBytes(t, 64, 32)},
+		"walk.png":    {Data: pngBytes(t, 64)},
+		"walk-e.png":  {Data: pngBytes(t, 64)},
+		"walk-se.png": {Data: pngBytes(t, 64)},
 	}
 	assets := map[string]schemas.AssetData{
 		"walk": {
@@ -110,7 +110,7 @@ func TestGetSpritesFromAssets_Directions(t *testing.T) {
 }
 
 func TestGetSpritesFromAssets_UnknownDirection(t *testing.T) {
-	fsys := fstest.MapFS{"walk.png": {Data: pngBytes(t, 32, 32)}}
+	fsys := fstest.MapFS{"walk.png": {Data: pngBytes(t, 32)}}
 	assets := map[string]schemas.AssetData{
 		"walk": {
 			Path:       "walk.png",
@@ -124,10 +124,10 @@ func TestGetSpritesFromAssets_UnknownDirection(t *testing.T) {
 	}
 }
 
-func pngBytes(t *testing.T, w, h int) []byte {
+func pngBytes(t *testing.T, w int) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, w, 32))); err != nil {
 		t.Fatalf("encode png: %v", err)
 	}
 	return buf.Bytes()

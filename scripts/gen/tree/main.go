@@ -85,7 +85,7 @@ func inside(t pt, a, b, c pt) bool {
 	d3 := (t.x-a.x)*(c.y-a.y) - (c.x-a.x)*(t.y-a.y)
 	neg := d1 < 0 || d2 < 0 || d3 < 0
 	pos := d1 > 0 || d2 > 0 || d3 > 0
-	return !(neg && pos)
+	return !neg || !pos
 }
 
 func drawFacet(img *image.RGBA, f facet, deg float64) {

@@ -6,9 +6,6 @@ import (
 	isometricphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/isometric"
 )
 
-// demoPlayerSprite is the Noah sprite definition built by the player package.
-const demoPlayerSprite = gameplayer.NoahSpritePath
-
 // demoPlayerSpeed is the tuned pace on the horizontal screen axis, in pixels
 // per frame. Vertical movement is scaled from it by demoVerticalSpeedFactor so
 // the isometric perspective still reads without the harsh 2:1 slowdown:
