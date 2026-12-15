@@ -86,22 +86,28 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	}
 }
 
-func TestDemoTilemapSpawnsTrees(t *testing.T) {
+func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetItemsPositionID()
-	if len(positions) != 12 {
-		t.Fatalf("items = %d; want 12 trees", len(positions))
+	if len(positions) != 16 {
+		t.Fatalf("items = %d; want 16 resource nodes", len(positions))
 	}
+	counts := map[string]int{}
 	for _, p := range positions {
-		if p.ItemType != "TREE" {
-			t.Errorf("item_type = %q; want TREE", p.ItemType)
-		}
+		counts[p.ItemType]++
+	}
+	if counts["TREE"] != 12 {
+		t.Errorf("trees = %d; want 12", counts["TREE"])
+	}
+	if counts["ROCK"] != 4 {
+		t.Errorf("rocks = %d; want 4", counts["ROCK"])
 	}
 }
 
-// TestDemoTreesSpawnAsItems runs the real Tiled spawn path: every TREE object
-// on the Items layer must come out of the line item factory as a tree item.
-func TestDemoTreesSpawnAsItems(t *testing.T) {
+// TestDemoResourceNodesSpawnAsItems runs the real Tiled spawn path: every TREE
+// and ROCK object on the Items layer must come out of the line item factory as
+// the matching resource item.
+func TestDemoResourceNodesSpawnAsItems(t *testing.T) {
 	tm := loadDemoTilemap(t)
 
 	ctx := &app.AppContext{
@@ -119,12 +125,25 @@ func TestDemoTreesSpawnAsItems(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create %q at (%d,%d): %v", p.ItemType, p.X, p.Y, err)
 		}
-		tree, ok := item.(*gameitems.TreeItem)
-		if !ok {
-			t.Fatalf("%q spawned %T; want *gameitems.TreeItem", p.ItemType, item)
-		}
-		if !tree.IsObstructive() {
-			t.Errorf("tree %q must block the path", p.ID)
+		switch p.ItemType {
+		case "TREE":
+			tree, ok := item.(*gameitems.TreeItem)
+			if !ok {
+				t.Fatalf("%q spawned %T; want *gameitems.TreeItem", p.ItemType, item)
+			}
+			if !tree.IsObstructive() {
+				t.Errorf("tree %q must block the path", p.ID)
+			}
+		case "ROCK":
+			rock, ok := item.(*gameitems.RockItem)
+			if !ok {
+				t.Fatalf("%q spawned %T; want *gameitems.RockItem", p.ItemType, item)
+			}
+			if !rock.IsObstructive() {
+				t.Errorf("rock %q must block the path", p.ID)
+			}
+		default:
+			t.Fatalf("unexpected item_type %q", p.ItemType)
 		}
 	}
 }

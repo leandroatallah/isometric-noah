@@ -13,6 +13,8 @@ const (
 	GrowPowerUpType     items.ItemType = "GROW_POWER_UP"
 	// TreeType is the Tiled item_type of a harvestable tree.
 	TreeType items.ItemType = "TREE"
+	// RockType is the Tiled item_type of a harvestable rock.
+	RockType items.ItemType = "ROCK"
 )
 
 func itemFactoryOrFatal(item items.Item, err error) items.Item {
@@ -46,6 +48,9 @@ func InitItemMapWithMaterials(ctx *app.AppContext, materials *Materials) items.I
 		},
 		TreeType: func(x, y int, id string) items.Item {
 			return itemFactoryOrFatal(NewTreeItem(ctx, x, y, id, materials))
+		},
+		RockType: func(x, y int, id string) items.Item {
+			return itemFactoryOrFatal(NewRockItem(ctx, x, y, id, materials))
 		},
 	}
 	return itemMap

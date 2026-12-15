@@ -1,0 +1,56 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 64,
+      "height": 64
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/rock/rock-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 12,
+            "y": 38,
+            "width": 40,
+            "height": 22
+          }
+        ]
+      },
+      "cracked": {
+        "path": "assets/images/rock/rock-cracked.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 12,
+            "y": 38,
+            "width": 40,
+            "height": 22
+          }
+        ]
+      },
+      "reduced": {
+        "path": "assets/images/rock/rock-reduced.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 20,
+            "y": 46,
+            "width": 24,
+            "height": 14
+          }
+        ]
+      },
+      "broken": {
+        "path": "assets/images/rock/rock-break.png",
+        "loop": false,
+        "collision_rect": []
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 4
+  },
+  "stats": {}
+}

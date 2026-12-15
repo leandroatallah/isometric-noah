@@ -34,8 +34,8 @@ func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseSc
 			if err := enginescene.InitNPCs(ts, npcs.NewNpcFactory(gamenpcs.InitIsometricNpcMap(ctx, IsoConfig))); err != nil {
 				log.Fatal(err)
 			}
-			// Items come from the Tiled "Items" layer. The map's trees spawn here
-			// and share one material counter.
+			// Items come from the Tiled "Items" layer. The map's trees and
+			// rocks spawn here and share one material counter.
 			if err := enginescene.InitItems(ts, items.NewItemFactory(gameitems.InitItemMap(ctx))); err != nil {
 				log.Fatal(err)
 			}

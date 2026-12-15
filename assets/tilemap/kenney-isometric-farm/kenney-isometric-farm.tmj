@@ -6112,6 +6112,54 @@
      "width": 0,
      "x": 4460,
      "y": 2740
+    },
+    {
+     "height": 0,
+     "id": 112,
+     "name": "Rock",
+     "properties": [ { "name": "item_type", "type": "string", "value": "ROCK" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4140,
+     "y": 2210
+    },
+    {
+     "height": 0,
+     "id": 113,
+     "name": "Rock",
+     "properties": [ { "name": "item_type", "type": "string", "value": "ROCK" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4350,
+     "y": 2270
+    },
+    {
+     "height": 0,
+     "id": 114,
+     "name": "Rock",
+     "properties": [ { "name": "item_type", "type": "string", "value": "ROCK" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4050,
+     "y": 2360
+    },
+    {
+     "height": 0,
+     "id": 115,
+     "name": "Rock",
+     "properties": [ { "name": "item_type", "type": "string", "value": "ROCK" } ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4400,
+     "y": 2450
     }
    ],
    "opacity": 1,
@@ -6122,7 +6170,7 @@
   }
  ],
  "nextlayerid": 14,
- "nextobjectid": 112,
+ "nextobjectid": 116,
  "orientation": "isometric",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",
