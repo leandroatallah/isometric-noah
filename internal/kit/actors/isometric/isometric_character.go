@@ -58,11 +58,11 @@ func NewIsoCharacter(
 	c.SetMovementTransitionHandler(beatemup.MovementTransitions)
 	c.SetFaceDirection(spriteData.FacingDirection)
 	c.SetFrameRate(spriteData.FrameRate)
-	c.SetDirectionResolver(isoDirectionResolver(cfg))
 	c.SetOwner(ic)
 	moveSkill := kitskills.NewIsoMovementSkill()
 	moveSkill.SetProjection(cfg.TileW, cfg.TileH, cfg.ScaleOr1())
 	ic.moveSkill = moveSkill
+	c.SetDirectionResolver(isoDirectionResolver(cfg, moveSkill))
 	c.AddSkill(moveSkill)
 
 	return ic, nil
@@ -71,11 +71,18 @@ func NewIsoCharacter(
 // isoDirectionResolver maps the character's movement to one of the eight
 // screen facings. World velocity is projected to screen space first, so the
 // sprite the player sees matches the way the sprite moves on the diamond grid.
-// Acceleration is the fallback for the frames before physics sets a velocity.
-func isoDirectionResolver(cfg isometric.IsoConfig) func(*actors.Character) (animation.Direction8, bool) {
+// While movement is rooted, movement input still drives facing so the actor can
+// turn in place. Acceleration is the fallback for the frames before physics
+// sets a velocity.
+func isoDirectionResolver(cfg isometric.IsoConfig, moveSkill *kitskills.IsoMovementSkill) func(*actors.Character) (animation.Direction8, bool) {
 	return func(c *actors.Character) (animation.Direction8, bool) {
 		vx, vy := c.Velocity()
 		if vx == 0 && vy == 0 {
+			if moveSkill != nil && moveSkill.IsRooted() {
+				if dir, ok := moveSkill.InputFacing(); ok {
+					return dir, true
+				}
+			}
 			vx, vy = c.Acceleration()
 		}
 		if vx == 0 && vy == 0 {
@@ -83,6 +90,14 @@ func isoDirectionResolver(cfg isometric.IsoConfig) func(*actors.Character) (anim
 		}
 		sx, sy := cfg.ScreenVectorFromWorld(float64(vx), float64(vy))
 		return animation.Direction8FromScreenVector(sx, sy)
+	}
+}
+
+// SetMovementRootedSource installs a predicate that suppresses translation
+// while still letting movement input rotate the character's facing.
+func (c *IsoCharacter) SetMovementRootedSource(source func() bool) {
+	if c.moveSkill != nil {
+		c.moveSkill.SetRootedSource(source)
 	}
 }
 

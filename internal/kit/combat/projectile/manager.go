@@ -4,12 +4,16 @@ package projectile
 import (
 	"fmt"
 	"image/color"
+	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	contractsvfx "github.com/boilerplate/ebiten-template/internal/engine/contracts/vfx"
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
 	enginecombat "github.com/boilerplate/ebiten-template/internal/kit/combat"
+	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 // getDefaultBulletImg creates and returns a white 2x1 image.
@@ -18,6 +22,29 @@ func getDefaultBulletImg() *ebiten.Image {
 	img := ebiten.NewImage(2, 1)
 	img.Fill(color.White)
 	return img
+}
+
+// getRockImg creates and returns the small thrown-rock sprite. The rock is a
+// rounded pebble with a dark rim and a small highlight so it reads while in
+// flight.
+func getRockImg() *ebiten.Image {
+	img := ebiten.NewImage(RockWidth, RockHeight)
+	cx, cy := float32(RockWidth)/2, float32(RockHeight)/2
+	radius := min(cx, cy) - 0.5
+	vector.FillCircle(img, cx, cy, radius, color.RGBA{R: 122, G: 116, B: 108, A: 255}, true)
+	vector.StrokeCircle(img, cx, cy, radius, 1, color.RGBA{R: 58, G: 54, B: 50, A: 255}, true)
+	highlightOffset := radius * 0.4
+	vector.FillCircle(img, cx-highlightOffset, cy-highlightOffset, radius*0.4, color.RGBA{R: 178, G: 172, B: 160, A: 255}, true)
+	return img
+}
+
+// projectileImage returns the draw image and its dimensions for a projectile.
+// Non-rock projectiles keep the original white 2x1 bullet.
+func projectileImage(p *projectile) (*ebiten.Image, int, int) {
+	if p.visual == RockVisual {
+		return getRockImg(), RockWidth, RockHeight
+	}
+	return getDefaultBulletImg(), 2, 1
 }
 
 // Manager handles the lifecycle of all projectiles in the game.
@@ -80,6 +107,14 @@ func (m *Manager) Spawn(cfg interface{}, x16, y16, vx16, vy16 int, owner interfa
 		despawnEffect = m.despawnEffect
 	}
 
+	arcHeight := 0
+	if config.Parabolic && lifetime > 0 {
+		arcHeight = config.ArcHeight
+		if arcHeight <= 0 {
+			arcHeight = defaultArcHeight(vx16, vy16, lifetime)
+		}
+	}
+
 	faction := config.Faction
 	if faction == enginecombat.FactionNeutral && owner != nil {
 		if f, ok := owner.(factioned); ok {
@@ -102,11 +137,21 @@ func (m *Manager) Spawn(cfg interface{}, x16, y16, vx16, vy16 int, owner interfa
 		vfxManager:      m.vfxManager,
 		impactEffect:    impactEffect,
 		despawnEffect:   despawnEffect,
+		visual:          config.Visual,
 		lifetimeFrames:  lifetime,
 		currentLifetime: lifetime,
 		damage:          config.Damage,
 		faction:         faction,
 		interceptable:   config.Interceptable,
+		parabolic:       config.Parabolic && lifetime > 0,
+		arcHeight:       arcHeight,
+		launchHeight:    config.LaunchHeight,
+	}
+	if p.parabolic && p.launchHeight < 0 {
+		p.launchHeight = 0
+	}
+	if p.parabolic {
+		p.altitude = p.launchHeight
 	}
 
 	// Register collision callbacks
@@ -116,9 +161,27 @@ func (m *Manager) Spawn(cfg interface{}, x16, y16, vx16, vy16 int, owner interfa
 	m.space.AddBody(wrappedBody)
 }
 
-// SpawnProjectile implements the ProjectileManager interface.
+// SpawnProjectile implements the ProjectileManager interface. Unknown types
+// keep the original white 2x1 bullet behaviour; the rock type gets the tuned
+// preset (size, damage, visual, VFX, finite lifetime).
 func (m *Manager) SpawnProjectile(projectileType string, x16, y16, vx16, vy16, damage int, owner interface{}) {
 	cfg := ProjectileConfig{Width: 2, Height: 1, Damage: damage}
+	if projectileType == ProjectileTypeRock {
+		if damage <= 0 {
+			damage = RockDamage
+		}
+		cfg = ProjectileConfig{
+			Width:          RockWidth,
+			Height:         RockHeight,
+			Damage:         damage,
+			Visual:         RockVisual,
+			ImpactEffect:   RockImpactEffect,
+			DespawnEffect:  RockDespawnEffect,
+			LifetimeFrames: RockLifetimeFrames,
+			Parabolic:      true,
+			LaunchHeight:   RockLaunchHeight,
+		}
+	}
 	m.Spawn(cfg, x16, y16, vx16, vy16, owner)
 }
 
@@ -148,27 +211,74 @@ func (m *Manager) isBodyInSpace(b body.Collidable) bool {
 	return m.space.Find(b.ID()) != nil
 }
 
+// defaultArcHeight derives the peak altitude in world pixels from the
+// projectile's total lateral travel, so weak short throws stay low while
+// stronger long throws arc higher.
+func defaultArcHeight(vx16, vy16, lifetimeFrames int) int {
+	if lifetimeFrames <= 0 {
+		return 0
+	}
+	unit := float64(fp16.To16(1))
+	dx := float64(vx16) * float64(lifetimeFrames) / unit
+	dy := float64(vy16) * float64(lifetimeFrames) / unit
+	return int(math.Round(math.Hypot(dx, dy) * RockArcHeightFactor))
+}
+
 // Draw renders all active projectiles to the screen.
 // Note: As specified in the interface, this does not take a camera.
 // For world-space rendering, the caller is expected to provide a translated screen
 // or the interface should be updated to include a camera.
 func (m *Manager) Draw(screen *ebiten.Image) {
 	for _, p := range m.projectiles {
+		img, _, _ := projectileImage(p)
 		opts := &ebiten.DrawImageOptions{}
 		x, y := p.body.GetPositionMin()
-		opts.GeoM.Translate(float64(x), float64(y))
-		screen.DrawImage(getDefaultBulletImg(), opts)
+		opts.GeoM.Translate(float64(x), float64(y)-float64(p.altitude))
+		screen.DrawImage(img, opts)
 	}
 }
 
 // DrawWithOffset renders all active projectiles with camera offset applied.
 func (m *Manager) DrawWithOffset(screen *ebiten.Image, camX, camY float64) {
 	for _, p := range m.projectiles {
+		img, _, _ := projectileImage(p)
 		opts := &ebiten.DrawImageOptions{}
 		x, y := p.body.GetPositionMin()
-		opts.GeoM.Translate(float64(x)-camX, float64(y)-camY)
-		screen.DrawImage(getDefaultBulletImg(), opts)
+		opts.GeoM.Translate(float64(x)-camX, float64(y)-float64(p.altitude)-camY)
+		screen.DrawImage(img, opts)
 	}
+}
+
+// DrawProjected renders projectiles through the isometric projection and then
+// applies the camera offset. It is the isometric scene's draw path; the flat
+// Draw/DrawWithOffset methods remain for the other genres.
+func (m *Manager) DrawProjected(
+	screen *ebiten.Image, cfg isometrickit.IsoConfig, camX, camY float64,
+) {
+	for _, p := range m.projectiles {
+		img, w, h := projectileImage(p)
+		sx, sy := projectileScreenPositionAtAltitude(cfg, p.body, float64(p.altitude))
+		opts := &ebiten.DrawImageOptions{}
+		opts.GeoM.Translate(sx-float64(w)/2-camX, sy-float64(h)/2-camY)
+		screen.DrawImage(img, opts)
+	}
+}
+
+// projectileScreenPosition projects the center of a projectile body's world
+// rectangle into isometric screen space (before camera offset).
+func projectileScreenPosition(cfg isometrickit.IsoConfig, b body.Collidable) (float64, float64) {
+	return projectileScreenPositionAtAltitude(cfg, b, 0)
+}
+
+// projectileScreenPositionAtAltitude projects the projectile center with an
+// altitude offset (pixels above the ground plane).
+func projectileScreenPositionAtAltitude(cfg isometrickit.IsoConfig, b body.Collidable, altitude float64) (float64, float64) {
+	x16, y16 := b.GetPosition16()
+	shape := b.GetShape()
+	unit := float64(fp16.To16(1))
+	wx := float64(x16)/unit + float64(shape.Width())/2
+	wy := float64(y16)/unit + float64(shape.Height())/2
+	return cfg.WorldToScreenF(wx, wy, altitude)
 }
 
 // DrawCollisionBoxesWithOffset renders each active projectile's collision box

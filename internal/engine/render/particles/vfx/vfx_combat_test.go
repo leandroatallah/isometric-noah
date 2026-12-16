@@ -26,7 +26,7 @@ func TestVFXManager_LoadsCombatPixelTypes(t *testing.T) {
 		t.Fatal("NewManagerFromPath returned nil")
 	}
 
-	for _, typeKey := range []string{"muzzle_flash", "bullet_impact", "bullet_despawn"} {
+	for _, typeKey := range []string{"muzzle_flash", "bullet_impact", "bullet_despawn", "rock_impact", "rock_despawn"} {
 		if _, ok := m.configs[typeKey]; !ok {
 			t.Errorf("config %q not loaded from vfx.json", typeKey)
 		}

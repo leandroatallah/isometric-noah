@@ -47,6 +47,28 @@ func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseSc
 		}
 		return "Interact", true
 	}, ctx.Font)
+	throwChargeHUD := gamehud.NewThrowChargeHUD(func() (float64, float64, float64, bool) {
+		if isoScene == nil {
+			return 0, 0, 0, false
+		}
+		player := isoScene.Player()
+		if player == nil {
+			return 0, 0, 0, false
+		}
+		charger, ok := player.(interface {
+			ScreenPositionF() (float64, float64)
+			IsChargingThrow() bool
+			ThrowChargeRatio() float64
+		})
+		if !ok || !charger.IsChargingThrow() {
+			return 0, 0, 0, false
+		}
+		sx, sy := charger.ScreenPositionF()
+		if cam := isoScene.Camera(); cam != nil {
+			sx, sy = cam.Kamera().ApplyCameraTransformToPoint(sx, sy)
+		}
+		return sx, sy, charger.ThrowChargeRatio(), true
+	})
 
 	s, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
 		Ctx:           ctx,
@@ -66,6 +88,7 @@ func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseSc
 		DrawOverlay: func(screen *ebiten.Image) {
 			resourceHUD.Draw(screen)
 			interactionHUD.Draw(screen)
+			throwChargeHUD.Draw(screen)
 		},
 		RebootSceneType: scenestypes.ScenePhaseReboot,
 		MenuSceneType:   scenestypes.SceneMenu,

@@ -21,6 +21,8 @@ type mockBodiesSpace struct {
 	RemoveBodyFunc      func(body.Collidable)
 	tilemapProvider     tilemaplayer.TilemapDimensionsProvider
 	queuedForRemoval    []body.Collidable
+	resolveCalls        int
+	ResolveCollisionsFn func(body.Collidable) (bool, bool)
 }
 
 func (m *mockBodiesSpace) AddBody(b body.Collidable) {
@@ -53,8 +55,14 @@ func (m *mockBodiesSpace) ProcessRemovals() {
 	}
 	m.queuedForRemoval = nil
 }
-func (m *mockBodiesSpace) Clear()                                         {}
-func (m *mockBodiesSpace) ResolveCollisions(body.Collidable) (bool, bool) { return false, false }
+func (m *mockBodiesSpace) Clear() {}
+func (m *mockBodiesSpace) ResolveCollisions(b body.Collidable) (bool, bool) {
+	m.resolveCalls++
+	if m.ResolveCollisionsFn != nil {
+		return m.ResolveCollisionsFn(b)
+	}
+	return false, false
+}
 func (m *mockBodiesSpace) SetTilemapDimensionsProvider(p tilemaplayer.TilemapDimensionsProvider) {
 	m.tilemapProvider = p
 }

@@ -29,7 +29,7 @@ import (
 func Setup(assets fs.FS) error {
 	cfg := config.Get()
 	// Basic Ebiten setup
-	ebiten.SetWindowSize(cfg.ScreenWidth*3, cfg.ScreenHeight*3)
+	ebiten.SetWindowSize(cfg.ScreenWidth*2, cfg.ScreenHeight*2)
 	ebiten.SetFullscreen(cfg.Fullscreen)
 	ebiten.SetWindowTitle("Isometric Noah")
 

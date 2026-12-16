@@ -46,5 +46,21 @@
     "frame_height": 24,
     "frame_rate": 6,
     "scale": 1
+  },
+  {
+    "type": "rock_impact",
+    "image": "assets/images/jump-particles-24.png",
+    "frame_width": 24,
+    "frame_height": 24,
+    "frame_rate": 5,
+    "scale": 1.0
+  },
+  {
+    "type": "rock_despawn",
+    "image": "assets/images/jump-particles-24.png",
+    "frame_width": 24,
+    "frame_height": 24,
+    "frame_rate": 3,
+    "scale": 1.0
   }
 ]

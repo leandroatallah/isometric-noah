@@ -3,6 +3,7 @@ package kitskills
 import (
 	"math"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	physicsmovement "github.com/boilerplate/ebiten-template/internal/engine/physics/movement"
@@ -46,6 +47,9 @@ type IsoMovementSkill struct {
 	screenSpeed       float64 // optional override in horizontal-axis screen px/frame; 0 = body Speed
 	verticalFactor    float64 // vertical speed as a fraction of horizontal; 1 = equal screen speed
 	verticalFactorSet bool
+	rootedSource      func() bool
+	inputFacing       animation.Direction8
+	hasInputFacing    bool
 }
 
 // NewIsoMovementSkill returns an IsoMovementSkill in the Ready state configured
@@ -108,6 +112,25 @@ func (s *IsoMovementSkill) SetProjection(tileW, tileH int, scale float64) {
 	}
 }
 
+// SetRootedSource installs a predicate that suppresses translation while it
+// returns true. Movement input still updates InputFacing as long as the source
+// remains rooted, so actors can turn in place (for example while charging a
+// throw).
+func (s *IsoMovementSkill) SetRootedSource(source func() bool) {
+	s.rootedSource = source
+}
+
+// IsRooted reports whether the movement skill is currently suppressing
+// translation.
+func (s *IsoMovementSkill) IsRooted() bool {
+	return s.rootedSource != nil && s.rootedSource()
+}
+
+// InputFacing returns the last 8-way facing derived from movement input.
+func (s *IsoMovementSkill) InputFacing() (animation.Direction8, bool) {
+	return s.inputFacing, s.hasInputFacing
+}
+
 // Update delegates to SkillBase (no special per-frame state transition needed).
 func (s *IsoMovementSkill) Update(b body.MovableCollidable, model physicsmovement.MovementModel) {
 	s.SkillBase.Update(b, model)
@@ -159,6 +182,11 @@ func (s *IsoMovementSkill) HandleInput(b body.MovableCollidable, model physicsmo
 	if dirX == 0 && dirY == 0 {
 		// No (or cancelling) input: decelerate quickly. The movement model's
 		// friction alone would take seconds to bleed off an iso world velocity.
+		if s.IsRooted() {
+			b.SetVelocity(0, 0)
+			b.SetAcceleration(0, 0)
+			return
+		}
 		vx16, vy16 := b.Velocity()
 		b.SetVelocity(decelerate(vx16), decelerate(vy16))
 		return
@@ -180,6 +208,16 @@ func (s *IsoMovementSkill) HandleInput(b body.MovableCollidable, model physicsmo
 	sy := (dcol + drow) * tileH / 2 * scale
 	mag := math.Hypot(sx, sy)
 	ux, uy := sx/mag, sy/mag
+
+	if facing, ok := animation.Direction8FromScreenVector(sx, sy); ok {
+		s.inputFacing = facing
+		s.hasInputFacing = true
+	}
+	if s.IsRooted() {
+		b.SetVelocity(0, 0)
+		b.SetAcceleration(0, 0)
+		return
+	}
 
 	// verticalFactor warps the speed metric, not the direction: solve
 	// sqrt((λ·ux)² + (λ·uy/factor)²) = speed so vertical motion runs at

@@ -44,6 +44,13 @@ type removableDrawable interface {
 	IsRemoved() bool
 }
 
+// projectedProjectileDrawer is implemented by projectile managers that can
+// render through the isometric projection. The scene falls back to the flat
+// camera-offset draw for managers that only implement the contract.
+type projectedProjectileDrawer interface {
+	DrawProjected(screen *ebiten.Image, cfg isometrickit.IsoConfig, camX, camY float64)
+}
+
 // statefulBody is an internal interface for bodies that expose an actor state.
 // Used by the minimal Update path so mock types in tests are still matched.
 type statefulBody interface {
@@ -145,6 +152,12 @@ func (s *IsoPhaseScene) IsoConfig() isometrickit.IsoConfig {
 // camera was supplied at construction).
 func (s *IsoPhaseScene) Camera() *enginecamera.Controller {
 	return s.camera
+}
+
+// Player returns the active player actor, or nil before one is constructed.
+// HUD layers use it for player-relative overlays such as the throw charge bar.
+func (s *IsoPhaseScene) Player() Player {
+	return s.player
 }
 
 // TilemapScene returns the embedded tilemap scene (nil before full OnStart).
@@ -726,7 +739,11 @@ func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
 		camX, camY := s.camera.GetActualCenter()
 		camX -= float64(config.Get().ScreenWidth) / 2
 		camY -= float64(config.Get().ScreenHeight) / 2
-		s.appCtx.ProjectileManager.DrawWithOffset(screen, camX, camY)
+		if projected, ok := s.appCtx.ProjectileManager.(projectedProjectileDrawer); ok {
+			projected.DrawProjected(screen, s.cfg, camX, camY)
+		} else {
+			s.appCtx.ProjectileManager.DrawWithOffset(screen, camX, camY)
+		}
 	}
 	if config.Get().CollisionBox {
 		if pm := s.appCtx.ProjectileManager; pm != nil {

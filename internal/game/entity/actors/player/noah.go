@@ -10,6 +10,7 @@ import (
 	kitactors "github.com/boilerplate/ebiten-template/internal/kit/actors"
 	isoactor "github.com/boilerplate/ebiten-template/internal/kit/actors/isometric"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
+	kitskills "github.com/boilerplate/ebiten-template/internal/kit/skills"
 )
 
 const (
@@ -37,6 +38,7 @@ type NoahPlayer struct {
 	baseSpeed  int
 	spriteData *schemas.SpriteData
 	inventory  interface{}
+	throwSkill *kitskills.IsoThrowSkill
 
 	*kitactors.PlayerDeathBehavior
 }
@@ -76,6 +78,13 @@ func NewNoahPlayer(ctx *app.AppContext, cfg isometrickit.IsoConfig) (*NoahPlayer
 	if err = builder.ConfigureCharacter(player, spriteData, statData, stateMap, "player"); err != nil {
 		return nil, err
 	}
+
+	throwSkill := kitskills.NewIsoThrowSkill(ctx.ProjectileManager)
+	throwSkill.SetProjection(cfg.TileW, cfg.TileH, cfg.ScaleOr1())
+	player.GetCharacter().AddSkill(throwSkill)
+	player.SetMovementRootedSource(throwSkill.ShouldRootMovement)
+	player.throwSkill = throwSkill
+
 	player.baseSpeed = player.Speed()
 
 	// Fractional screen speed keeps the iso feel tunable independently of the
@@ -130,6 +139,25 @@ func (p *NoahPlayer) SetInventory(inv interface{}) {
 	p.inventory = inv
 }
 
+// Inventory returns the player's inventory holder.
 func (p *NoahPlayer) Inventory() interface{} {
 	return p.inventory
+}
+
+// ThrowSkill returns the rock-throw skill wired into Noah.
+func (p *NoahPlayer) ThrowSkill() *kitskills.IsoThrowSkill {
+	return p.throwSkill
+}
+
+// IsChargingThrow reports whether Noah is holding the throw key to charge.
+func (p *NoahPlayer) IsChargingThrow() bool {
+	return p.throwSkill != nil && p.throwSkill.IsCharging()
+}
+
+// ThrowChargeRatio returns the current throw charge strength in [0, 1].
+func (p *NoahPlayer) ThrowChargeRatio() float64 {
+	if p.throwSkill == nil {
+		return 0
+	}
+	return p.throwSkill.ChargeRatio()
 }

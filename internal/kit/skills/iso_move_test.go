@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	physicsmovement "github.com/boilerplate/ebiten-template/internal/engine/physics/movement"
 	"github.com/boilerplate/ebiten-template/internal/engine/skill"
@@ -424,6 +425,55 @@ func TestIsoMovementSkill_NoInputDecaysToZero(t *testing.T) {
 	vx16, vy16 := actor.Velocity()
 	if vx16 != 0 || vy16 != 0 {
 		t.Errorf("velocity after %d idle frames = (%d,%d); want (0,0)", frames, vx16, vy16)
+	}
+}
+
+func TestIsoMovementSkill_RootedSuppressesTranslationButUpdatesFacing(t *testing.T) {
+	actor := newMockIsoDirBody()
+	actor.SetSpeed(4)
+	actor.SetVelocity(fp16.To16(5), fp16.To16(3))
+	model := physicsmovement.NewBeatEmUpMovementModel(nil)
+
+	cmds := input.PlayerCommands{Right: true}
+	restore := input.CommandsReader
+	t.Cleanup(func() { input.CommandsReader = restore })
+	input.CommandsReader = func() input.PlayerCommands { return cmds }
+
+	s := NewIsoMovementSkill()
+	s.SetProjection(256, 128, 0.25)
+	rooted := true
+	s.SetRootedSource(func() bool { return rooted })
+
+	s.HandleInput(actor, model, nil)
+	vx16, vy16 := actor.Velocity()
+	if vx16 != 0 || vy16 != 0 {
+		t.Errorf("rooted velocity = (%d,%d); want (0,0)", vx16, vy16)
+	}
+	if ax, ay := actor.Acceleration(); ax != 0 || ay != 0 {
+		t.Errorf("rooted acceleration = (%d,%d); want (0,0)", ax, ay)
+	}
+	dir, ok := s.InputFacing()
+	if !ok || dir != animation.DirectionE {
+		t.Errorf("rooted facing = (%v,%v); want (E,true)", dir, ok)
+	}
+
+	// Changing movement direction while rooted keeps translation stopped but
+	// rotates the stored facing so the actor can aim in place.
+	cmds = input.PlayerCommands{Up: true}
+	s.HandleInput(actor, model, nil)
+	if vx16, vy16 = actor.Velocity(); vx16 != 0 || vy16 != 0 {
+		t.Errorf("rooted up velocity = (%d,%d); want (0,0)", vx16, vy16)
+	}
+	dir, ok = s.InputFacing()
+	if !ok || dir != animation.DirectionN {
+		t.Errorf("rooted facing after up = (%v,%v); want (N,true)", dir, ok)
+	}
+
+	// Releasing the root resumes movement.
+	rooted = false
+	s.HandleInput(actor, model, nil)
+	if vx16, vy16 = actor.Velocity(); vx16 == 0 && vy16 == 0 {
+		t.Error("released root left velocity at zero; want movement to resume")
 	}
 }
 
