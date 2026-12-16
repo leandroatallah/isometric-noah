@@ -20,7 +20,7 @@ import (
 
 // IsoConfig is the demo projection for the Kenney isometric farm map. The map
 // uses 256×128 Tiled tiles; Scale 0.25 renders one tile as 64×32 pixels so the
-// world fits the 320×224 screen while keeping the Noah player readable.
+// world fits the 480×270 screen while keeping the Noah player readable.
 //
 //nolint:gochecknoglobals // demo projection constant consumed by factory closures
 var IsoConfig = isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}

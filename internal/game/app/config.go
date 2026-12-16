@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	// Celeste is 320 x 180
-	ScreenWidth   = 320
-	ScreenHeight  = 224
+	// 16:9 canvas: 480x270 = 4x exact at 1080p, 8x at 4K, zero letterbox bars.
+	ScreenWidth   = 480
+	ScreenHeight  = 270
 	DefaultVolume = 0.5
 	MainFontFace  = "assets/fonts/pressstart2p.ttf"
 	SmallFontFace = "assets/fonts/tiny5.ttf"
