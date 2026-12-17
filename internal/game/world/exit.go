@@ -1,0 +1,129 @@
+package world
+
+import (
+	"image"
+	"log"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
+	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
+)
+
+// Exit is a non-obstructive interactable marker that routes to another
+// location. Its footprint and interaction margin derive from IsoConfig.
+type Exit struct {
+	*bodyphysics.CollidableBody
+
+	spec           tilemap.ExitPoint
+	interactMargin int
+	onRoute        func(ExitRoute) error
+}
+
+// NewExit constructs an exit body centered on the world marker.
+func NewExit(spec tilemap.ExitPoint, cfg isometrickit.IsoConfig, onRoute func(ExitRoute) error) *Exit {
+	w, h := exitFootprint(cfg)
+	b := bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, w, h))
+	b.SetID(spec.ID)
+	b.SetPosition(spec.X-w/2, spec.Y-h/2)
+	return &Exit{
+		CollidableBody: b,
+		spec:           spec,
+		interactMargin: exitInteractMargin(cfg),
+		onRoute:        onRoute,
+	}
+}
+
+func exitFootprint(cfg isometrickit.IsoConfig) (w, h int) {
+	w = cfg.TileW / 4
+	if w <= 0 {
+		w = 1
+	}
+	h = cfg.TileH / 4
+	if h <= 0 {
+		h = 1
+	}
+	return w, h
+}
+
+func exitInteractMargin(cfg isometrickit.IsoConfig) int {
+	m := cfg.TileH / 4
+	if m <= 0 {
+		m = cfg.TileW / 8
+	}
+	if m <= 0 {
+		m = 8
+	}
+	return m
+}
+
+// TargetLocation returns the parsed destination location.
+func (e *Exit) TargetLocation() Location {
+	if e == nil {
+		return ""
+	}
+	return Location(e.spec.TargetLocation)
+}
+
+// TargetSpawn returns the parsed destination spawn marker.
+func (e *Exit) TargetSpawn() string {
+	if e == nil {
+		return ""
+	}
+	return e.spec.TargetSpawn
+}
+
+// InteractionPrompt returns the authored prompt or a non-empty fallback.
+func (e *Exit) InteractionPrompt() string {
+	if e == nil {
+		return ""
+	}
+	if e.spec.Prompt != "" {
+		return e.spec.Prompt
+	}
+	if e.spec.TargetLocation != "" {
+		return "Travel to " + e.spec.TargetLocation
+	}
+	return "Travel"
+}
+
+// CanInteract reports whether the player is within the exit's interaction
+// margin.
+func (e *Exit) CanInteract(player body.Collidable) bool {
+	if e == nil || player == nil {
+		return false
+	}
+	nodeRects := collisionRectsOrPosition(e.CollidableBody)
+	playerRects := collisionRectsOrPosition(player)
+	for _, nr := range nodeRects {
+		expanded := nr.Inset(-e.interactMargin)
+		for _, pr := range playerRects {
+			if expanded.Overlaps(pr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Interact routes when the player is in range and logs callback errors.
+func (e *Exit) Interact(player body.Collidable) {
+	if e == nil || !e.CanInteract(player) || e.onRoute == nil {
+		return
+	}
+	err := e.onRoute(ExitRoute{
+		TargetLocation: e.TargetLocation(),
+		TargetSpawn:    e.TargetSpawn(),
+	})
+	if err != nil {
+		log.Printf("world exit %q route failed: %v", e.spec.ID, err)
+	}
+}
+
+func collisionRectsOrPosition(b body.Collidable) []image.Rectangle {
+	rects := b.CollisionPosition()
+	if len(rects) > 0 {
+		return rects
+	}
+	return []image.Rectangle{b.Position()}
+}

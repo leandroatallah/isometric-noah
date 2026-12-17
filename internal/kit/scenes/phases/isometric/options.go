@@ -59,6 +59,9 @@ type Options struct {
 	MenuSceneType navigation.SceneType
 	// InitActors is an optional hook called after tilemap load to spawn entities.
 	InitActors func(*scene.TilemapScene)
+	// SpawnPointName optionally resolves the spawn marker for this start. It is
+	// called once on OnStart; empty or missing markers fall back to PlayerStart.
+	SpawnPointName func() string
 }
 
 // NewWithOptions creates an IsoPhaseScene from the provided options.
@@ -83,6 +86,7 @@ func NewWithOptions(opts Options) (*IsoPhaseScene, error) {
 	s.appCtx = opts.Ctx
 	s.playerFactory = opts.PlayerFactory
 	s.initActors = opts.InitActors
+	s.spawnPointName = opts.SpawnPointName
 	s.rebootScene = opts.RebootSceneType
 	s.menuScene = opts.MenuSceneType
 	s.debugDrawHook = opts.DebugDrawHook

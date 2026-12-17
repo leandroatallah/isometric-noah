@@ -54,24 +54,16 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetNpcsPositionID()
-	if len(positions) != 2 {
-		t.Fatalf("NPCs = %d; want 2", len(positions))
+	if len(positions) != 1 {
+		t.Fatalf("NPCs = %d; want 1 (cow only; dog is session-spawned)", len(positions))
 	}
 
 	byType := map[string]*tilemap.NpcPosition{}
 	for _, n := range positions {
 		byType[n.NpcType] = n
 	}
-
-	dog, ok := byType["DOG"]
-	if !ok {
-		t.Fatal("no DOG npc in the map")
-	}
-	if dog.ID != "dog_0" {
-		t.Errorf("dog body_id = %q; want dog_0", dog.ID)
-	}
-	if dog.X != 8312 || dog.Y != 1984 {
-		t.Errorf("dog spawn = (%d,%d); want (8312,1984)", dog.X, dog.Y)
+	if _, ok := byType["DOG"]; ok {
+		t.Fatal("hub map still has a DOG npc; dog must be session-spawned only")
 	}
 
 	cow, ok := byType["COW"]

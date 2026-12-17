@@ -1,0 +1,214 @@
+{
+ "backgroundcolor": "#3a3a3a",
+ "compressionlevel": -1,
+ "height": 8,
+ "infinite": false,
+ "layers": [
+  {
+   "data": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "height": 8,
+   "id": 1,
+   "name": "Floor",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 8,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 2,
+   "name": "PlayerStart",
+   "objects": [
+    {
+     "height": 0,
+     "id": 1,
+     "name": "",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 512,
+     "y": 512
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 3,
+   "name": "SpawnPoints",
+   "objects": [
+    {
+     "height": 0,
+     "id": 2,
+     "name": "from_hub",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 512,
+     "y": 640
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": false,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 4,
+   "name": "Exits",
+   "objects": [
+    {
+     "height": 0,
+     "id": 3,
+     "name": "HubExit",
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 640,
+     "y": 512,
+     "properties": [
+      {
+       "name": "body_id",
+       "type": "string",
+       "value": "exit_hub"
+      },
+      {
+       "name": "target_location",
+       "type": "string",
+       "value": "hub"
+      },
+      {
+       "name": "target_spawn",
+       "type": "string",
+       "value": "hub_from_ark_site"
+      },
+      {
+       "name": "prompt",
+       "type": "string",
+       "value": "Return to Hub"
+      }
+     ]
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": false,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 5,
+   "name": "NPCs",
+   "objects": [],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": false,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 6,
+   "name": "Items",
+   "objects": [],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": false,
+   "x": 0,
+   "y": 0
+  }
+ ],
+ "nextlayerid": 7,
+ "nextobjectid": 4,
+ "orientation": "isometric",
+ "renderorder": "right-down",
+ "tiledversion": "1.11.2",
+ "tileheight": 128,
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "source": "Sample.tsx"
+  }
+ ],
+ "tilewidth": 256,
+ "type": "map",
+ "version": "1.10",
+ "width": 8
+}

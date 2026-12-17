@@ -94,14 +94,31 @@ func (s *TilemapScene) Audiomanager() audio.Manager {
 	return s.TypedAppContext().AudioManager
 }
 
-func (s *TilemapScene) SetPlayerStartPosition(p actors.ActorEntity) {
-	// Set player initial position from tilemap
-	if x, y, found := s.tilemap.GetPlayerStartPosition(); found {
-		// PlayerStart is a point object, so y is the ground level
-		// Position player so their bottom aligns with y
-		actorHeight := p.Position().Dy()
-		p.SetPosition(x, y-actorHeight)
+// SpawnPosition resolves a named spawn marker, falling back to PlayerStart.
+func (s *TilemapScene) SpawnPosition(name string) (x, y int, ok bool) {
+	if s == nil || s.tilemap == nil {
+		return 0, 0, false
 	}
+	return s.tilemap.ResolveSpawnPosition(name)
+}
+
+// SetPlayerStartPositionAt positions an actor at the resolved spawn marker
+// (or PlayerStart fallback), aligning the actor's bottom with the map y.
+func (s *TilemapScene) SetPlayerStartPositionAt(p actors.ActorEntity, name string) bool {
+	if p == nil {
+		return false
+	}
+	x, y, found := s.SpawnPosition(name)
+	if !found {
+		return false
+	}
+	actorHeight := p.Position().Dy()
+	p.SetPosition(x, y-actorHeight)
+	return true
+}
+
+func (s *TilemapScene) SetPlayerStartPosition(p actors.ActorEntity) {
+	s.SetPlayerStartPositionAt(p, "")
 }
 
 func (s *TilemapScene) ResetTilemapImage() {

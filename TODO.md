@@ -1,1 +1,1 @@
-Remove melee combo cooldown
+- Update GDD and Roadmap documents and sync between the repository and Claude.

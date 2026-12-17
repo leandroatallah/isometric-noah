@@ -100,13 +100,6 @@ func InitIsometricNpcMap(
 	cfg isometrickit.IsoConfig,
 ) npcs.NpcMap[actors.ActorEntity] {
 	return map[npcs.NpcType]func(x, y int, id string) actors.ActorEntity{
-		DogNpcType: func(x, y int, id string) actors.ActorEntity {
-			dog, err := NewDogNPC(ctx, cfg, x, y, id)
-			if err != nil {
-				log.Fatalf("create DOG npc: %v", err)
-			}
-			return dog
-		},
 		CowNpcType: func(x, y int, id string) actors.ActorEntity {
 			cow, err := NewCowNPC(ctx, cfg, x, y, id)
 			if err != nil {

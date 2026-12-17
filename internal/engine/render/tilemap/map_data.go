@@ -1,0 +1,184 @@
+package tilemap
+
+import "fmt"
+
+// ExitPoint is one Tiled Exits object converted to world-space coordinates.
+type ExitPoint struct {
+	ID             string
+	TargetLocation string
+	TargetSpawn    string
+	Prompt         string
+	X, Y           int
+}
+
+// SpawnPoint is one named Tiled SpawnPoints marker in world space.
+type SpawnPoint struct {
+	Name string
+	X, Y int
+}
+
+// LandmarkPoint is one Tiled Landmarks object rect in world space.
+type LandmarkPoint struct {
+	ID     string
+	Type   string
+	X, Y   int
+	Width  int
+	Height int
+}
+
+// objectProperty returns the string value of the named property, or "".
+func objectProperty(obj *Obstacle, name string) string {
+	if obj == nil {
+		return ""
+	}
+	for _, p := range obj.Properties {
+		if p.Name == name {
+			return p.Value
+		}
+	}
+	return ""
+}
+
+// objectLayer returns an object layer by name regardless of visibility.
+// Hidden Tiled layers are still authoritative gameplay data; visibility is
+// only a presentation concern.
+func (t *Tilemap) objectLayer(name string) (*Layer, bool) {
+	if t == nil {
+		return nil, false
+	}
+	for _, layer := range t.Layers {
+		if layer == nil {
+			continue
+		}
+		if layer.Name == name && layer.Type == "objectgroup" {
+			return layer, true
+		}
+	}
+	return nil, false
+}
+
+// GetExits parses the Exits object layer into world-space exit points.
+func (t *Tilemap) GetExits() []ExitPoint {
+	layer, ok := t.objectLayer("Exits")
+	if !ok {
+		return nil
+	}
+	res := make([]ExitPoint, 0, len(layer.Objects))
+	for _, obj := range layer.Objects {
+		if obj == nil {
+			continue
+		}
+		id := objectProperty(obj, "body_id")
+		if id == "" {
+			id = obj.Name
+		}
+		if id == "" {
+			id = fmt.Sprintf("exit_%d", obj.Id)
+		}
+		x, y := t.objectToWorldPoint(obj.X, obj.Y)
+		res = append(res, ExitPoint{
+			ID:             id,
+			TargetLocation: objectProperty(obj, "target_location"),
+			TargetSpawn:    objectProperty(obj, "target_spawn"),
+			Prompt:         objectProperty(obj, "prompt"),
+			X:              x,
+			Y:              y,
+		})
+	}
+	return res
+}
+
+// GetSpawnPoints parses the SpawnPoints object layer into named world markers.
+func (t *Tilemap) GetSpawnPoints() []SpawnPoint {
+	layer, ok := t.objectLayer("SpawnPoints")
+	if !ok {
+		return nil
+	}
+	res := make([]SpawnPoint, 0, len(layer.Objects))
+	for _, obj := range layer.Objects {
+		if obj == nil {
+			continue
+		}
+		name := objectProperty(obj, "spawn_id")
+		if name == "" {
+			name = obj.Name
+		}
+		if name == "" {
+			continue
+		}
+		x, y := t.objectToWorldPoint(obj.X, obj.Y)
+		res = append(res, SpawnPoint{Name: name, X: x, Y: y})
+	}
+	return res
+}
+
+// GetSpawnPointPosition resolves a named SpawnPoints marker.
+func (t *Tilemap) GetSpawnPointPosition(name string) (x, y int, ok bool) {
+	if t == nil || name == "" {
+		return 0, 0, false
+	}
+	for _, sp := range t.GetSpawnPoints() {
+		if sp.Name == name {
+			return sp.X, sp.Y, true
+		}
+	}
+	return 0, 0, false
+}
+
+// HasSpawnPoint reports whether a named SpawnPoints marker exists.
+func (t *Tilemap) HasSpawnPoint(name string) bool {
+	_, _, ok := t.GetSpawnPointPosition(name)
+	return ok
+}
+
+// ResolveSpawnPosition returns the named marker when present, otherwise the
+// map's PlayerStart. It reports false when neither resolves.
+func (t *Tilemap) ResolveSpawnPosition(name string) (x, y int, ok bool) {
+	if t == nil {
+		return 0, 0, false
+	}
+	if name != "" {
+		if sx, sy, found := t.GetSpawnPointPosition(name); found {
+			return sx, sy, true
+		}
+	}
+	return t.GetPlayerStartPosition()
+}
+
+// GetLandmarks parses the Landmarks object layer into world-space rects.
+func (t *Tilemap) GetLandmarks() []LandmarkPoint {
+	layer, ok := t.objectLayer("Landmarks")
+	if !ok {
+		return nil
+	}
+	res := make([]LandmarkPoint, 0, len(layer.Objects))
+	for _, obj := range layer.Objects {
+		if obj == nil {
+			continue
+		}
+		id := objectProperty(obj, "body_id")
+		if id == "" {
+			id = obj.Name
+		}
+		if id == "" {
+			id = fmt.Sprintf("landmark_%d", obj.Id)
+		}
+		lmType := objectProperty(obj, "landmark_type")
+		if lmType == "" {
+			lmType = obj.Type
+		}
+		if lmType == "" {
+			lmType = obj.Name
+		}
+		x, y, w, h := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+		res = append(res, LandmarkPoint{
+			ID:     id,
+			Type:   lmType,
+			X:      x,
+			Y:      y,
+			Width:  w,
+			Height: h,
+		})
+	}
+	return res
+}

@@ -3,6 +3,7 @@ package gamesetup
 import (
 	"github.com/boilerplate/ebiten-template/internal/engine/scene/phases"
 	gamescenephases "github.com/boilerplate/ebiten-template/internal/game/scenes/phases"
+	"github.com/boilerplate/ebiten-template/internal/game/world"
 	phaseskit "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases"
 )
 
@@ -29,9 +30,25 @@ func GetPhases() []phases.Phase {
 		{
 			Genre:       phaseskit.GenreIsometric,
 			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
-			ID:          3,
+			ID:          world.PhaseHub,
 			Name:        "Isometric Farm",
 			TilemapPath: "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj",
+			GoalType:    phases.NoGoalType,
+		},
+		{
+			Genre:       phaseskit.GenreIsometric,
+			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
+			ID:          world.PhaseForest,
+			Name:        "Forest",
+			TilemapPath: "assets/tilemap/noah-forest/noah-forest.tmj",
+			GoalType:    phases.NoGoalType,
+		},
+		{
+			Genre:       phaseskit.GenreIsometric,
+			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
+			ID:          world.PhaseArkSite,
+			Name:        "Ark Site",
+			TilemapPath: "assets/tilemap/noah-ark-site/noah-ark-site.tmj",
 			GoalType:    phases.NoGoalType,
 		},
 	}

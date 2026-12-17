@@ -16,6 +16,7 @@ import (
 	actorevents "github.com/boilerplate/ebiten-template/internal/engine/entity/actors/events"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
 	"github.com/boilerplate/ebiten-template/internal/engine/event"
+	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	enginecamera "github.com/boilerplate/ebiten-template/internal/engine/render/camera"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/draworder"
@@ -126,6 +127,7 @@ type IsoPhaseScene struct {
 	menuScene         navigation.SceneType
 	playerFactory     func(*app.AppContext) (Player, error)
 	initActors        func(*scene.TilemapScene)
+	spawnPointName    func() string
 	count             int
 }
 
@@ -172,6 +174,11 @@ func (s *IsoPhaseScene) SetAppContext(_ any) {}
 // OnStart initialises the scene for the current phase, then switches the camera
 // to follow the player's projected screen position.
 func (s *IsoPhaseScene) OnStart() {
+	// Arriving with E held from the previous scene must not immediately trigger
+	// an interactable on the first update.
+	s.interactHeld = input.CommandsReader().Interact
+	s.interactTarget = nil
+
 	if s.appCtx != nil {
 		s.fullOnStart()
 		s.installTilemapProjection()
@@ -223,7 +230,12 @@ func (s *IsoPhaseScene) fullOnStart() {
 	s.space = s.appCtx.Space
 	s.count = 0
 
-	s.hasPlayer = ts.Tilemap().HasPlayerStartPosition()
+	spawnName := ""
+	if s.spawnPointName != nil {
+		spawnName = s.spawnPointName()
+	}
+	spawnX, spawnY, spawnOK := ts.SpawnPosition(spawnName)
+	s.hasPlayer = spawnOK
 
 	if s.hasPlayer {
 		if s.player == nil {
@@ -234,6 +246,10 @@ func (s *IsoPhaseScene) fullOnStart() {
 			s.player = p
 		}
 		p := s.player
+		// Position before registration and InitActors so companion spawns and
+		// other actors can anchor near the player's world position.
+		height := p.GetShape().Height()
+		p.SetPosition(spawnX, spawnY-height)
 		if ae, ok := any(p).(actors.ActorEntity); ok {
 			s.appCtx.ActorManager.Register(ae)
 			s.appCtx.ActorManager.RegisterPrimary(ae)
@@ -260,11 +276,6 @@ func (s *IsoPhaseScene) fullOnStart() {
 
 	if s.initActors != nil {
 		s.initActors(ts)
-	}
-	if s.hasPlayer {
-		if ae, ok := any(s.player).(actors.ActorEntity); ok {
-			ts.SetPlayerStartPosition(ae)
-		}
 	}
 
 	ts.Tilemap().CreateCollisionBodies(s.space, func(id string) body.Touchable {

@@ -21,6 +21,7 @@ import (
 	gamescene "github.com/boilerplate/ebiten-template/internal/game/scenes"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
 	gamespeech "github.com/boilerplate/ebiten-template/internal/game/ui/speech"
+	"github.com/boilerplate/ebiten-template/internal/game/world"
 	"github.com/boilerplate/ebiten-template/internal/kit/combat/projectile"
 	kitspeech "github.com/boilerplate/ebiten-template/internal/kit/ui/speech"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -29,7 +30,7 @@ import (
 func Setup(assets fs.FS) error {
 	cfg := config.Get()
 	// Basic Ebiten setup
-	ebiten.SetWindowSize(cfg.ScreenWidth*2, cfg.ScreenHeight*2)
+	ebiten.SetWindowSize(cfg.ScreenWidth*1, cfg.ScreenHeight*1)
 	ebiten.SetFullscreen(cfg.Fullscreen)
 	ebiten.SetWindowTitle("Isometric Noah")
 
@@ -101,7 +102,8 @@ func Setup(assets fs.FS) error {
 	projManager.SetVFXManager(vfxManager)
 	appContext.ProjectileManager = projManager
 
-	sceneFactory := scene.NewDefaultSceneFactory(gamescene.InitSceneMap(appContext))
+	worldSession := world.NewSession()
+	sceneFactory := scene.NewDefaultSceneFactory(gamescene.InitSceneMapWithSession(appContext, worldSession))
 	sceneFactory.SetAppContext(appContext)
 
 	sceneManager.SetFactory(sceneFactory)

@@ -11,7 +11,6 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/schemas"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
-	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors/npcs"
 	"github.com/boilerplate/ebiten-template/internal/engine/physics/space"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 )
@@ -218,7 +217,7 @@ func checkCowSheet(t *testing.T, root, label, path string, cell, want int) {
 	}
 }
 
-func TestInitIsometricNpcMapHasDogAndCow(t *testing.T) {
+func TestInitIsometricNpcMapRetiresDogAndKeepsCow(t *testing.T) {
 	root := repoRoot(t)
 	ctx := &app.AppContext{
 		Assets:       os.DirFS(root),
@@ -228,14 +227,14 @@ func TestInitIsometricNpcMapHasDogAndCow(t *testing.T) {
 	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
 
 	npcMap := InitIsometricNpcMap(ctx, cfg)
-	for _, npcType := range []npcs.NpcType{DogNpcType, CowNpcType} {
-		factory, ok := npcMap[npcType]
-		if !ok {
-			t.Fatalf("npc map has no factory for %q", npcType)
-		}
-		npc := factory(120, 240, "npc_0")
-		if npc == nil {
-			t.Errorf("factory for %q returned nil", npcType)
-		}
+	if _, ok := npcMap[DogNpcType]; ok {
+		t.Errorf("npc map still has a DOG factory; the dog is session-spawned")
+	}
+	factory, ok := npcMap[CowNpcType]
+	if !ok {
+		t.Fatalf("npc map has no factory for %q", CowNpcType)
+	}
+	if npc := factory(120, 240, "npc_0"); npc == nil {
+		t.Errorf("COW factory returned nil")
 	}
 }
