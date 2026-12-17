@@ -5835,29 +5835,6 @@
    "objects": [
     {
      "height": 0,
-     "id": 8,
-     "name": "Dog",
-     "properties": [
-      {
-       "name": "body_id",
-       "type": "string",
-       "value": "dog_0"
-      },
-      {
-       "name": "npc_type",
-       "type": "string",
-       "value": "DOG"
-      }
-     ],
-     "rotation": 0,
-     "type": "",
-     "visible": true,
-     "width": 0,
-     "x": 4156,
-     "y": 1984
-    },
-    {
-     "height": 0,
      "id": 13,
      "name": "Cow",
      "properties": [
@@ -6167,10 +6144,189 @@
    "visible": true,
    "x": 0,
    "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 14,
+   "name": "Landmarks",
+   "objects": [
+    {
+     "height": 640,
+     "id": 116,
+     "name": "House",
+     "properties": [
+      {
+       "name": "landmark_id",
+       "type": "string",
+       "value": "house_0"
+      },
+      {
+       "name": "landmark_type",
+       "type": "string",
+       "value": "house"
+      }
+     ],
+     "rotation": 0,
+     "type": "house",
+     "visible": true,
+     "width": 384,
+     "x": 3712,
+     "y": 1792
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 15,
+   "name": "Exits",
+   "objects": [
+    {
+     "height": 0,
+     "id": 117,
+     "name": "ToForest",
+     "properties": [
+      {
+       "name": "exit_id",
+       "type": "string",
+       "value": "to_forest"
+      },
+      {
+       "name": "target_location",
+       "type": "string",
+       "value": "forest"
+      },
+      {
+       "name": "target_spawn",
+       "type": "string",
+       "value": "from_hub"
+      },
+      {
+       "name": "prompt_label",
+       "type": "string",
+       "value": "Travel to Forest"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 3904,
+     "y": 2304
+    },
+    {
+     "height": 0,
+     "id": 118,
+     "name": "ToArkSite",
+     "properties": [
+      {
+       "name": "exit_id",
+       "type": "string",
+       "value": "to_ark_site"
+      },
+      {
+       "name": "target_location",
+       "type": "string",
+       "value": "ark_site"
+      },
+      {
+       "name": "target_spawn",
+       "type": "string",
+       "value": "from_hub"
+      },
+      {
+       "name": "prompt_label",
+       "type": "string",
+       "value": "Travel to Ark Site"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4288,
+     "y": 2304
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "draworder": "topdown",
+   "id": 16,
+   "name": "SpawnPoints",
+   "objects": [
+    {
+     "height": 0,
+     "id": 119,
+     "name": "hub_start",
+     "properties": [
+      {
+       "name": "spawn_id",
+       "type": "string",
+       "value": "hub_start"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4024,
+     "y": 2112
+    },
+    {
+     "height": 0,
+     "id": 120,
+     "name": "from_forest",
+     "properties": [
+      {
+       "name": "spawn_id",
+       "type": "string",
+       "value": "from_forest"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 3968,
+     "y": 2240
+    },
+    {
+     "height": 0,
+     "id": 121,
+     "name": "from_ark",
+     "properties": [
+      {
+       "name": "spawn_id",
+       "type": "string",
+       "value": "from_ark"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 4224,
+     "y": 2240
+    }
+   ],
+   "opacity": 1,
+   "type": "objectgroup",
+   "visible": true,
+   "x": 0,
+   "y": 0
   }
  ],
- "nextlayerid": 14,
- "nextobjectid": 116,
+ "nextlayerid": 17,
+ "nextobjectid": 122,
  "orientation": "isometric",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

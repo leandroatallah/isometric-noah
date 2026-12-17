@@ -21,6 +21,7 @@ import (
 	gamescene "github.com/boilerplate/ebiten-template/internal/game/scenes"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
 	gamespeech "github.com/boilerplate/ebiten-template/internal/game/ui/speech"
+	"github.com/boilerplate/ebiten-template/internal/game/world"
 	"github.com/boilerplate/ebiten-template/internal/kit/combat/projectile"
 	kitspeech "github.com/boilerplate/ebiten-template/internal/kit/ui/speech"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -29,7 +30,7 @@ import (
 func Setup(assets fs.FS) error {
 	cfg := config.Get()
 	// Basic Ebiten setup
-	ebiten.SetWindowSize(cfg.ScreenWidth*2, cfg.ScreenHeight*2)
+	ebiten.SetWindowSize(cfg.ScreenWidth*1, cfg.ScreenHeight*1)
 	ebiten.SetFullscreen(cfg.Fullscreen)
 	ebiten.SetWindowTitle("Isometric Noah")
 
@@ -95,7 +96,8 @@ func Setup(assets fs.FS) error {
 		FadeOverlay:       enginestylevfx.NewFadeOverlay(),
 		SolidColorOverlay: enginestylevfx.NewSolidColor(),
 
-		Font: fontMain,
+		Font:       fontMain,
+		WorldState: world.NewSession(),
 	}
 	projManager := projectile.NewManager(appContext.Space)
 	projManager.SetVFXManager(vfxManager)
@@ -125,6 +127,14 @@ func Setup(assets fs.FS) error {
 		if err := appContext.PhaseManager.SetCurrentPhase(id); err != nil {
 			log.Printf("phase jump: %v", err)
 			return
+		}
+		session := world.EnsureSession(appContext)
+		if loc, ok := world.LocationForPhaseID(id); ok {
+			if err := session.JumpToLocation(loc); err != nil {
+				log.Printf("phase jump session: %v", err)
+			}
+		} else {
+			session.SetPendingSpawn(world.DefaultSpawn)
 		}
 		// Force a fresh start: the jump bypasses normal progression, so clear
 		// any audio, dialogue, and VFX still lingering from the previous phase.

@@ -50,13 +50,13 @@ sector. There are no punishing Game Over screens.
 
 ## Controls
 
-| Action | Current input |
-|---|---|
-| Move | `WASD` / arrow keys |
-| Interact / harvest | `E` |
-| Throw rock | Hold `X`, release to throw |
-| Pause | `Esc` |
-| Debug overlay | `F1` |
+| Action             | Current input              |
+| ------------------ | -------------------------- |
+| Move               | `WASD` / arrow keys        |
+| Interact / harvest | `E`                        |
+| Throw rock         | Hold `X`, release to throw |
+| Pause              | `Esc`                      |
+| Debug overlay      | `F1`                       |
 
 Jump and companion ability are part of the roadmap and are not wired into the
 demo yet.
@@ -88,7 +88,6 @@ internal/kit/      Genre-reusable implementations: isometric, skills, combat, UI
 internal/game/     Isometric Noah wiring: player, phases, assets, rules
 assets/            Sprites, tilemaps, fonts, audio, entity JSON
 docs/              GDD, ADRs, reporting guides
-.agents/work/      Epics, stories, roadmap, and SDD pipeline state
 ```
 
 Dependency rule: `game` → `kit` → `engine`. The engine never imports the kit or
@@ -101,7 +100,6 @@ game layers.
   scope and acceptance criteria.
 - **[Roadmap](.agents/work/epics/isometric-noah/ROADMAP.md)** — story sequencing
   and dependencies.
-- **[Workflow](.agents/WORKFLOW.md)** — Spec-Driven Development pipeline.
 - **[Agent guidelines](AGENTS.md)** — coverage priorities, code style, and story
   scripts.
 - **[Constitution](.agents/constitution.md)** — non-negotiable standards and

@@ -55,6 +55,10 @@ type AppContext struct {
 	// "Skip sequence" row. Nil = no live sequence.
 	SequenceSkipper SequenceSkipper
 
+	// WorldState holds game-layer session state (for example world.Session).
+	// The engine treats it as opaque so engine and kit never import game.
+	WorldState any
+
 	IsEnginePaused      bool
 	EnginePausedAdvance int8
 }

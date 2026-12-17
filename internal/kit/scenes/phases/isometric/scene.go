@@ -119,14 +119,15 @@ type IsoPhaseScene struct {
 	pauseContainerW, pauseContainerH int
 	// pauseOpts caches the collaborators for the shared pause options so
 	// refreshPauseMenuLabels can re-render labels without rebuilding.
-	pauseOpts         pausemenu.Options
-	completionTrigger utils.DelayTrigger
-	deathTrigger      utils.DelayTrigger
-	rebootScene       navigation.SceneType
-	menuScene         navigation.SceneType
-	playerFactory     func(*app.AppContext) (Player, error)
-	initActors        func(*scene.TilemapScene)
-	count             int
+	pauseOpts          pausemenu.Options
+	completionTrigger  utils.DelayTrigger
+	deathTrigger       utils.DelayTrigger
+	rebootScene        navigation.SceneType
+	menuScene          navigation.SceneType
+	playerFactory      func(*app.AppContext) (Player, error)
+	initActors         func(*scene.TilemapScene)
+	resolvePlayerSpawn func(*tilemap.Tilemap) (x, y int, found bool)
+	count              int
 }
 
 // newScene creates a new IsoPhaseScene with the given camera and space.
@@ -223,7 +224,15 @@ func (s *IsoPhaseScene) fullOnStart() {
 	s.space = s.appCtx.Space
 	s.count = 0
 
-	s.hasPlayer = ts.Tilemap().HasPlayerStartPosition()
+	tm := ts.Tilemap()
+	spawnX, spawnY, spawnFound := 0, 0, false
+	if s.resolvePlayerSpawn != nil {
+		spawnX, spawnY, spawnFound = s.resolvePlayerSpawn(tm)
+	}
+	if !spawnFound {
+		spawnX, spawnY, spawnFound = tm.GetPlayerStartPosition()
+	}
+	s.hasPlayer = spawnFound
 
 	if s.hasPlayer {
 		if s.player == nil {
@@ -239,6 +248,9 @@ func (s *IsoPhaseScene) fullOnStart() {
 			s.appCtx.ActorManager.RegisterPrimary(ae)
 		}
 		s.space.AddBody(p)
+		// Position the player before InitActors so game-layer hooks (for
+		// example the session companion) spawn relative to the requested spawn.
+		placePlayerAtSpawn(p, spawnX, spawnY)
 		s.OnDeathStarted = func() {
 			if s.appCtx.VFX != nil {
 				deathX, deathY := s.player.GetPositionMin()
@@ -260,11 +272,6 @@ func (s *IsoPhaseScene) fullOnStart() {
 
 	if s.initActors != nil {
 		s.initActors(ts)
-	}
-	if s.hasPlayer {
-		if ae, ok := any(s.player).(actors.ActorEntity); ok {
-			ts.SetPlayerStartPosition(ae)
-		}
 	}
 
 	ts.Tilemap().CreateCollisionBodies(s.space, func(id string) body.Touchable {
@@ -291,6 +298,18 @@ func (s *IsoPhaseScene) fullOnStart() {
 	s.buildSequencePlayer()
 	s.initGoal()
 	s.subscribeEvents()
+}
+
+// placePlayerAtSpawn positions the player so its bottom edge aligns with the
+// world-space ground point and its width is centered on the marker. Tiled
+// PlayerStart and SpawnPoints markers are ground points; sprites are drawn
+// anchored at their bottom-center.
+func placePlayerAtSpawn(p Player, x, y int) {
+	if p == nil {
+		return
+	}
+	actorHeight := p.Position().Dy()
+	p.SetPosition(x, y-actorHeight)
 }
 
 func (s *IsoPhaseScene) buildPauseScreen() {

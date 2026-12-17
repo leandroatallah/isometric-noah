@@ -51,38 +51,127 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 	}
 }
 
-func TestDemoTilemapSpawnsNPCs(t *testing.T) {
+func TestDemoTilemapSpawnsCowAndRetiresDog(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetNpcsPositionID()
-	if len(positions) != 2 {
-		t.Fatalf("NPCs = %d; want 2", len(positions))
+	if len(positions) != 1 {
+		t.Fatalf("NPCs = %d; want 1 (cow only)", len(positions))
 	}
 
-	byType := map[string]*tilemap.NpcPosition{}
-	for _, n := range positions {
-		byType[n.NpcType] = n
-	}
-
-	dog, ok := byType["DOG"]
-	if !ok {
-		t.Fatal("no DOG npc in the map")
-	}
-	if dog.ID != "dog_0" {
-		t.Errorf("dog body_id = %q; want dog_0", dog.ID)
-	}
-	if dog.X != 8312 || dog.Y != 1984 {
-		t.Errorf("dog spawn = (%d,%d); want (8312,1984)", dog.X, dog.Y)
-	}
-
-	cow, ok := byType["COW"]
-	if !ok {
-		t.Fatal("no COW npc in the map")
+	cow := positions[0]
+	if cow.NpcType != "COW" {
+		t.Fatalf("npc type = %q; want COW only (Tiled DOG retired)", cow.NpcType)
 	}
 	if cow.ID != "cow_0" {
 		t.Errorf("cow body_id = %q; want cow_0", cow.ID)
 	}
 	if cow.X != 8440 || cow.Y != 1920 {
 		t.Errorf("cow spawn = (%d,%d); want (8440,1920)", cow.X, cow.Y)
+	}
+}
+
+func TestHubTilemapHasHouseExitsAndSpawnPoints(t *testing.T) {
+	tm := loadDemoTilemap(t)
+
+	landmarks := tm.GetLandmarks()
+	var house *tilemap.Landmark
+	for _, l := range landmarks {
+		if l.Type == "house" || l.Name == "House" || l.ID == "house_0" {
+			house = l
+			break
+		}
+	}
+	if house == nil {
+		t.Fatal("hub map has no placeholder house landmark")
+	}
+
+	exits := tm.GetExits()
+	if len(exits) != 2 {
+		t.Fatalf("hub exits = %d; want 2", len(exits))
+	}
+	byTarget := map[string]*tilemap.Exit{}
+	for _, ex := range exits {
+		byTarget[ex.TargetLocation] = ex
+	}
+	targetMaps := map[string]string{
+		"forest":   "assets/tilemap/forest.tmj",
+		"ark_site": "assets/tilemap/ark_site.tmj",
+	}
+	for target, targetPath := range targetMaps {
+		ex, ok := byTarget[target]
+		if !ok {
+			t.Fatalf("hub has no exit to %q", target)
+		}
+		if ex.TargetSpawn == "" || ex.PromptLabel == "" {
+			t.Errorf("exit to %q missing spawn/prompt: %+v", target, ex)
+		}
+		targetTM, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), targetPath)
+		if err != nil {
+			t.Fatalf("LoadTilemap(%s): %v", targetPath, err)
+		}
+		if !targetTM.HasSpawnPoint(ex.TargetSpawn) {
+			t.Errorf("exit to %q target spawn %q is not on target map", target, ex.TargetSpawn)
+		}
+	}
+
+	for _, name := range []string{"hub_start", "from_forest", "from_ark"} {
+		if !tm.HasSpawnPoint(name) {
+			t.Errorf("hub missing SpawnPoints marker %q", name)
+		}
+	}
+}
+
+func TestStubLocationMapsLoadWithReturnExit(t *testing.T) {
+	hub := loadDemoTilemap(t)
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"forest", "assets/tilemap/forest.tmj"},
+		{"ark_site", "assets/tilemap/ark_site.tmj"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tm, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), tc.path)
+			if err != nil {
+				t.Fatalf("LoadTilemap(%s): %v", tc.path, err)
+			}
+			if tm.Orientation != "isometric" {
+				t.Errorf("orientation = %q; want isometric", tm.Orientation)
+			}
+			if _, _, ok := tm.GetPlayerStartPosition(); !ok {
+				t.Error("stub map missing PlayerStart")
+			}
+			if !tm.HasSpawnPoint("from_hub") {
+				t.Error("stub map missing from_hub SpawnPoints marker")
+			}
+			exits := tm.GetExits()
+			if len(exits) != 1 {
+				t.Fatalf("exits = %d; want 1 return exit", len(exits))
+			}
+			ret := exits[0]
+			if ret.TargetLocation != "hub" {
+				t.Errorf("return target = %q; want hub", ret.TargetLocation)
+			}
+			if ret.PromptLabel == "" {
+				t.Error("return exit missing prompt label")
+			}
+			if !hub.HasSpawnPoint(ret.TargetSpawn) {
+				t.Errorf("return target spawn %q missing from hub", ret.TargetSpawn)
+			}
+			if len(tm.GetNpcsPositionID()) != 0 {
+				t.Error("stub map should not spawn NPCs")
+			}
+			if len(tm.GetItemsPositionID()) != 0 {
+				t.Error("stub map should not spawn items")
+			}
+
+			tm.IsoProjection = isometrickit.NewTileProjection(IsoConfig)
+			img, err := tm.ParseToImage(ebiten.NewImage(320, 224))
+			if err != nil || img == nil {
+				t.Fatalf("stub map render = %v, %v", img, err)
+			}
+		})
 	}
 }
 

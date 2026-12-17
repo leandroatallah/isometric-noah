@@ -1,10 +1,5 @@
 # Agent Guidelines
 
-**Scope:** Coverage priorities, game invariants, code style, story management
-scripts. Testing patterns → `.agents/TESTING.md`. Pipeline stages →
-`.agents/WORKFLOW.md`. Standards → `.agents/constitution.md`. Design →
-`docs/GDD.md`.
-
 ## 🎯 Goal
 
 Achieve **80%+ test coverage** across the codebase, prioritizing the isometric
@@ -69,14 +64,6 @@ See **[`.agents/TESTING.md`](.agents/TESTING.md)** for all patterns and examples
 (table-driven tests, mocking, physics/fp16, isometric projection, scene
 lifecycle, headless Ebitengine, i18n).
 
-## 📋 Feature Implementation Workflow
-
-See **[`.agents/WORKFLOW.md`](.agents/WORKFLOW.md)** for the complete
-Spec-Driven Development (SDD) pipeline: Story Architect → Spec Engineer → Mock
-Generator → TDD Specialist → Feature Implementer → Gatekeeper. The Spec Engineer
-produces `SPEC.md` (agent-optimized, token-efficient) and `NOTES.md` (human
-context: risks, rationale, playtest steps).
-
 ## 📋 Standard Workflow for Coverage Tasks
 
 1. **Check Dashboard**: Run `bash scripts/story.sh` to see what is currently in
@@ -134,18 +121,18 @@ panic without checking return value.
 
 ## 🔍 Key Packages to Target
 
-| Package | Current coverage | Focus area |
-|---|---|---|
-| `kit/isometric` | 87.5% | World/screen transforms, depth key, quantization edges |
-| `kit/actors/isometric` | 80.0% | Player movement, projected position, speed factor |
-| `kit/scenes/phases/isometric` | 92.0% | Sort order, camera follow, shadows, tilemap projection |
-| `kit/skills` | 92.4% | `IsoMovementSkill` remap/diagonals/blocked input |
-| `game/scenes/phases/isometric` | 0.0% | Player factory wiring and map config |
-| `engine/entity/actors` | 69.0% | `handleState`, `StateContributor`, animation logic |
-| `engine/scene` | 72.1% | Scene transitions, tilemap init, freeze frame |
-| `engine/sequences` | 86.4% | Command execution, blocking/interruptible sequences |
-| `engine/physics/skill` | 79.5% | Jump, dash, and companion-skill primitives |
-| `engine/entity/items` | 51.7% | Resource nodes, triggers, collectibles |
+| Package                        | Current coverage | Focus area                                             |
+| ------------------------------ | ---------------- | ------------------------------------------------------ |
+| `kit/isometric`                | 87.5%            | World/screen transforms, depth key, quantization edges |
+| `kit/actors/isometric`         | 80.0%            | Player movement, projected position, speed factor      |
+| `kit/scenes/phases/isometric`  | 92.0%            | Sort order, camera follow, shadows, tilemap projection |
+| `kit/skills`                   | 92.4%            | `IsoMovementSkill` remap/diagonals/blocked input       |
+| `game/scenes/phases/isometric` | 0.0%             | Player factory wiring and map config                   |
+| `engine/entity/actors`         | 69.0%            | `handleState`, `StateContributor`, animation logic     |
+| `engine/scene`                 | 72.1%            | Scene transitions, tilemap init, freeze frame          |
+| `engine/sequences`             | 86.4%            | Command execution, blocking/interruptible sequences    |
+| `engine/physics/skill`         | 79.5%            | Jump, dash, and companion-skill primitives             |
+| `engine/entity/items`          | 51.7%            | Resource nodes, triggers, collectibles                 |
 
 Coverage is a snapshot; run `go test -cover ./...` before changing priorities.
 
@@ -157,11 +144,11 @@ epic index. Story IDs do not imply execution order.
 
 Use these scripts to manage story lifecycle. Do **not** move folders manually.
 
-| Script | Purpose |
-|---|---|
-| `bash scripts/story.sh new <id-slug>` | Create a new story in `backlog/` |
+| Script                                  | Purpose                                           |
+| --------------------------------------- | ------------------------------------------------- |
+| `bash scripts/story.sh new <id-slug>`   | Create a new story in `backlog/`                  |
 | `bash scripts/story.sh start <id-slug>` | Move story `backlog/` → `active/` (Spec Engineer) |
-| `bash scripts/story.sh done <id-slug>` | Move story `active/` → `done/` (Gatekeeper) |
-| `bash scripts/story.sh status` | List all stories by lane |
-| `go run scripts/next-id.go` | Print the next available story ID |
-| `go run scripts/kanban.go` | Generate `kanban.html` board |
+| `bash scripts/story.sh done <id-slug>`  | Move story `active/` → `done/` (Gatekeeper)       |
+| `bash scripts/story.sh status`          | List all stories by lane                          |
+| `go run scripts/next-id.go`             | Print the next available story ID                 |
+| `go run scripts/kanban.go`              | Generate `kanban.html` board                      |

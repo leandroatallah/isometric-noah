@@ -17,6 +17,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	enginecamera "github.com/boilerplate/ebiten-template/internal/engine/render/camera"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -59,6 +60,13 @@ type Options struct {
 	MenuSceneType navigation.SceneType
 	// InitActors is an optional hook called after tilemap load to spawn entities.
 	InitActors func(*scene.TilemapScene)
+	// ResolvePlayerSpawn optionally selects the world-space ground point where
+	// the player starts (for example a named SpawnPoints marker). Returning
+	// found=false falls back to the map's PlayerStart layer.
+	ResolvePlayerSpawn func(*tilemap.Tilemap) (x, y int, found bool)
+	// InitialInteractHeld seeds the interact edge detector. Set true when the
+	// interact press that opened this scene may still be held down.
+	InitialInteractHeld bool
 }
 
 // NewWithOptions creates an IsoPhaseScene from the provided options.
@@ -83,6 +91,8 @@ func NewWithOptions(opts Options) (*IsoPhaseScene, error) {
 	s.appCtx = opts.Ctx
 	s.playerFactory = opts.PlayerFactory
 	s.initActors = opts.InitActors
+	s.resolvePlayerSpawn = opts.ResolvePlayerSpawn
+	s.interactHeld = opts.InitialInteractHeld
 	s.rebootScene = opts.RebootSceneType
 	s.menuScene = opts.MenuSceneType
 	s.debugDrawHook = opts.DebugDrawHook

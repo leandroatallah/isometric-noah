@@ -197,6 +197,10 @@ func (t *Tilemap) GetPlayerStartPosition() (x, y int, found bool) {
 		log.Printf("PlayerStart layer not found in tilemap")
 		return 0, 0, false
 	}
+	if len(layer.Objects) == 0 || layer.Objects[0] == nil {
+		log.Printf("PlayerStart layer has no objects")
+		return 0, 0, false
+	}
 
 	obj := layer.Objects[0]
 	px, py := t.objectToWorldPoint(obj.X, obj.Y)
