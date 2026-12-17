@@ -16,15 +16,16 @@ are functional; the first playable slice is being built story by story.
 - Reusable engine and kit layers for scenes, actors, physics, sequences, audio,
   input, VFX, and UI.
 - Playable demo: **Isometric Farm** (phase 3) using the Kenney isometric sample
-  map, placeholder Noah player sprites, and a dog NPC spawned from the Tiled
-  `NPCs` layer that follows Noah.
+  map, placeholder Noah player sprites, a dog companion spawned from the Tiled
+  `NPCs` layer that follows Noah, and a wandering cow placeholder.
 
-Noah movement, companion follow, and key-action harvesting are wired: press
-`E` near a tree or rock to chop or mine it, and the top-left HUD tracks wood and
-stone. The target resource gets a highlight outline and a bottom-center action
-prompt. Rocks grant stone when they are removed. Ark construction, animal
-taming, and mount systems are planned in the
-[Isometric Noah epic](.agents/work/epics/isometric-noah/EPIC.md).
+Noah movement, companion follow, key-action harvesting, and the charged rock
+throw are wired: press `E` near a tree or rock to chop or mine it, and the
+top-left HUD tracks wood and stone. The target resource gets a highlight outline
+and a bottom-center action prompt. Rocks grant stone when they are removed. Hold
+`X` to charge a rock throw and release it to fire; a small bar above Noah shows
+the charge. Ark construction, animal taming, and mount systems are planned in
+the [Isometric Noah epic](.agents/work/epics/isometric-noah/EPIC.md).
 
 ## Gameplay Loop
 
@@ -53,6 +54,7 @@ sector. There are no punishing Game Over screens.
 |---|---|
 | Move | `WASD` / arrow keys |
 | Interact / harvest | `E` |
+| Throw rock | Hold `X`, release to throw |
 | Pause | `Esc` |
 | Debug overlay | `F1` |
 

@@ -43,22 +43,37 @@ level assembly.
 | Tiled `.tmj` loading and iso draw path | `internal/engine/render/tilemap` |
 | Depth sort | `internal/engine/render/draworder` |
 
-## Planned Child Stories
+## Child Stories
 
 IDs are provisional. Create each folder with
 `bash scripts/story.sh new <id-slug>` when the story is scheduled, then update
 this table.
 
+`085`–`088` landed directly on `main` before their story folders were opened, so
+their implementation is recorded here and in the roadmap rather than under
+`.agents/work/done/`. `086` and `087` are partial; their remaining work is noted
+below.
+
 | Story | Status | Notes |
 |---|---|---|
-| `085-noah-actor-and-controls` | planned | Replace demo cody with the Noah actor; movement, animation states, entity JSON |
-| `086-tiled-object-spawns` | planned | Read spawn points, resource nodes, and puzzle markers from Tiled object layers |
-| `087-dog-companion-follow` | planned | Dog actor, follow behaviour, tutorial discovery beat |
-| `088-resource-harvesting` | planned | Harvest timber/stone, material counts, clear obstacle, feedback VFX |
+| `085-noah-actor-and-controls` | done | Noah actor, entity JSON, 8-way sprites, movement and animation states wired into the isometric phase |
+| `086-tiled-object-spawns` | partial | Reads `PlayerStart`, `NPCs`, `Items`, and `Obstacles` layers. Puzzle-marker schema not defined yet; defer to `090` |
+| `087-dog-companion-follow` | partial | Dog actor, Tiled spawn, and leash follow landed. Tutorial discovery beat deferred; the dog follows from the start |
+| `088-resource-harvesting` | done | Trees and rocks spawn from Tiled, interact with `E`, grant shared wood/stone, clear the obstacle, and show prompt, outline, HUD, animation, and audio feedback |
 | `089-ark-construction` | planned | Deposit resources, Ark section stages, visual progress, region unlock |
-| `090-animal-taming-puzzle` | planned | Skittish animal states, environmental puzzle, knockback + reset |
+| `090-animal-taming-puzzle` | planned | Skittish animal states, environmental puzzle, knockback + reset. Cow wanderer and charged rock throw are already in place as precursors |
 | `091-mount-return-flow` | planned | Mount control, Ark delivery, dog rejoin, animal housed |
-| `092-mvp-level-assembly` | planned | Assemble the full first level in Tiled and run a playtest pass |
+| `092-mvp-level-assembly` | planned | Assemble the full first level in Tiled and run a playtest pass. Fold the dog discovery beat in here if it stays out of `087` |
+
+## Landed Ahead of Plan
+
+These changes are on `main` but were not separate child stories:
+
+- **Charged rock throw** (`X` hold and release) with a charge bar, projectile
+  damage, and VFX. Treat it as a `090` puzzle tool unless the taming design
+  changes.
+- **Wandering cow NPC** spawned from the Tiled `NPCs` layer. It is a placeholder
+  animal for `090`; it has no taming states yet.
 
 ## Out of Scope
 

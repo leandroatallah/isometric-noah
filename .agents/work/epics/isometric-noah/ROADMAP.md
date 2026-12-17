@@ -9,11 +9,11 @@ Build the loop as a vertical slice. The first stories are ordered so the player
 can walk the GDD's first level without waiting for later polish.
 
 ```
-085-noah-actor-and-controls
-  └─► 086-tiled-object-spawns
-        ├─► 087-dog-companion-follow
-        └─► 088-resource-harvesting
-              └─► 089-ark-construction
+085-noah-actor-and-controls (done)
+  └─► 086-tiled-object-spawns (partial)
+        ├─► 087-dog-companion-follow (partial)
+        └─► 088-resource-harvesting (done)
+              └─► 089-ark-construction (next)
                     └─► 090-animal-taming-puzzle
                           └─► 091-mount-return-flow
                                 └─► 092-mvp-level-assembly
@@ -23,22 +23,38 @@ can walk the GDD's first level without waiting for later polish.
 map object schema. Taming (`090`) must not assume combat: failure is knockback
 and reset, not death.
 
+`085`–`088` were implemented directly on `main` before story folders existed.
+Their status below reflects the code, not SDD bookkeeping.
+
 ---
 
 ## Status
 
-| Story | Status |
-|---|---|
-| `085-noah-actor-and-controls` | planned |
-| `086-tiled-object-spawns` | planned |
-| `087-dog-companion-follow` | planned |
-| `088-resource-harvesting` | planned |
-| `089-ark-construction` | planned |
-| `090-animal-taming-puzzle` | planned |
-| `091-mount-return-flow` | planned |
-| `092-mvp-level-assembly` | planned |
+| Story | Status | Notes |
+|---|---|---|
+| `085-noah-actor-and-controls` | done | Noah actor, JSON, 8-way sprites, movement and animation states |
+| `086-tiled-object-spawns` | partial | Player, NPC, item, and obstacle layers read. Puzzle markers remain and belong with `090` |
+| `087-dog-companion-follow` | partial | Follow landed. Tutorial discovery beat deferred to `092` |
+| `088-resource-harvesting` | done | Interact harvesting, HUD, outline, prompt, audio, obstacle removal |
+| `089-ark-construction` | next | Needs the Ark Tiled object schema, deposit flow, stages, and unlock gate |
+| `090-animal-taming-puzzle` | planned | Cow wanderer and charged rock throw are precursors; taming states and puzzle markers still missing |
+| `091-mount-return-flow` | planned | Mount, delivery, dog rejoin, and animal housing still missing |
+| `092-mvp-level-assembly` | planned | Full level assembly and playtest; fold in the dog discovery beat |
 
-IDs are provisional until the story folder is created.
+IDs are provisional until the story folder is created. `085`–`088` have no story
+folders and are recorded here and in the epic instead.
+
+---
+
+## Next
+
+Start `089-ark-construction`. Before implementation, add the Ark object and its
+construction stages to the Tiled map schema. Puzzle markers can wait for `090`.
+
+Unplanned work already landed and should be reused rather than rebuilt:
+
+- Charged rock throw (`X` hold/release) as a `090` puzzle tool.
+- Wandering cow NPC as the `090` animal placeholder.
 
 ---
 
@@ -54,6 +70,17 @@ Future stories not yet written. One line each.
 - Per-entity iso Z-offset for raised objects (crates, walls).
 - Pump/irrigation or farming systems beyond the MVP.
 - Sound design pass for harvest, build, taming, and Ark delivery.
+
+---
+
+## Landed Without Story Folders
+
+- `085-noah-actor-and-controls` — Noah actor, entity JSON, 8-way sprites.
+- `086-tiled-object-spawns` — partial: player, NPC, item, obstacle layers.
+- `087-dog-companion-follow` — partial: dog actor and leash follow.
+- `088-resource-harvesting` — tree/rock harvesting, materials HUD, prompts.
+- Charged rock throw — `X` charge/release projectile with HUD bar.
+- Wandering cow — Tiled-spawned animal placeholder for `090`.
 
 ---
 
