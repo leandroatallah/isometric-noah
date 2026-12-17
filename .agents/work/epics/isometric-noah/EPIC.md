@@ -13,8 +13,10 @@ level assembly.
 
 ## Acceptance Criteria
 
-- Noah spawns in a Tiled isometric level and moves with `WASD`; sprite depth is
-  correct against trees, rocks, and Ark structures.
+- Noah spawns in the house hub and moves with `WASD`; sprite depth is correct
+  against trees, rocks, and Ark structures.
+- Noah travels between separate hub, forest, and Ark-site scenes through Tiled
+  exits, carrying materials and the active companion across locations.
 - Noah finds the dog near the spawn; the dog follows as the default companion.
 - Fallen timber blocks the path. Interacting with it harvests wood and clears
   the obstacle in one action.
@@ -60,6 +62,7 @@ below.
 | `086-tiled-object-spawns` | partial | Reads `PlayerStart`, `NPCs`, `Items`, and `Obstacles` layers. Puzzle-marker schema not defined yet; defer to `090` |
 | `087-dog-companion-follow` | partial | Dog actor, Tiled spawn, and leash follow landed. Tutorial discovery beat deferred; the dog follows from the start |
 | `088-resource-harvesting` | done | Trees and rocks spawn from Tiled, interact with `E`, grant shared wood/stone, clear the obstacle, and show prompt, outline, HUD, animation, and audio feedback |
+| `093-hub-and-world-routing` | next | Story created in backlog. Session-owned materials/location/spawn/companion; phase 3 farm becomes hub/sandbox with house landmark; phases 4/5 add stub forest and Ark-site maps; Tiled `Exits`/`SpawnPoints` with `E`; dog companion session-spawned in every location with a future active-slot swap |
 | `089-ark-construction` | planned | Deposit resources, Ark section stages, visual progress, region unlock |
 | `090-animal-taming-puzzle` | planned | Skittish animal states, environmental puzzle, knockback + reset. Cow wanderer and charged rock throw are already in place as precursors |
 | `091-mount-return-flow` | planned | Mount control, Ark delivery, dog rejoin, animal housed |
@@ -78,7 +81,8 @@ These changes are on `main` but were not separate child stories:
 ## Out of Scope
 
 - Additional animal species and shared utility roles beyond the first mount
-- Save/load and persistent progression across sessions
+- Save/load, persistent progression across sessions, time travel, and house
+  interior beyond the hub landmark
 - Multi-floor elevation and isometric depth-lane collision
 - Combat-heavy encounters or boss fights
 - Final production art; placeholder sprites are acceptable until the loop is
