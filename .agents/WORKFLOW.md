@@ -44,22 +44,26 @@ For **cross-story sequencing** (what to work on next, dependencies between stori
 ```markdown
 # PROGRESS — [ID]-[slug]
 
-**Status:** 🔄 Active   (or ✅ Done)
+**Status:** 🔄 Active   (or 📋 Backlog, ✅ Done)
 
 ## Pipeline State
-
 - [x] Story Architect
 - [x] Spec Engineer
-- [-] Mock Generator   ← Use [-] for Skipped; add one-line reason inline
-- [/] TDD Specialist   ← Use [/] for In Progress
+- [-] Mock Generator — no new interfaces required
+- [/] TDD Specialist
 - [ ] Feature Implementer
 - [ ] Workflow Gatekeeper
+
+## Log
+- [Model] [Agent] [YYYY-MM-DD]: Action or decision
 ```
 
 **Rules:**
-- Checklist only — no log entries, no timestamps, no narrative.
-- Mark `[/]` when starting a stage; `[x]` when done; `[-]` when skipping with a one-line reason on the same line.
-- If you need to record a design decision or notable finding, add it to `NOTES.md` instead.
+- Keep the checklist for the six pipeline stages. Mark `[/]` when starting a stage; `[x]` when done; `[-]` when skipping with a one-line reason on the same line.
+- Add a short log line when a stage starts and when it finishes. Use the `- [Model] [Agent] [YYYY-MM-DD]: Action or decision` format from `scripts/story.sh`.
+- Log only actions and results (files touched, tests run, blockers). Put design rationale and tradeoffs in `NOTES.md`.
+- Append new log lines. Do not delete earlier entries.
+- `scripts/story.sh new` creates the folder with `**Status:** 📋 Backlog`; `start` sets `🔄 Active`; `done` sets `✅ Done`.
 
 ## Pipeline Stages
 
@@ -98,20 +102,20 @@ Spec Engineer fills this in. If the story is testable in isolation, provide the 
 
 ### 3. Mock Generator (`@mock-generator`)
 Inspects `internal/engine/contracts/` and `internal/engine/mocks/`, generates or updates mocks required by the spec.
-- If spec requires mocks: generates them, updates `PROGRESS.md` with `[x]`, logs `[FINISHED]`.
-- If spec has no contracts (e.g., leaf-utility package): marks `PROGRESS.md` with `[-]`, logs `[SKIPPED]` with reason.
+- If spec requires mocks: generates them, marks the stage `[x]` in `PROGRESS.md`, and records the result in `## Log`.
+- If spec has no contracts (e.g., leaf-utility package): marks the stage `[-]` with the reason and records it in `## Log`.
 
 ### 4. TDD Specialist (`@tdd-specialist`)
 Writes failing `_test.go` files (Red phase) that exactly match the Spec's acceptance criteria.
-- Updates `PROGRESS.md` with test file path(s).
+- Marks the stage `[x]` in `PROGRESS.md` and adds the test file path(s) to `## Log`.
 
 ### 5. Feature Implementer (`@feature-implementer`)
 Writes the minimum production code to make the failing tests pass (Green phase). Does not modify tests.
-- Updates `PROGRESS.md` with production file path(s).
+- Marks the stage `[x]` in `PROGRESS.md` and adds the production file path(s) to `## Log`.
 
 ### 6. Workflow Gatekeeper (`@workflow-gatekeeper`)
 Validates spec compliance, TDD cycle, and code quality. Runs Coverage Analyzer to confirm a positive delta. Only if all checks pass, runs `golangci-lint run ./...` as the final gate.
-- Updates `PROGRESS.md` to `✅ Done`.
+- Updates `PROGRESS.md` to `✅ Done` and records the result in `## Log`.
 - Moves folder from `active/` to `done/` using `bash scripts/story.sh done <id-slug>`.
 
 ## Pipeline Flow
