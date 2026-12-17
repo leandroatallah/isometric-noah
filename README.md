@@ -88,7 +88,7 @@ internal/kit/      Genre-reusable implementations: isometric, skills, combat, UI
 internal/game/     Isometric Noah wiring: player, phases, assets, rules
 assets/            Sprites, tilemaps, fonts, audio, entity JSON
 docs/              GDD, ADRs, reporting guides
-.agents/work/      Epics, stories, roadmap, and SDD pipeline state
+.agents/work/      Epics, stories, roadmap, history, and SDD pipeline state
 ```
 
 Dependency rule: `game` → `kit` → `engine`. The engine never imports the kit or
@@ -109,6 +109,8 @@ game layers.
 - **[Architecture map](.agents/ARCHITECTURE_MAP.md)** — package responsibilities.
 - **[ADRs](docs/adr/)** — non-obvious architecture decisions, including the
   [isometric projection](docs/adr/ADR-010-isometric-projection.md).
+- **[History](.agents/work/HISTORY.md)** — lasting decisions and lessons from
+  Firefly-era stories `001`–`077`.
 - `internal/engine/README.md` — engine component overview.
 - `internal/kit/README.md` — kit component overview.
 
