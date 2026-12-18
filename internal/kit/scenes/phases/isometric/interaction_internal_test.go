@@ -1,6 +1,7 @@
 package isometricphasescene
 
 import (
+	"image"
 	"testing"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
@@ -38,6 +39,26 @@ func TestTileDiamondCornersUseTileSizeUnderFootAnchor(t *testing.T) {
 	for i := range want {
 		if corners[i] != want[i] {
 			t.Errorf("corner[%d] = %v; want %v", i, corners[i], want[i])
+		}
+	}
+}
+
+func TestWorldRectDiamondCornersProjectAuthoredTileRect(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	scene := NewForTest(TestOptions{IsoConfig: cfg})
+	rect := image.Rect(7934, 1408, 8190, 1536)
+
+	corners := scene.worldRectDiamondCorners(rect)
+	wantPoints := [4][2]float64{
+		{7934, 1408},
+		{8190, 1408},
+		{8190, 1536},
+		{7934, 1536},
+	}
+	for i, p := range wantPoints {
+		sx, sy := cfg.WorldToScreenF(p[0], p[1], 0)
+		if corners[i] != [2]float64{sx, sy} {
+			t.Errorf("corner[%d] = %v; want [%v %v]", i, corners[i], sx, sy)
 		}
 	}
 }

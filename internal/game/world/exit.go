@@ -17,21 +17,54 @@ type Exit struct {
 
 	spec           tilemap.ExitPoint
 	interactMargin int
+	outlineRect    image.Rectangle
 	onRoute        func(ExitRoute) error
 }
 
-// NewExit constructs an exit body centered on the world marker.
+// NewExit constructs an exit body centered on the world marker. An authored
+// rect (positive Width/Height) becomes the footprint and outline; a point
+// marker keeps the IsoConfig-derived footprint and a one-tile outline.
 func NewExit(spec tilemap.ExitPoint, cfg isometrickit.IsoConfig, onRoute func(ExitRoute) error) *Exit {
 	w, h := exitFootprint(cfg)
+	authored := spec.Width > 0 && spec.Height > 0
+	if authored {
+		w, h = spec.Width, spec.Height
+	}
+	x, y := spec.X-w/2, spec.Y-h/2
 	b := bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, w, h))
 	b.SetID(spec.ID)
-	b.SetPosition(spec.X-w/2, spec.Y-h/2)
+	b.SetPosition(x, y)
+
+	outlineRect := image.Rect(x, y, x+w, y+h)
+	if !authored {
+		tileW, tileH := cfg.TileW, cfg.TileH
+		if tileW <= 0 {
+			tileW = w
+		}
+		if tileH <= 0 {
+			tileH = h
+		}
+		outlineRect = image.Rect(
+			spec.X-tileW/2, spec.Y-tileH/2,
+			spec.X-tileW/2+tileW, spec.Y-tileH/2+tileH,
+		)
+	}
 	return &Exit{
 		CollidableBody: b,
 		spec:           spec,
 		interactMargin: exitInteractMargin(cfg),
+		outlineRect:    outlineRect,
 		onRoute:        onRoute,
 	}
+}
+
+// InteractionOutlineRect returns the world-space rectangle the scene traces
+// with its highlight outline.
+func (e *Exit) InteractionOutlineRect() image.Rectangle {
+	if e == nil {
+		return image.Rectangle{}
+	}
+	return e.outlineRect
 }
 
 func exitFootprint(cfg isometrickit.IsoConfig) (w, h int) {

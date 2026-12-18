@@ -3,12 +3,16 @@ package tilemap
 import "fmt"
 
 // ExitPoint is one Tiled Exits object converted to world-space coordinates.
+// X and Y are the center of the authored object rect in world space; point
+// objects (zero width/height) keep their marker position. Width and Height are
+// the authored rect dimensions in world units, or zero for point objects.
 type ExitPoint struct {
 	ID             string
 	TargetLocation string
 	TargetSpawn    string
 	Prompt         string
 	X, Y           int
+	Width, Height  int
 }
 
 // SpawnPoint is one named Tiled SpawnPoints marker in world space.
@@ -75,7 +79,11 @@ func (t *Tilemap) GetExits() []ExitPoint {
 		if id == "" {
 			id = fmt.Sprintf("exit_%d", obj.Id)
 		}
-		x, y := t.objectToWorldPoint(obj.X, obj.Y)
+		x, y, w, h := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+		if w > 0 && h > 0 {
+			x += w / 2
+			y += h / 2
+		}
 		res = append(res, ExitPoint{
 			ID:             id,
 			TargetLocation: objectProperty(obj, "target_location"),
@@ -83,6 +91,8 @@ func (t *Tilemap) GetExits() []ExitPoint {
 			Prompt:         objectProperty(obj, "prompt"),
 			X:              x,
 			Y:              y,
+			Width:          w,
+			Height:         h,
 		})
 	}
 	return res

@@ -132,6 +132,44 @@ func TestGetExitsSpawnPointsAndLandmarksFromHiddenLayers(t *testing.T) {
 	}
 }
 
+func TestGetExitsUsesRectCenterAndDimensions(t *testing.T) {
+	tm := &Tilemap{
+		Orientation: "isometric",
+		Tilewidth:   256,
+		Tileheight:  128,
+		Layers: []*Layer{{
+			Name: "Exits", Type: "objectgroup", Visible: false,
+			Objects: []*Obstacle{
+				{
+					Id: 302, Name: "ForestExit",
+					X: 3967, Y: 1408, Width: 128, Height: 128,
+					Properties: []Property{stringProp("target_location", "forest")},
+				},
+				{Id: 303, Name: "PointExit", X: 4224, Y: 1920},
+			},
+		}},
+	}
+
+	exits := tm.GetExits()
+	if len(exits) != 2 {
+		t.Fatalf("GetExits len = %d; want 2", len(exits))
+	}
+	rectExit := exits[0]
+	if rectExit.Width != 256 || rectExit.Height != 128 {
+		t.Errorf("rect exit size = %dx%d; want 256x128 world", rectExit.Width, rectExit.Height)
+	}
+	if rectExit.X != 8062 || rectExit.Y != 1472 {
+		t.Errorf("rect exit center = (%d,%d); want (8062,1472)", rectExit.X, rectExit.Y)
+	}
+	pointExit := exits[1]
+	if pointExit.Width != 0 || pointExit.Height != 0 {
+		t.Errorf("point exit size = %dx%d; want 0x0", pointExit.Width, pointExit.Height)
+	}
+	if pointExit.X != 8448 || pointExit.Y != 1920 {
+		t.Errorf("point exit = (%d,%d); want (8448,1920)", pointExit.X, pointExit.Y)
+	}
+}
+
 func TestResolveSpawnPositionFailsWhenNoMarkerOrPlayerStart(t *testing.T) {
 	tm := &Tilemap{
 		Orientation: "isometric",

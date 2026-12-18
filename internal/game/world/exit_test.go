@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"image"
 	"testing"
 
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
@@ -93,6 +94,40 @@ func TestExitInteractRoutesOnlyWhenInRange(t *testing.T) {
 	want := ExitRoute{TargetLocation: LocationForest, TargetSpawn: "from_hub"}
 	if routed[0] != want {
 		t.Errorf("route = %+v; want %+v", routed[0], want)
+	}
+}
+
+func TestExitAuthoredRectFootprintAndOutlineMatchRect(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	spec := tilemap.ExitPoint{
+		ID: "exit_forest", TargetLocation: "forest", X: 8062, Y: 1472,
+		Width: 256, Height: 128,
+	}
+	exit := NewExit(spec, cfg, nil)
+
+	want := image.Rect(7934, 1408, 8190, 1536)
+	if got := exit.Position(); got != want {
+		t.Errorf("footprint = %v; want %v", got, want)
+	}
+	if got := exit.InteractionOutlineRect(); got != want {
+		t.Errorf("outline rect = %v; want %v", got, want)
+	}
+}
+
+func TestExitPointMarkerOutlinesOneTileCenteredOnMarker(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	exit := NewExit(tilemap.ExitPoint{
+		ID: "exit_ark", TargetLocation: "ark_site", X: 8448, Y: 1920,
+	}, cfg, nil)
+
+	wantOutline := image.Rect(8320, 1856, 8576, 1984)
+	if got := exit.InteractionOutlineRect(); got != wantOutline {
+		t.Errorf("outline rect = %v; want %v", got, wantOutline)
+	}
+	pos := exit.Position()
+	if pos.Min.X+pos.Dx()/2 != 8448 || pos.Min.Y+pos.Dy()/2 != 1920 {
+		t.Errorf("footprint center = (%d,%d); want marker (8448,1920)",
+			pos.Min.X+pos.Dx()/2, pos.Min.Y+pos.Dy()/2)
 	}
 }
 

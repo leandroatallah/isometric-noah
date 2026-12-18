@@ -24,6 +24,13 @@ type Interactable interface {
 	Interact(player body.Collidable)
 }
 
+// OutlineRect is an optional interface for interactables whose highlight
+// should trace a world-space rectangle instead of the default tile diamond
+// drawn under the body's foot anchor.
+type OutlineRect interface {
+	InteractionOutlineRect() image.Rectangle
+}
+
 // InteractTarget returns the eligible interactable the player can currently
 // act on, or nil. Game UI uses it to show the action prompt while the scene
 // draws the highlight outline around the same target.
@@ -100,7 +107,12 @@ func (s *IsoPhaseScene) drawInteractionOutline(screen *ebiten.Image) {
 
 	k := cam.Kamera()
 	yellow := color.RGBA{R: 255, G: 235, B: 110, A: 255}
-	corners := s.tileDiamondCorners(target)
+	var corners [4][2]float64
+	if rect, ok := target.(OutlineRect); ok {
+		corners = s.worldRectDiamondCorners(rect.InteractionOutlineRect())
+	} else {
+		corners = s.tileDiamondCorners(target)
+	}
 	for i := range corners {
 		next := (i + 1) % len(corners)
 		x0, y0 := k.ApplyCameraTransformToPoint(corners[i][0], corners[i][1])
@@ -134,6 +146,22 @@ func (s *IsoPhaseScene) tileDiamondCorners(b body.Collidable) [4][2]float64 {
 		{cx, cy + halfH},
 		{cx - halfW, cy},
 	}
+}
+
+// worldRectDiamondCorners projects a world-space rectangle into its four
+// screen-space diamond corners, in top, right, bottom, left order.
+func (s *IsoPhaseScene) worldRectDiamondCorners(r image.Rectangle) [4][2]float64 {
+	points := [4][2]float64{
+		{float64(r.Min.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Max.Y)},
+		{float64(r.Min.X), float64(r.Max.Y)},
+	}
+	var corners [4][2]float64
+	for i, p := range points {
+		corners[i][0], corners[i][1] = s.cfg.WorldToScreenF(p[0], p[1], 0)
+	}
+	return corners
 }
 
 func playerCenter(player body.Collidable) (float64, float64) {

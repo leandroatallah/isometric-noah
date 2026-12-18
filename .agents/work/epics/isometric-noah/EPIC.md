@@ -42,7 +42,8 @@ level assembly.
 | Isometric movement | `internal/kit/skills/iso_move.go` |
 | Isometric phase scene | `internal/kit/scenes/phases/isometric` |
 | Game phase wiring | `internal/game/scenes/phases/isometric` |
-| Tiled `.tmj` loading and iso draw path | `internal/engine/render/tilemap` |
+| Tiled `.tmj` loading, exits, spawns, and landmarks | `internal/engine/render/tilemap` |
+| World session and location routing | `internal/game/world` |
 | Depth sort | `internal/engine/render/draworder` |
 
 ## Child Stories
@@ -62,8 +63,8 @@ below.
 | `086-tiled-object-spawns` | partial | Reads `PlayerStart`, `NPCs`, `Items`, and `Obstacles` layers. Puzzle-marker schema not defined yet; defer to `090` |
 | `087-dog-companion-follow` | partial | Dog actor, Tiled spawn, and leash follow landed. Tutorial discovery beat deferred; the dog follows from the start |
 | `088-resource-harvesting` | done | Trees and rocks spawn from Tiled, interact with `E`, grant shared wood/stone, clear the obstacle, and show prompt, outline, HUD, animation, and audio feedback |
-| `093-hub-and-world-routing` | next | Story created in backlog. Session-owned materials/location/spawn/companion; phase 3 farm becomes hub/sandbox with house landmark; phases 4/5 add stub forest and Ark-site maps; Tiled `Exits`/`SpawnPoints` with `E`; dog companion session-spawned in every location with a future active-slot swap |
-| `089-ark-construction` | planned | Deposit resources, Ark section stages, visual progress, region unlock |
+| `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; phase 3 farm remains hub/sandbox with house landmark; phases 4/5 load fresh forest and Ark-site maps; Tiled `Exits`/`SpawnPoints`/`Landmarks` with `E`; dog companion session-spawned in every location; cow remains the only Tiled NPC |
+| `089-ark-construction` | active | Spec ready in `active/`: `ark.Progress`, `Session.Ark`, `ark.Site`, `Materials.Spend`, Ark HUD, Tiled `ark` landmark, gated forest exit. Reuses `world.Session` and phase 5 Ark-site scene |
 | `090-animal-taming-puzzle` | planned | Skittish animal states, environmental puzzle, knockback + reset. Cow wanderer and charged rock throw are already in place as precursors |
 | `091-mount-return-flow` | planned | Mount control, Ark delivery, dog rejoin, animal housed |
 | `092-mvp-level-assembly` | planned | Assemble the full first level in Tiled and run a playtest pass. Fold the dog discovery beat in here if it stays out of `087` |

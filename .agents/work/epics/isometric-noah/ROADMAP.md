@@ -13,8 +13,8 @@ can walk the GDD's first level without waiting for later polish.
   └─► 086-tiled-object-spawns (partial)
         ├─► 087-dog-companion-follow (partial)
         └─► 088-resource-harvesting (done)
-              └─► 093-hub-and-world-routing (next)
-                    ├─► 089-ark-construction
+              └─► 093-hub-and-world-routing (done)
+                    ├─► 089-ark-construction (active)
                     └─► 090-animal-taming-puzzle
                           └─► 091-mount-return-flow
                                 └─► 092-mvp-level-assembly
@@ -43,8 +43,8 @@ phases `4` and `5`. The dog companion is session-spawned in every location.
 | `086-tiled-object-spawns` | partial | Player, NPC, item, and obstacle layers read. Puzzle markers remain and belong with `090` |
 | `087-dog-companion-follow` | partial | Follow landed. Tutorial discovery beat deferred to `092` |
 | `088-resource-harvesting` | done | Interact harvesting, HUD, outline, prompt, audio, obstacle removal |
-| `093-hub-and-world-routing` | next | Backlog story created. Session, location phases, Tiled `Exits`/`SpawnPoints`, house landmark, stub forest/Ark-site maps, session companion slot |
-| `089-ark-construction` | planned | Needs the Ark Tiled object schema, deposit flow, stages, and unlock gate |
+| `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; hub phase 3 plus forest/Ark-site phases 4/5; Tiled `Exits`/`SpawnPoints`/`Landmarks`; session-spawned dog; cow-only Tiled NPCs; house placeholder |
+| `089-ark-construction` | active | Spec in `active/089-ark-construction/`: `ark.Progress` stages + `Materials.Spend`, `Session.Ark`, Tiled `ark` landmark and `ark.Site`, Ark HUD, hub forest exit gated by `requires_ark_complete` |
 | `090-animal-taming-puzzle` | planned | Cow wanderer and charged rock throw are precursors; taming states and puzzle markers still missing |
 | `091-mount-return-flow` | planned | Mount, delivery, dog rejoin, and animal housing still missing |
 | `092-mvp-level-assembly` | planned | Full level assembly and playtest; fold in the dog discovery beat |
@@ -56,12 +56,11 @@ folders and are recorded here and in the epic instead.
 
 ## Next
 
-Start `093-hub-and-world-routing` (`backlog/093-hub-and-world-routing/`).
-Implement session persistence, location phases, session companion slot, Tiled
-`Exits`/`SpawnPoints`, house landmark, and stub forest/Ark-site maps.
-
-After `093`, start `089-ark-construction`. Before implementation, add the Ark
-object and its construction stages to the Tiled map schema. Puzzle markers can
+Implement `089-ark-construction` from `active/089-ark-construction/` — spec is
+ready; next pipeline stages are TDD Specialist → Feature Implementer →
+Workflow Gatekeeper (Mock Generator can be skipped; no new engine contracts).
+Reuse the session/routing foundation from `093`: the Ark site is phase `5`, and
+materials plus Ark progress persist through `world.Session`. Puzzle markers can
 wait for `090`.
 
 Unplanned work already landed and should be reused rather than rebuilt:
