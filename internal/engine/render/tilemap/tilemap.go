@@ -1,6 +1,7 @@
 package tilemap
 
 import (
+	"encoding/json"
 	"fmt"
 	_ "image/png"
 	"log"
@@ -66,7 +67,17 @@ type Tilemap struct {
 
 	// LayerFilter, when set, determines whether a named layer is rendered.
 	LayerFilter func(layerName string) bool
+
+	// OverheadLayer, when set, overrides the property-based test that decides
+	// whether a tile layer is depth-sorted against bodies instead of baked into
+	// the base image. Kit/game layers use it for map-specific conventions.
+	OverheadLayer func(*Layer) bool
 }
+
+// OverheadLayerProperty is the Tiled custom layer property that marks a tile
+// layer as overhead: its tiles are excluded from the baked base image and
+// drawn individually in the same painter order as bodies.
+const OverheadLayerProperty = "iso_overhead"
 
 type Property struct {
 	Name  string `json:"name"`
@@ -74,20 +85,81 @@ type Property struct {
 	Value string `json:"value"`
 }
 
+// UnmarshalJSON decodes a Tiled property whose value may be a string, number,
+// or boolean. Values are normalised to their literal string form so existing
+// string-based property readers keep working.
+func (p *Property) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Name  string          `json:"name"`
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	p.Name = raw.Name
+	p.Type = raw.Type
+	p.Value = decodePropertyValue(raw.Value)
+	return nil
+}
+
+func decodePropertyValue(raw json.RawMessage) string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return ""
+	}
+	if raw[0] == '"' {
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return ""
+		}
+		return s
+	}
+	return string(raw)
+}
+
 type Layer struct {
-	Data    []int       `json:"data"`
-	Height  int         `json:"height"`
-	Id      int         `json:"id"`
-	Name    string      `json:"name"`
-	Opacity int         `json:"opacity"`
-	OffsetX float64     `json:"offsetx"`
-	OffsetY float64     `json:"offsety"`
-	Type    string      `json:"type"`
-	Visible bool        `json:"visible"`
-	Width   int         `json:"width"`
-	X       int         `json:"x"`
-	Y       int         `json:"y"`
-	Objects []*Obstacle `json:"objects"`
+	Data       []int       `json:"data"`
+	Height     int         `json:"height"`
+	Id         int         `json:"id"`
+	Name       string      `json:"name"`
+	Opacity    int         `json:"opacity"`
+	OffsetX    float64     `json:"offsetx"`
+	OffsetY    float64     `json:"offsety"`
+	Properties []Property  `json:"properties"`
+	Type       string      `json:"type"`
+	Visible    bool        `json:"visible"`
+	Width      int         `json:"width"`
+	X          int         `json:"x"`
+	Y          int         `json:"y"`
+	Objects    []*Obstacle `json:"objects"`
+}
+
+// BoolProperty returns the named custom property as a boolean. Tiled stores
+// boolean values as JSON literals, normalised to "true"/"false" by
+// Property.UnmarshalJSON.
+func (l *Layer) BoolProperty(name string) bool {
+	if l == nil {
+		return false
+	}
+	for _, p := range l.Properties {
+		if p.Name != name {
+			continue
+		}
+		return p.Value == "true" || p.Value == "1"
+	}
+	return false
+}
+
+// IsOverheadLayer reports whether the layer is depth-sorted against bodies.
+// The OverheadLayer hook wins over the Tiled custom property.
+func (t *Tilemap) IsOverheadLayer(layer *Layer) bool {
+	if layer == nil {
+		return false
+	}
+	if t != nil && t.OverheadLayer != nil {
+		return t.OverheadLayer(layer)
+	}
+	return layer.BoolProperty(OverheadLayerProperty)
 }
 
 type Obstacle struct {
@@ -123,6 +195,9 @@ type Tileset struct {
 	// (external TSX files with <tile><image> entries). It is nil for
 	// grid-based tilesets, which use EbitenImage plus Columns/Margin/Spacing.
 	TileImages map[int]*TileImage `json:"-"`
+	// gridProfiles stores per-cell alpha base profiles extracted from a grid
+	// tileset's source image at load time.
+	gridProfiles map[int][]int
 }
 
 // TileImage is one image in an image-collection tileset. Width and Height are
@@ -132,6 +207,9 @@ type TileImage struct {
 	Image  *ebiten.Image
 	Width  int
 	Height int
+	// baseProfile is the lowest opaque pixel per image column, extracted from
+	// the decoded source image at load time.
+	baseProfile []int
 }
 
 func (t *Tilemap) Image(screen *ebiten.Image) (*ebiten.Image, error) {

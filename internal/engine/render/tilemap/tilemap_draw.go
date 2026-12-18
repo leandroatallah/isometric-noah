@@ -54,6 +54,12 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 			continue
 		}
 
+		// Overhead layers are not baked into the base image. The scene draws
+		// their tiles individually so they can be depth-sorted with bodies.
+		if useIso && t.IsOverheadLayer(layer) {
+			continue
+		}
+
 		if useIso {
 			t.ParseBaseIso(layer, result, *t.IsoProjection)
 		} else {
@@ -67,18 +73,204 @@ func (t *Tilemap) ParseToImage(screen *ebiten.Image) (*ebiten.Image, error) {
 	return result, nil
 }
 
-// isoEntry is one paintable tile, kept separate so tiles can be sorted by
-// depth before drawing.
-type isoEntry struct {
-	tile  *ebiten.Image
-	flipH bool
-	flipV bool
-	flipD bool
-	tileW int
-	tileH int
-	imgH  int
-	depth int
-	x, y  int
+// IsoTile is one painted tile slice in an isometric layer. It carries
+// everything needed to draw the slice at its projected position and to
+// depth-sort it against bodies using the same worldX+worldY painter key.
+type IsoTile struct {
+	Layer   string
+	X, Y    int
+	Image   *ebiten.Image
+	FlipH   bool
+	FlipV   bool
+	FlipD   bool
+	TileW   int
+	TileH   int
+	ImgW    int
+	ImgH    int
+	OffsetX float64
+	OffsetY float64
+	// SrcX/SrcY locate Image's crop inside the full tile image. Zero for a
+	// whole tile; non-zero for overhead depth slices.
+	SrcX int
+	SrcY int
+
+	// Depth is the world-space painter key (worldX + worldY) at the slice's
+	// ground contact. A whole tile uses its cell anchor; overhead slices use
+	// their opaque base line so wall sprites interleave with actors, or stay
+	// transparent and never occlude them.
+	Depth int
+}
+
+// DrawOptions returns draw options that place the tile (or its cropped slice)
+// at its absolute projected screen position, including flips and projection
+// scale.
+func (it IsoTile) DrawOptions(proj IsoProjection) *ebiten.DrawImageOptions {
+	scale := proj.ScaleOr1()
+	left, top := isoTileImageOrigin(proj, it.X, it.Y, it.ImgH, it.OffsetX, it.OffsetY)
+	op := &ebiten.DrawImageOptions{}
+	applyFlips(op, it.FlipH, it.FlipV, it.FlipD, float64(it.TileW), float64(it.TileH))
+	if it.SrcX != 0 || it.SrcY != 0 {
+		// The cropped subimage is already cut from the full tile. Translate
+		// its local transform by the source offset through the same flip
+		// affine so flipped tiles with depth slices land in the right place.
+		a := op.GeoM.Element(0, 0)
+		b := op.GeoM.Element(0, 1)
+		tx := op.GeoM.Element(0, 2)
+		c := op.GeoM.Element(1, 0)
+		d := op.GeoM.Element(1, 1)
+		ty := op.GeoM.Element(1, 2)
+		sx, sy := float64(it.SrcX), float64(it.SrcY)
+		op.GeoM.SetElement(0, 2, tx+a*sx+b*sy)
+		op.GeoM.SetElement(1, 2, ty+c*sx+d*sy)
+	}
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(left*scale, top*scale)
+	return op
+}
+
+// IsoOverheadTiles returns the painted draw slices of every visible overhead
+// layer in painter order. Tall tiles are cut into narrow depth slices along
+// their opaque ground-contact profile, so a wall running along a tile border
+// occludes and reveals actors at the actual wall edge while transparent ground
+// pixels never participate. Tiles without extracted source profiles keep one
+// whole-tile entry at the cell anchor. The scene merges these slices with
+// bodies and the interaction highlight.
+func (t *Tilemap) IsoOverheadTiles(proj IsoProjection) []IsoTile {
+	if t == nil {
+		return nil
+	}
+	var out []IsoTile
+	for _, layer := range t.Layers {
+		if layer == nil || layer.Type != "tilelayer" || !layer.Visible {
+			continue
+		}
+		if t.LayerFilter != nil && !t.LayerFilter(layer.Name) {
+			continue
+		}
+		if !t.IsOverheadLayer(layer) {
+			continue
+		}
+		out = append(out, t.isoOverheadLayerTiles(layer, proj)...)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Depth < out[j].Depth
+	})
+	return out
+}
+
+func (t *Tilemap) isoOverheadLayerTiles(layer *Layer, proj IsoProjection) []IsoTile {
+	if layer == nil || layer.Width <= 0 {
+		return nil
+	}
+	var out []IsoTile
+	for i, rawID := range layer.Data {
+		if rawID == 0 {
+			continue
+		}
+		tile, ts, localID, ok := t.isoCellTile(layer, i, rawID, proj)
+		if !ok {
+			continue
+		}
+		profile := ts.baseProfileFor(localID, tile.ImgW)
+		if profile == nil {
+			out = append(out, tile)
+			continue
+		}
+		for _, strip := range buildTileStrips(profile, tile.ImgW) {
+			sliced := tile
+			sliced.Image = cropTileImage(tile.Image, strip.x0, 0, strip.x1-strip.x0, tile.ImgH)
+			if sliced.Image == nil {
+				continue
+			}
+			// The crop is rendered through the same flip matrix as the full
+			// tile, so mirror the contact point before computing its depth.
+			contactX, contactY := flipTilePoint(
+				tile.FlipH, tile.FlipV, tile.FlipD,
+				tile.TileW, tile.TileH, strip.baseX, strip.baseY,
+			)
+			sliced.SrcX = strip.x0
+			sliced.SrcY = 0
+			sliced.Depth = isoTileContactDepth(
+				proj, tile.Depth, tile.ImgH, contactX, contactY,
+			)
+			out = append(out, sliced)
+		}
+	}
+	return out
+}
+
+// isoCellTile extracts one painted cell as a whole-tile IsoTile plus the
+// tileset/local id needed for optional depth slicing.
+func (t *Tilemap) isoCellTile(
+	layer *Layer, index, rawID int, proj IsoProjection,
+) (IsoTile, *Tileset, int, bool) {
+	tileID, flipH, flipV, flipD := extractGIDAndFlags(rawID)
+	if tileID == 0 {
+		return IsoTile{}, nil, 0, false
+	}
+	ts := t.findTileset(tileID)
+	tile, imgW, imgH, ok := tilesetGraphics(ts, tileID)
+	if !ok {
+		return IsoTile{}, nil, 0, false
+	}
+	tileX := index % layer.Width
+	tileY := index / layer.Width
+	return IsoTile{
+		Layer:   layer.Name,
+		X:       tileX,
+		Y:       tileY,
+		Image:   tile,
+		FlipH:   flipH,
+		FlipV:   flipV,
+		FlipD:   flipD,
+		TileW:   imgW,
+		TileH:   imgH,
+		ImgW:    imgW,
+		ImgH:    imgH,
+		OffsetX: layer.OffsetX,
+		OffsetY: layer.OffsetY,
+		Depth:   tileX*proj.TileW + (tileY+1)*proj.TileH,
+	}, ts, tileID - ts.Firstgid, true
+}
+
+func cropTileImage(img *ebiten.Image, sx, sy, sw, sh int) *ebiten.Image {
+	if img == nil || sw <= 0 || sh <= 0 {
+		return nil
+	}
+	b := img.Bounds()
+	if b.Dx() == sw && b.Dy() == sh && sx == 0 && sy == 0 {
+		return img
+	}
+	r := image.Rect(b.Min.X+sx, b.Min.Y+sy, b.Min.X+sx+sw, b.Min.Y+sy+sh)
+	return img.SubImage(r).(*ebiten.Image)
+}
+
+// isoLayerTiles extracts the painted tiles of one isometric layer, sorted by
+// screen painter rows (tileX+tileY, then tileX).
+func (t *Tilemap) isoLayerTiles(layer *Layer, proj IsoProjection) []IsoTile {
+	if layer == nil || layer.Width <= 0 {
+		return nil
+	}
+	tiles := make([]IsoTile, 0, len(layer.Data))
+	for i, rawID := range layer.Data {
+		if rawID == 0 {
+			continue
+		}
+		tile, _, _, ok := t.isoCellTile(layer, i, rawID, proj)
+		if !ok {
+			continue
+		}
+		tiles = append(tiles, tile)
+	}
+
+	sort.SliceStable(tiles, func(i, j int) bool {
+		rowI, rowJ := tiles[i].X+tiles[i].Y, tiles[j].X+tiles[j].Y
+		if rowI != rowJ {
+			return rowI < rowJ
+		}
+		return tiles[i].X < tiles[j].X
+	})
+	return tiles
 }
 
 // isoTileImageOrigin returns the native (pre-scale) top-left corner of a tile
@@ -105,6 +297,11 @@ func (t *Tilemap) isoBounds(proj IsoProjection) (minX, minY, maxX, maxY int, ok 
 	first := true
 	for _, layer := range t.Layers {
 		if layer.Type != "tilelayer" {
+			continue
+		}
+		// Overhead layers are drawn per-tile by the scene and do not size the
+		// baked base canvas.
+		if t.IsOverheadLayer(layer) {
 			continue
 		}
 		for i, rawID := range layer.Data {
@@ -206,6 +403,15 @@ func tilesetGraphics(ts *Tileset, gid int) (img *ebiten.Image, width, height int
 		return nil, 0, 0, false
 	}
 	return ts.EbitenImage.SubImage(srcRect).(*ebiten.Image), ts.Tilewidth, ts.Tileheight, true
+}
+
+// flipTilePoint maps an image-space pixel through the same flip matrix used
+// when drawing the tile, so a sliced contact point keeps the depth of the
+// mirrored side it renders on.
+func flipTilePoint(h, v, d bool, tileW, tileH int, x, y float64) (float64, float64) {
+	var op ebiten.DrawImageOptions
+	applyFlips(&op, h, v, d, float64(tileW), float64(tileH))
+	return op.GeoM.Apply(x, y)
 }
 
 // applyFlips applies Tiled's flipping/rotation to the DrawImageOptions.
@@ -346,11 +552,12 @@ func LoadTilemap(fsys fs.FS, path string) (*Tilemap, error) {
 			continue
 		}
 		imagePath := filepath.Join(filepath.Dir(path), ts.Image)
-		img, err := loadImage(fsys, imagePath)
+		img, src, err := loadImageSource(fsys, imagePath)
 		if err != nil {
 			return nil, fmt.Errorf("failed to load tileset image %s: %w", imagePath, err)
 		}
 		ts.EbitenImage = img
+		populateGridProfiles(ts, src)
 	}
 
 	return &tilemap, nil
@@ -358,17 +565,25 @@ func LoadTilemap(fsys fs.FS, path string) (*Tilemap, error) {
 
 // loadImage is a helper function to load an image from a file path.
 func loadImage(fsys fs.FS, path string) (*ebiten.Image, error) {
+	img, _, err := loadImageSource(fsys, path)
+	return img, err
+}
+
+// loadImageSource loads both the Ebiten texture and the decoded source image.
+// The source is used once to extract alpha base profiles for depth slicing;
+// callers discard it immediately afterwards.
+func loadImageSource(fsys fs.FS, path string) (*ebiten.Image, image.Image, error) {
 	data, err := fs.ReadFile(fsys, path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	img, _, err := image.Decode(bytes.NewReader(data))
+	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return ebiten.NewImageFromImage(img), nil
+	return ebiten.NewImageFromImage(src), src, nil
 }
 
 func (t *Tilemap) isTilemapValid() (bool, error) {
@@ -417,64 +632,22 @@ func (t *Tilemap) ParseBaseIso(layer *Layer, result *ebiten.Image, proj IsoProje
 	}
 
 	scale := proj.ScaleOr1()
-	entries := make([]isoEntry, 0, len(layer.Data))
 
-	for i, rawID := range layer.Data {
-		if rawID == 0 {
-			continue
-		}
-
-		tileID, flipH, flipV, flipD := extractGIDAndFlags(rawID)
-		if tileID == 0 {
-			continue
-		}
-
-		ts := t.findTileset(tileID)
-		tile, imgW, imgH, ok := tilesetGraphics(ts, tileID)
-		if !ok {
-			continue
-		}
-
-		tileX := i % layer.Width
-		tileY := i / layer.Width
-
-		entries = append(entries, isoEntry{
-			tile:  tile,
-			flipH: flipH,
-			flipV: flipV,
-			flipD: flipD,
-			tileW: imgW,
-			tileH: imgH,
-			imgH:  imgH,
-			depth: tileX + tileY,
-			x:     tileX,
-			y:     tileY,
-		})
-	}
-
-	// Painter's order: lower x+y is further back. Ties keep map order.
-	sort.SliceStable(entries, func(i, j int) bool {
-		if entries[i].depth != entries[j].depth {
-			return entries[i].depth < entries[j].depth
-		}
-		return entries[i].x < entries[j].x
-	})
-
-	for _, e := range entries {
+	for _, e := range t.isoLayerTiles(layer, proj) {
 		// Tiled anchors the image's bottom-left at the cell's bottom-left
 		// bounding corner, which puts its top vertex on the projected cell
 		// vertex. This lets tall sprites such as walls and stairs overhang
 		// upward while floor tiles align exactly with world-space bodies.
-		left, top := isoTileImageOrigin(proj, e.x, e.y, e.imgH, layer.OffsetX, layer.OffsetY)
+		left, top := isoTileImageOrigin(proj, e.X, e.Y, e.ImgH, e.OffsetX, e.OffsetY)
 
 		op := &ebiten.DrawImageOptions{}
-		applyFlips(op, e.flipH, e.flipV, e.flipD, float64(e.tileW), float64(e.tileH))
+		applyFlips(op, e.FlipH, e.FlipV, e.FlipD, float64(e.TileW), float64(e.TileH))
 		op.GeoM.Scale(scale, scale)
 		op.GeoM.Translate(
 			(left-t.isoOriginX)*scale,
 			(top-t.isoOriginY)*scale,
 		)
 
-		result.DrawImage(e.tile, op)
+		result.DrawImage(e.Image, op)
 	}
 }

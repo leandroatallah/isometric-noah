@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/utils/fp16"
 )
 
 func SortByGroundY(in []body.Collidable) []body.Collidable {
@@ -32,6 +33,22 @@ func SortByIsoDepth(in []body.Collidable) []body.Collidable {
 		return xi+yi < xj+yj
 	})
 	return out
+}
+
+// IsoDepthFoot returns the painter key (worldX + worldY in world pixels) at a
+// body's ground foot centre. It uses the same x+y rule as SortByIsoDepth but
+// anchors on the ground contact point, so a body can be merged into one sorted
+// draw list with tile entries whose depth is also derived from world position.
+func IsoDepthFoot(b body.Collidable) int {
+	if b == nil {
+		return 0
+	}
+	x16, y16 := b.GetPosition16()
+	unit := fp16.To16(1)
+	shape := b.GetShape()
+	footX := x16/unit + shape.Width()/2
+	footY := y16/unit + shape.Height()
+	return footX + footY
 }
 
 // Altitudable is satisfied by bodies that carry a vertical altitude axis

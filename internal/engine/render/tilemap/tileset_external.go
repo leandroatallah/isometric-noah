@@ -60,13 +60,14 @@ func loadExternalTileset(fsys fs.FS, mapDir string, ts *Tileset) error {
 	tsDir := filepath.Dir(tsPath)
 
 	if doc.Image != nil && doc.Image.Source != "" {
-		img, err := loadImage(fsys, filepath.Join(tsDir, doc.Image.Source))
+		img, src, err := loadImageSource(fsys, filepath.Join(tsDir, doc.Image.Source))
 		if err != nil {
 			return fmt.Errorf("failed to load tileset image %s: %w", doc.Image.Source, err)
 		}
 		ts.EbitenImage = img
 		ts.Imagewidth = firstNonZero(doc.Image.Width, img.Bounds().Dx())
 		ts.Imageheight = firstNonZero(doc.Image.Height, img.Bounds().Dy())
+		populateGridProfiles(ts, src)
 		return nil
 	}
 
@@ -79,14 +80,15 @@ func loadExternalTileset(fsys fs.FS, mapDir string, ts *Tileset) error {
 		if tile.Image == nil || tile.Image.Source == "" {
 			continue
 		}
-		img, err := loadImage(fsys, filepath.Join(tsDir, tile.Image.Source))
+		img, src, err := loadImageSource(fsys, filepath.Join(tsDir, tile.Image.Source))
 		if err != nil {
 			return fmt.Errorf("failed to load tile image %s: %w", tile.Image.Source, err)
 		}
 		ts.TileImages[tile.ID] = &TileImage{
-			Image:  img,
-			Width:  firstNonZero(tile.Image.Width, img.Bounds().Dx()),
-			Height: firstNonZero(tile.Image.Height, img.Bounds().Dy()),
+			Image:       img,
+			Width:       firstNonZero(tile.Image.Width, img.Bounds().Dx()),
+			Height:      firstNonZero(tile.Image.Height, img.Bounds().Dy()),
+			baseProfile: computeBaseProfile(src),
 		}
 	}
 	return nil

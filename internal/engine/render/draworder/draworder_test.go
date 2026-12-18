@@ -333,3 +333,15 @@ func TestSortByIsoDepth_DoesNotMutateInput(t *testing.T) {
 		}
 	}
 }
+
+func TestIsoDepthFootUsesGroundFootCentre(t *testing.T) {
+	b := newFakeAt("a", 0, 0)
+	b.w, b.h = 32, 32
+	// foot centre = (0+16, 0+32) => 48
+	if got := draworder.IsoDepthFoot(b); got != 48 {
+		t.Fatalf("IsoDepthFoot = %d; want 48", got)
+	}
+	if got := draworder.IsoDepthFoot(nil); got != 0 {
+		t.Fatalf("IsoDepthFoot(nil) = %d; want 0", got)
+	}
+}

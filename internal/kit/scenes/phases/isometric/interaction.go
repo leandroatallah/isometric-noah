@@ -93,8 +93,10 @@ func (s *IsoPhaseScene) nearestInteractable() Interactable {
 }
 
 // drawInteractionOutline draws a thin yellow diamond around the single
-// isometric tile below the current target's foot anchor. Callers invoke it
-// before drawing bodies so the target sprite always renders above the outline.
+// isometric tile below the current target's foot anchor. The scene adds it to
+// the depth-sorted draw list at the target's foot key, tie-breaking before
+// bodies so the target sprite renders above the outline while overhead tiles
+// in front of the target cover it.
 func (s *IsoPhaseScene) drawInteractionOutline(screen *ebiten.Image) {
 	target := s.interactTarget
 	if target == nil || screen == nil {

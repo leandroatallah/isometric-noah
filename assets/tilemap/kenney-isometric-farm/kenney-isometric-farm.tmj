@@ -83,6 +83,12 @@
          "id":8,
          "name":"Walls",
          "opacity":1,
+         "properties":[
+                {
+                 "name":"iso_overhead",
+                 "type":"bool",
+                 "value":true
+                }],
          "type":"tilelayer",
          "visible":true,
          "width":60,

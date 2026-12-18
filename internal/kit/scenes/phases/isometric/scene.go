@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"sort"
 	"time"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
@@ -715,10 +716,7 @@ func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{0, 0, 0, 0xff})
 	if s.space != nil {
 		s.drawShadows(screen, s.space.Bodies())
-		s.drawInteractionOutline(screen)
-		for _, b := range draworder.SortByIsoDepth(s.space.Bodies()) {
-			s.drawBody(screen, b)
-		}
+		s.drawDepthSorted(screen, nil, s.space.Bodies())
 	}
 	if s.flashCount > 0 {
 		screenutil.DrawScreenFlash(screen)
@@ -741,10 +739,7 @@ func (s *IsoPhaseScene) fullDraw(screen *ebiten.Image) {
 	space := s.space
 	if space != nil {
 		s.drawShadows(screen, space.Bodies())
-		s.drawInteractionOutline(screen)
-		for _, b := range draworder.SortByIsoDepth(space.Bodies()) {
-			s.drawBody(screen, b)
-		}
+		s.drawDepthSorted(screen, tm, space.Bodies())
 	}
 	if s.appCtx.ProjectileManager != nil {
 		camX, camY := s.camera.GetActualCenter()
@@ -789,6 +784,94 @@ func (s *IsoPhaseScene) DrawOver(screen *ebiten.Image) {
 	if s.overlayDrawHook != nil {
 		s.overlayDrawHook(screen)
 	}
+}
+
+const (
+	isoItemOutline = iota
+	isoItemTile
+	isoItemBody
+)
+
+// isoDrawItem is one drawable in the isometric depth-sorted pass.
+type isoDrawItem struct {
+	depth int
+	kind  int
+	draw  func(*ebiten.Image)
+}
+
+// drawDepthSorted renders overhead tile layers, bodies, and the interaction
+// highlight in one list ordered by worldX+worldY (the diamond painter rule).
+// At equal depth the highlight draws first, then tiles, then bodies, so the
+// target sprite and same-cell props sit above the highlight. Overhead tiles
+// behind the highlight draw before it; tiles in front draw after it and cover
+// it.
+func (s *IsoPhaseScene) drawDepthSorted(screen *ebiten.Image, tm *tilemap.Tilemap, bodies []body.Collidable) {
+	items := s.buildIsoDrawItems(tm, bodies)
+	sortIsoDrawItems(items)
+	for _, it := range items {
+		it.draw(screen)
+	}
+}
+
+func sortIsoDrawItems(items []isoDrawItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].depth != items[j].depth {
+			return items[i].depth < items[j].depth
+		}
+		return items[i].kind < items[j].kind
+	})
+}
+
+func (s *IsoPhaseScene) buildIsoDrawItems(tm *tilemap.Tilemap, bodies []body.Collidable) []isoDrawItem {
+	items := make([]isoDrawItem, 0, len(bodies)+1)
+	if s.interactTarget != nil {
+		items = append(items, isoDrawItem{
+			depth: draworder.IsoDepthFoot(s.interactTarget),
+			kind:  isoItemOutline,
+			draw:  s.drawInteractionOutline,
+		})
+	}
+	if tm != nil && tm.IsoProjection != nil {
+		proj := *tm.IsoProjection
+		for _, tile := range tm.IsoOverheadTiles(proj) {
+			items = append(items, isoDrawItem{
+				depth: tile.Depth,
+				kind:  isoItemTile,
+				draw: func(dst *ebiten.Image) {
+					s.drawIsoTile(dst, tile, proj)
+				},
+			})
+		}
+	}
+	for _, b := range bodies {
+		items = append(items, isoDrawItem{
+			depth: draworder.IsoDepthFoot(b),
+			kind:  isoItemBody,
+			draw: func(dst *ebiten.Image) {
+				s.drawBody(dst, b)
+			},
+		})
+	}
+	return items
+}
+
+// drawIsoTile draws one overhead tile at its absolute projected position
+// through the camera, matching the base tilemap's scale and filter.
+func (s *IsoPhaseScene) drawIsoTile(
+	screen *ebiten.Image,
+	t tilemap.IsoTile,
+	proj tilemap.IsoProjection,
+) {
+	if t.Image == nil {
+		return
+	}
+	cam := s.Camera()
+	if cam == nil {
+		return
+	}
+	opts := t.DrawOptions(proj)
+	opts.Filter = isoFilter()
+	cam.Draw(t.Image, opts, screen)
 }
 
 // drawShadows draws ground shadows at the projected ground position. Only
