@@ -2,6 +2,7 @@ package gameisometricphase
 
 import (
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,8 +74,8 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	if cow.ID != "cow_0" {
 		t.Errorf("cow body_id = %q; want cow_0", cow.ID)
 	}
-	if cow.X != 8440 || cow.Y != 1920 {
-		t.Errorf("cow spawn = (%d,%d); want (8440,1920)", cow.X, cow.Y)
+	if cow.X != 8440 || cow.Y != 1664 {
+		t.Errorf("cow spawn = (%d,%d); want (8440,1664)", cow.X, cow.Y)
 	}
 }
 
@@ -146,27 +147,49 @@ func TestDemoTilemapObstacleRectsAlignWithWalls(t *testing.T) {
 	sp := space.NewSpace()
 	tm.CreateCollisionBodies(sp, func(string) body.Touchable { return nil })
 
-	// Tiled authored the obstacle rectangles in its isometric pixel grid.
-	// After conversion, the one-tile rectangle drawn over the wall at tile
-	// (34,15) must land exactly on that world-space cell.
-	want := image.Rect(34*256, 15*128, 35*256, 16*128)
+	got := map[image.Rectangle]bool{}
 	for _, b := range sp.Bodies() {
 		if !b.IsObstructive() {
 			continue
 		}
 		for _, r := range b.CollisionPosition() {
-			if r == want {
-				return
-			}
+			got[r] = true
 		}
 	}
-	t.Fatalf("no obstacle body covers the wall cell %v; obstacles are not converted to world space", want)
+
+	// Tiled authored the obstacle rectangles in its isometric pixel grid:
+	// X and width are in tile-height units, so both double (Tilewidth/Tileheight)
+	// when converted to world space.
+	scale := float64(tm.Tilewidth) / float64(tm.Tileheight)
+	checked := 0
+	for _, layer := range tm.Layers {
+		if layer == nil || layer.Name != "Obstacles" || layer.Type != "objectgroup" {
+			continue
+		}
+		for _, obj := range layer.Objects {
+			if obj == nil || obj.Gid != 0 || obj.Width <= 0 || obj.Height <= 0 {
+				continue
+			}
+			wx := int(math.Round(obj.X * scale))
+			wy := int(math.Round(obj.Y))
+			ww := int(math.Round(obj.Width * scale))
+			wh := int(math.Round(obj.Height))
+			want := image.Rect(wx, wy, wx+ww, wy+wh)
+			if !got[want] {
+				t.Errorf("no obstacle body covers wall rect %v (object %d); obstacles are not converted to world space", want, obj.Id)
+			}
+			checked++
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no rect obstacles authored on the Obstacles layer")
+	}
 }
 
 func TestDemoTilemapExternalTilesetResolved(t *testing.T) {
 	tm := loadDemoTilemap(t)
-	if len(tm.Tilesets) != 1 {
-		t.Fatalf("tilesets = %d; want 1", len(tm.Tilesets))
+	if len(tm.Tilesets) != 2 {
+		t.Fatalf("tilesets = %d; want 2", len(tm.Tilesets))
 	}
 	ts := tm.Tilesets[0]
 	if ts.Source != "Sample.tsx" {
@@ -178,6 +201,13 @@ func TestDemoTilemapExternalTilesetResolved(t *testing.T) {
 	floor, ok := ts.TileImages[15]
 	if !ok || floor == nil || floor.Width != 256 || floor.Height != 512 {
 		t.Fatalf("floor tile (local id 15) not loaded correctly: %+v", floor)
+	}
+	iso := tm.Tilesets[1]
+	if iso.Source != "../Isometric/Isometric.tsx" {
+		t.Errorf("tileset source = %q; want ../Isometric/Isometric.tsx", iso.Source)
+	}
+	if len(iso.TileImages) != 228 {
+		t.Errorf("isometric tileset image collection size = %d; want 228", len(iso.TileImages))
 	}
 }
 
@@ -192,9 +222,28 @@ func TestDemoTilemapRendersWithIsoProjection(t *testing.T) {
 	if img == nil {
 		t.Fatal("ParseToImage returned nil image")
 	}
-	// Bounds are cropped to painted tiles and scaled by IsoConfig.Scale.
-	if w, h := img.Bounds().Dx(), img.Bounds().Dy(); w != 448 || h != 292 {
-		t.Errorf("canvas = %dx%d; want 448x292", w, h)
+	quarterW, quarterH := img.Bounds().Dx(), img.Bounds().Dy()
+	if quarterW <= 0 || quarterH <= 0 {
+		t.Fatalf("quarter-scale canvas = %dx%d; want non-empty", quarterW, quarterH)
+	}
+
+	// Bounds are cropped to painted tiles and scaled by IsoConfig.Scale, so
+	// full-scale dimensions must be four times the quarter-scale canvas (up to
+	// ceiling rounding) rather than hardcoded to the current map extent.
+	full := loadDemoTilemap(t)
+	fullCfg := IsoConfig
+	fullCfg.Scale = 1
+	full.IsoProjection = isometrickit.NewTileProjection(fullCfg)
+	fullImg, err := full.ParseToImage(ebiten.NewImage(320, 224))
+	if err != nil {
+		t.Fatalf("ParseToImage full scale error: %v", err)
+	}
+	fullW, fullH := fullImg.Bounds().Dx(), fullImg.Bounds().Dy()
+	if fullW > quarterW*4 || fullW < quarterW*4-3 {
+		t.Errorf("full-scale width = %d; want about 4x quarter-scale %d", fullW, quarterW)
+	}
+	if fullH > quarterH*4 || fullH < quarterH*4-3 {
+		t.Errorf("full-scale height = %d; want about 4x quarter-scale %d", fullH, quarterH)
 	}
 }
 

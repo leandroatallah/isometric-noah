@@ -563,12 +563,6 @@ func LoadTilemap(fsys fs.FS, path string) (*Tilemap, error) {
 	return &tilemap, nil
 }
 
-// loadImage is a helper function to load an image from a file path.
-func loadImage(fsys fs.FS, path string) (*ebiten.Image, error) {
-	img, _, err := loadImageSource(fsys, path)
-	return img, err
-}
-
 // loadImageSource loads both the Ebiten texture and the decoded source image.
 // The source is used once to extract alpha base profiles for depth slicing;
 // callers discard it immediately afterwards.
