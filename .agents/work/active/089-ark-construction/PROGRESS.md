@@ -5,10 +5,8 @@
 ## Pipeline State
 - [x] Story Architect
 - [x] Spec Engineer
-- [ ] Mock Generator
-- [ ] TDD Specialist
-- [ ] Feature Implementer
-- [ ] Workflow Gatekeeper
+- [ ] Implementer
+- [ ] Gatekeeper
 
 ## Log
 - [DeepSeek V4.1 Flash] [Story Architect] [2026-12-17]: Created `backlog/089-ark-construction/USER_STORY.md` for Ark progress, atomic deposits, staged visuals, and gated forest unlock.

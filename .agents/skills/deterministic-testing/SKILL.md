@@ -1,23 +1,10 @@
 ---
 name: deterministic-testing
-description: Ensure tests are reliable, fast, and deterministic by avoiding time dependencies and flakiness.
+description: Pointer to deterministic and fast test rules in .agents/TESTING.md.
 ---
 
+# Deterministic Testing
 
-# Deterministic & Fast Tests
+See [`.agents/TESTING.md`](../../TESTING.md) §8 Determinism and `.agents/constitution.md` §Tests.
 
-## Rules
-
-- No `time.Sleep` — use virtual time or frame counters instead
-- No dependency on frame timing or human interaction
-- Tests must produce the same result on every run (no flakiness)
-
-## Timing
-
-Use the `timing` package mocks to control time progression in tests rather than relying on wall-clock time.
-
-## i18n Edge Cases
-
-- Missing key → should return the key itself as fallback
-- Formatting args: `T("key_with_%d", count)`
-- Missing language file → `Load()` should return an error
+No `time.Sleep`. No real clocks or unseeded randomness. Drive physics and state-machine tests with frame counters or virtual time.

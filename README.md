@@ -101,8 +101,9 @@ game layers.
   scope and acceptance criteria.
 - **[Roadmap](.agents/work/epics/isometric-noah/ROADMAP.md)** — story sequencing
   and dependencies.
-- **[Workflow](.agents/WORKFLOW.md)** — Spec-Driven Development pipeline.
-- **[Agent guidelines](AGENTS.md)** — coverage priorities, code style, and story
+- **[Workflow](.agents/WORKFLOW.md)** — Story Architect → Spec Engineer →
+  Implementer → Gatekeeper, plus the small-change fast path.
+- **[Agent guidelines](AGENTS.md)** — router for rules, workflow, and story
   scripts.
 - **[Constitution](.agents/constitution.md)** — non-negotiable standards and
   ubiquitous language.

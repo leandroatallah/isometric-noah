@@ -96,3 +96,20 @@ When testing i18n-dependent code:
 - Tests must be deterministic and non-flaky.
 - Never use real clocks or random seeds without explicit seeding.
 - Physics and state machine tests: drive via frame counter, not wall time.
+
+## 9. Coverage Priorities
+
+Run `go test -cover ./...` before changing priorities. Prefer:
+
+1. `internal/kit/isometric` — `WorldToScreen`, `ScreenToWorld`, `IsoDepth`, tile projection.
+2. `internal/kit/actors/isometric` — `IsoCharacter` movement and projected position.
+3. `internal/kit/skills` — `IsoMovementSkill` axis remapping, diagonals, blocked input.
+4. `internal/kit/scenes/phases/isometric` — draw order, camera follow, shadows, tilemap projection.
+5. `internal/game/scenes/phases/isometric` — player factory and map wiring; add seams instead of Ebiten-dependent tests.
+6. `internal/engine/entity/actors` — `handleState`, `StateContributor`, animation transitions.
+7. `internal/engine/scene` — transitions, tilemap initialization, freeze frame.
+8. `internal/engine/sequences` — command execution, blocking/interruptible sequences.
+9. `internal/engine/physics/skill` — jump, dash, companion-skill primitives.
+10. Planned Noah systems — resources, taming, Ark, companion return; every new package ships with tests from its first story.
+
+Goal: 80%+ across `internal/engine/`, `internal/kit/`, and `internal/game/`.

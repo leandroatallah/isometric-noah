@@ -57,8 +57,7 @@ folders and are recorded here and in the epic instead.
 ## Next
 
 Implement `089-ark-construction` from `active/089-ark-construction/` — spec is
-ready; next pipeline stages are TDD Specialist → Feature Implementer →
-Workflow Gatekeeper (Mock Generator can be skipped; no new engine contracts).
+ready; next pipeline stages are Implementer → Gatekeeper (no new engine contracts).
 Reuse the session/routing foundation from `093`: the Ark site is phase `5`, and
 materials plus Ark progress persist through `world.Session`. Puzzle markers can
 wait for `090`.

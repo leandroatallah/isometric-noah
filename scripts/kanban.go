@@ -88,10 +88,10 @@ h2{margin:0 0 .75rem;font-size:1rem;text-transform:uppercase;letter-spacing:.05e
 .step{font-size:0.75rem;color:#718096;text-transform:uppercase;letter-spacing:0.025em;}
 
 /* Step-specific colors */
-.card.tdd-specialist { border-left-color: #ecc94b; }
-.card.feature-implementer { border-left-color: #48bb78; }
-.card.spec-engineer { border-left-color: #4299e1; }
-.card.workflow-gatekeeper { border-left-color: #9f7aea; }
+.card.story-architect { border-left-color: #4299e1; }
+.card.spec-engineer { border-left-color: #3182ce; }
+.card.implementer { border-left-color: #48bb78; }
+.card.gatekeeper { border-left-color: #9f7aea; }
 </style></head><body>` + cols_html.String() + `</body></html>`
 
 	os.WriteFile("kanban.html", []byte(html), 0644)

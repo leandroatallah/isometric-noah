@@ -169,4 +169,30 @@ EOF
     echo "Synced: $filename"
 done
 
+# OpenCode-only agents live outside the shared loop so other tools never see
+# OpenCode-specific frontmatter (mode, model, permissions).
+OPENCODE_ONLY_DIR="$AGENTS_DIR/opencode"
+if [ -d "$OPENCODE_ONLY_DIR" ]; then
+    for agent_file in "$OPENCODE_ONLY_DIR"/*.md; do
+        if [ ! -f "$agent_file" ]; then
+            continue
+        fi
+        filename=$(basename "$agent_file")
+        cp "$agent_file" "$OPENCODE_DIR/$filename"
+        echo "Synced (OpenCode only): $filename"
+    done
+fi
+
+# Remove stale generated OpenCode agents while preserving OpenCode-only ones.
+for generated in "$OPENCODE_DIR"/*.md; do
+    if [ ! -f "$generated" ]; then
+        continue
+    fi
+    filename=$(basename "$generated")
+    if [ ! -f "$AGENTS_DIR/$filename" ] && [ ! -f "$OPENCODE_ONLY_DIR/$filename" ]; then
+        rm -f "$generated"
+        echo "Removed stale: $filename"
+    fi
+done
+
 echo "✓ Agent sync complete"

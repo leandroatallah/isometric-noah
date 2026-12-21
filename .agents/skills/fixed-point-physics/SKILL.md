@@ -1,24 +1,10 @@
 ---
 name: fixed-point-physics
-description: Testing strategies for fixed-point arithmetic and physics collision edge cases.
+description: Pointer to fixed-point and collision test guidance in .agents/TESTING.md.
 ---
 
+# Fixed-Point Physics
 
-# Fixed-Point Arithmetic & Physics Testing
+See [`.agents/TESTING.md`](../../TESTING.md) §3 Physics & Fixed-Point Arithmetic and [ADR-007](../../../docs/adr/ADR-007-fp16-scale-factor.md).
 
-Validate positions using `fp16` conversions:
-
-```go
-x := fp16.From16(rawX)
-y := fp16.From16(rawY)
-```
-
-Always use `fp16.To16()` when asserting `x16`/`y16` values in tests.
-
-## Collision Edge Cases to Cover
-
-- One pixel before collision
-- Partial overlap
-- Full overlap
-- Multiple collidables in one space
-- Fast movement (skipping over thin walls)
+Validate positions with `fp16.From16` / `fp16.To16`. Cover one pixel before collision, partial overlap, full overlap, multiple collidables, and fast movement over thin walls.

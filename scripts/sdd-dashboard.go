@@ -45,10 +45,10 @@ func main() {
 		story := parseStory(filepath.Join(activeDir, entry.Name()))
 
 		color := "\033[0m" // Default
-		if story.CurrentStep == "Feature Implementer" {
+		if story.CurrentStep == "Implementer" {
 			color = "\033[1;32m" // Green for implementation
-		} else if story.CurrentStep == "TDD Specialist" {
-			color = "\033[1;33m" // Yellow for tests
+		} else if story.CurrentStep == "Gatekeeper" {
+			color = "\033[1;35m" // Magenta for verification
 		} else if strings.Contains(story.CurrentStep, "[/]") || strings.Contains(story.LastAction, "[STARTED]") {
 			color = "\033[1;36m" // Cyan for IN PROGRESS
 			story.CurrentStep = "⌛ " + strings.Trim(story.CurrentStep, "[/ ]")

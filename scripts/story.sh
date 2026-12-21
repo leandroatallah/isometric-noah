@@ -37,10 +37,8 @@ EOF
 ## Pipeline State
 - [ ] Story Architect
 - [ ] Spec Engineer
-- [ ] Mock Generator
-- [ ] TDD Specialist
-- [ ] Feature Implementer
-- [ ] Workflow Gatekeeper
+- [ ] Implementer
+- [ ] Gatekeeper
 
 ## Log
 # Format: - [Model] [Agent] [date]: Action/Decision

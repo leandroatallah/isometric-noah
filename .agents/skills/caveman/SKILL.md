@@ -82,7 +82,7 @@ Chk proj struct. Exam files. Det best appr.
 
 ## Companion Tool: caveman-compress
 
-Utility to rewrite session memory files (e.g., `CLAUDE.md`) into compressed caveman-speak for AI to read, saving ~45% of _input_ tokens.
+Utility to rewrite session memory files (e.g., `AGENTS.md`) into compressed caveman-speak for AI to read, saving ~45% of _input_ tokens.
 
 - Keeps human-readable `.original.md` backups
 - Only compresses documentation/config files AI reads

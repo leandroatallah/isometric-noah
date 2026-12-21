@@ -5,10 +5,10 @@ pre-commit:
       run: gofmt -w {staged_files} && git add {staged_files}
     sync-skills:
       glob: ".agents/skills/**"
-      run: make sync-skills && git add .claude/skills/ .qwen/skills/ .kiro/skills/
+      run: make sync-skills && git add .claude/skills/ .qwen/skills/ .kiro/skills/ .opencode/skills/
     sync-agents:
       glob: ".agents/agents/**"
-      run: make sync-agents && git add .claude/agents/ .qwen/agents/ .kiro/agents/
+      run: make sync-agents && git add .claude/agents/ .qwen/agents/ .kiro/agents/ .gemini/agents/ .opencode/agents/
 
 pre-push:
   commands:

@@ -196,4 +196,4 @@ func (h *ArkHUD) Draw(screen *ebiten.Image)
 ## Contracts / mocks
 
 No new engine contracts in `internal/engine/contracts/`; gate is a package-local
-closure and tests use fake input/router doubles. Mock Generator can be skipped.
+closure and tests use fake input/router doubles. The Implementer mock step can be skipped.
