@@ -19,18 +19,22 @@ are functional; the first playable slice is being built story by story.
   map, placeholder Noah player sprites, a dog companion spawned from the Tiled
   `NPCs` layer that follows Noah, and a wandering cow placeholder.
 
-Noah movement, companion follow, key-action harvesting, and the charged rock
-throw are wired: press `E` near a tree or rock to chop or mine it, and the
-top-left HUD tracks wood and stone. The target resource gets a highlight outline
-and a bottom-center action prompt. Rocks grant stone when they are removed. Hold
-`X` to charge a rock throw and release it to fire; a small bar above Noah shows
-the charge. Ark construction, animal taming, and mount systems are planned in
-the [Isometric Noah epic](.agents/work/epics/isometric-noah/EPIC.md).
+Noah movement, companion follow, key-action harvesting, Ark construction, and
+the charged rock throw are wired: press `E` near a tree or rock to chop or mine
+it, and the top-left HUD tracks wood and stone. The target resource gets a
+highlight outline and a bottom-center action prompt. Rocks grant stone when they
+are removed. Harvesting stops once enough of a resource is held for the Ark, and
+the prompt explains why. Hold `X` to charge a rock throw and release it to fire;
+a small bar above Noah shows the charge. Travel between the hub, forest, and Ark
+site through Tiled exits: deposit partial loads at the Ark site toward its flat
+`6 wood, 3 stone` requirement, then return after the construction transition to
+see the completed Ark. Animal taming and mount systems are planned in the
+[Isometric Noah epic](.agents/work/epics/isometric-noah/EPIC.md).
 
 ## Gameplay Loop
 
 ```
-Explore → Harvest wood / stone → Build Ark sections
+Explore → Harvest wood / stone → Build the Ark
    ↑                                      ↓
    └── Tame animals ← Explore new regions ← Unlock paths
                     ↓
@@ -39,7 +43,8 @@ Explore → Harvest wood / stone → Build Ark sections
 
 - **Harvest:** Fallen trees and rocks are both resources and obstacles. Clearing
   them opens the path.
-- **Build:** Deposit resources at the Ark to raise its next construction stage.
+- **Build:** Deposit partial loads at the Ark toward its single requirement
+  list; completion reveals the larger Ark after a short black-screen beat.
 - **Tame:** Solve environmental puzzles; hostile or skittish animals become
   docile companions or mounts.
 - **Return:** Ride the new animal home. The dog rejoins Noah as the default

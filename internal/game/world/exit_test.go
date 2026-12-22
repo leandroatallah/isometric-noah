@@ -131,6 +131,58 @@ func TestExitPointMarkerOutlinesOneTileCenteredOnMarker(t *testing.T) {
 	}
 }
 
+func TestGatedExitShowsLockedPromptAndUnlocksLive(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	spec := tilemap.ExitPoint{
+		ID: "exit_forest", TargetLocation: "forest", TargetSpawn: "from_hub",
+		Prompt: "Go to Forest", LockedPrompt: "Finish the Ark",
+		RequiresArkComplete: true, X: 1000, Y: 1000,
+	}
+	open := false
+	var routed []ExitRoute
+	exit := NewGatedExit(spec, cfg, func(route ExitRoute) error {
+		routed = append(routed, route)
+		return nil
+	}, func() bool { return open })
+	player := collidableAt("player", 1000-64, 1000-32, 128, 64)
+
+	if !exit.Locked() {
+		t.Fatal("Locked() = false; want true")
+	}
+	if !exit.CanInteract(player) {
+		t.Error("CanInteract(player near locked exit) = false; want true for highlight/prompt")
+	}
+	if got := exit.InteractionPrompt(); got != "Finish the Ark" {
+		t.Errorf("locked prompt = %q; want Finish the Ark", got)
+	}
+	exit.Interact(player)
+	if len(routed) != 0 {
+		t.Fatalf("locked Interact routed %d times; want 0", len(routed))
+	}
+
+	open = true
+	if exit.Locked() {
+		t.Error("Locked() after gate open = true; want false")
+	}
+	if got := exit.InteractionPrompt(); got != "Go to Forest" {
+		t.Errorf("unlocked prompt = %q; want Go to Forest", got)
+	}
+	exit.Interact(player)
+	if len(routed) != 1 {
+		t.Fatalf("unlocked Interact routed %d times; want 1", len(routed))
+	}
+
+	defaultPrompt := NewGatedExit(tilemap.ExitPoint{
+		ID: "exit", TargetLocation: "forest", X: 1000, Y: 1000,
+	}, cfg, nil, func() bool { return false })
+	if got := defaultPrompt.InteractionPrompt(); got != "Complete the Ark first" {
+		t.Errorf("default locked prompt = %q; want Complete the Ark first", got)
+	}
+	if NewExit(spec, cfg, nil).Locked() {
+		t.Error("NewExit must be open")
+	}
+}
+
 func TestExitInteractionPromptFallbackAndCallbackError(t *testing.T) {
 	cfg := isometrickit.IsoConfig{TileW: 64, TileH: 32}
 	called := 0

@@ -21,7 +21,7 @@
       },
       "chop": {
         "path": "assets/images/tree/tree-chop.png",
-        "loop": true,
+        "loop": false,
         "collision_rect": [
           {
             "x": 8,

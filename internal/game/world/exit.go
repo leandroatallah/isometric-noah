@@ -19,6 +19,7 @@ type Exit struct {
 	interactMargin int
 	outlineRect    image.Rectangle
 	onRoute        func(ExitRoute) error
+	isOpen         func() bool
 }
 
 // NewExit constructs an exit body centered on the world marker. An authored
@@ -56,6 +57,24 @@ func NewExit(spec tilemap.ExitPoint, cfg isometrickit.IsoConfig, onRoute func(Ex
 		outlineRect:    outlineRect,
 		onRoute:        onRoute,
 	}
+}
+
+// NewGatedExit constructs an exit whose availability is evaluated live by
+// isOpen. A nil isOpen callback means the exit is always open.
+func NewGatedExit(
+	spec tilemap.ExitPoint,
+	cfg isometrickit.IsoConfig,
+	onRoute func(ExitRoute) error,
+	isOpen func() bool,
+) *Exit {
+	exit := NewExit(spec, cfg, onRoute)
+	exit.isOpen = isOpen
+	return exit
+}
+
+// Locked reports whether the gate callback currently rejects travel.
+func (e *Exit) Locked() bool {
+	return e != nil && e.isOpen != nil && !e.isOpen()
 }
 
 // InteractionOutlineRect returns the world-space rectangle the scene traces
@@ -106,10 +125,17 @@ func (e *Exit) TargetSpawn() string {
 	return e.spec.TargetSpawn
 }
 
-// InteractionPrompt returns the authored prompt or a non-empty fallback.
+// InteractionPrompt returns the locked prompt while gated, otherwise the
+// authored prompt or a non-empty fallback.
 func (e *Exit) InteractionPrompt() string {
 	if e == nil {
 		return ""
+	}
+	if e.Locked() {
+		if e.spec.LockedPrompt != "" {
+			return e.spec.LockedPrompt
+		}
+		return "Complete the Ark first"
 	}
 	if e.spec.Prompt != "" {
 		return e.spec.Prompt
@@ -139,9 +165,10 @@ func (e *Exit) CanInteract(player body.Collidable) bool {
 	return false
 }
 
-// Interact routes when the player is in range and logs callback errors.
+// Interact routes when the player is in range, the gate is open, and logs
+// callback errors.
 func (e *Exit) Interact(player body.Collidable) {
-	if e == nil || !e.CanInteract(player) || e.onRoute == nil {
+	if e == nil || !e.CanInteract(player) || e.Locked() || e.onRoute == nil {
 		return
 	}
 	err := e.onRoute(ExitRoute{

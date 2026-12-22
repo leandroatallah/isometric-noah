@@ -198,3 +198,61 @@ func TestInitItemMapHasTree(t *testing.T) {
 		t.Fatal("TreeType missing from ItemMap")
 	}
 }
+
+func TestTreeChopShakeReturnsToIdle(t *testing.T) {
+	ctx := newTestCtx()
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-shake", nil)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+	player := &mocks.MockActor{Id: "player"}
+	player.SetPosition(110, 110)
+	tree.Interact(player)
+	if tree.State() != Chopping {
+		t.Fatalf("state after chop = %v; want chopping", tree.State())
+	}
+
+	for i := 0; i < 15; i++ {
+		if err := tree.Update(nil); err != nil {
+			t.Fatalf("Update %d: %v", i, err)
+		}
+	}
+	if tree.State() != Chopping {
+		t.Fatalf("state at frame 15 = %v; want still chopping during shake", tree.State())
+	}
+	if err := tree.Update(nil); err != nil {
+		t.Fatalf("Update 16: %v", err)
+	}
+	if tree.State() != items.Idle {
+		t.Errorf("state after chop animation = %v; want idle (shake must stop)", tree.State())
+	}
+	if tree.IsRemoved() {
+		t.Error("tree removed after a single chop; want alive")
+	}
+}
+
+func TestTreeBlocksChoppingWhenWoodRequirementIsMet(t *testing.T) {
+	ctx := newTestCtx()
+	materials := NewMaterials()
+	materials.SetLimits(0, -1)
+	tree, err := NewTreeItem(ctx, 100, 100, "tree-full", materials)
+	if err != nil {
+		t.Fatalf("NewTreeItem: %v", err)
+	}
+	player := &mocks.MockActor{Id: "player"}
+	player.SetPosition(110, 110)
+
+	if got := tree.InteractionPrompt(); got != "Wood is enough for the Ark" {
+		t.Errorf("prompt = %q; want Wood is enough for the Ark", got)
+	}
+	if !tree.CanInteract(player) {
+		t.Error("tree must stay interactable in range so the prompt can explain the cap")
+	}
+	tree.Interact(player)
+	if tree.Chops() != 0 {
+		t.Errorf("chops = %d when wood is full; want 0", tree.Chops())
+	}
+	if tree.State() != items.Idle {
+		t.Errorf("state = %v when wood is full; want idle", tree.State())
+	}
+}

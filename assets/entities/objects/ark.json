@@ -1,0 +1,23 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 72,
+      "height": 56
+    },
+    "assets": {
+      "incomplete": {
+        "path": "assets/images/ark/ark-incomplete.png",
+        "loop": false
+      },
+      "complete": {
+        "path": "assets/images/ark/ark-complete.png",
+        "loop": false
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 1
+  },
+  "stats": {}
+}

@@ -14,8 +14,8 @@ can walk the GDD's first level without waiting for later polish.
         ├─► 087-dog-companion-follow (partial)
         └─► 088-resource-harvesting (done)
               └─► 093-hub-and-world-routing (done)
-                    ├─► 089-ark-construction (active)
-                    └─► 090-animal-taming-puzzle
+                    ├─► 089-ark-construction (done)
+                    └─► 090-animal-taming-puzzle (planned)
                           └─► 091-mount-return-flow
                                 └─► 092-mvp-level-assembly
 ```
@@ -44,7 +44,7 @@ phases `4` and `5`. The dog companion is session-spawned in every location.
 | `087-dog-companion-follow` | partial | Follow landed. Tutorial discovery beat deferred to `092` |
 | `088-resource-harvesting` | done | Interact harvesting, HUD, outline, prompt, audio, obstacle removal |
 | `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; hub phase 3 plus forest/Ark-site phases 4/5; Tiled `Exits`/`SpawnPoints`/`Landmarks`; session-spawned dog; cow-only Tiled NPCs; house placeholder |
-| `089-ark-construction` | active | Spec in `active/089-ark-construction/`: `ark.Progress` stages + `Materials.Spend`, `Session.Ark`, Tiled `ark` landmark and `ark.Site`, Ark HUD, hub forest exit gated by `requires_ark_complete` |
+| `089-ark-construction` | done | Single flat requirement (`6 wood, 3 stone`) with partial deposits; `Materials` collection caps + blocked resource prompts; `ark.Site` sprite states (`ark.json` + PNGs); 3-second black-screen completion return to fresh Ark site; Ark HUD; Tiled `ark` landmark; hub forest exit gated by `requires_ark_complete`; house landmark restored |
 | `090-animal-taming-puzzle` | planned | Cow wanderer and charged rock throw are precursors; taming states and puzzle markers still missing |
 | `091-mount-return-flow` | planned | Mount, delivery, dog rejoin, and animal housing still missing |
 | `092-mvp-level-assembly` | planned | Full level assembly and playtest; fold in the dog discovery beat |
@@ -56,11 +56,11 @@ folders and are recorded here and in the epic instead.
 
 ## Next
 
-Implement `089-ark-construction` from `active/089-ark-construction/` — spec is
-ready; next pipeline stages are Implementer → Gatekeeper (no new engine contracts).
-Reuse the session/routing foundation from `093`: the Ark site is phase `5`, and
-materials plus Ark progress persist through `world.Session`. Puzzle markers can
-wait for `090`.
+Start `090-animal-taming-puzzle` with Story Architect (`backlog/090-animal-taming-puzzle/`).
+Reuse the session/routing foundation from `093` and the single-requirement Ark
+progress, partial-deposit model, caps, sprite states, and HUD from `089`: the
+forest is already gated by Ark completion and is the first animal sector.
+Taming must not assume combat — failure is knockback and reset, not death.
 
 Unplanned work already landed and should be reused rather than rebuilt:
 

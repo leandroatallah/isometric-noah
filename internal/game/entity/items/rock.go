@@ -143,17 +143,21 @@ func (r *RockItem) CanInteract(player body.Collidable) bool {
 	return inInteractRange(r, player)
 }
 
-// Interact lands one mining hit when the player is in range and the cooldown is
-// over.
+// Interact lands one mining hit when the player is in range, the cooldown is
+// over, and the Ark still needs stone.
 func (r *RockItem) Interact(player body.Collidable) {
-	if !r.CanInteract(player) || r.cooldown > 0 {
+	if !r.CanInteract(player) || r.cooldown > 0 || !r.materials.CanCollectStone() {
 		return
 	}
 	r.hit()
 }
 
 // InteractionPrompt returns the action label shown while the rock is in range.
+// Once the stone requirement is met it explains why mining is blocked.
 func (r *RockItem) InteractionPrompt() string {
+	if !r.materials.CanCollectStone() {
+		return "Stone is enough for the Ark"
+	}
 	return "Mine rock"
 }
 

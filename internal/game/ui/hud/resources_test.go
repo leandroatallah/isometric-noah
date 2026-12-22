@@ -9,12 +9,22 @@ import (
 )
 
 type stubMaterials struct {
-	wood  int
-	stone int
+	wood        int
+	stone       int
+	woodLimit   int
+	woodCapped  bool
+	stoneLimit  int
+	stoneCapped bool
 }
 
 func (s *stubMaterials) Wood() int  { return s.wood }
 func (s *stubMaterials) Stone() int { return s.stone }
+func (s *stubMaterials) WoodLimit() (int, bool) {
+	return s.woodLimit, s.woodCapped
+}
+func (s *stubMaterials) StoneLimit() (int, bool) {
+	return s.stoneLimit, s.stoneCapped
+}
 
 func TestResourcesHUDText(t *testing.T) {
 	var nilHUD *ResourcesHUD
@@ -37,6 +47,16 @@ func TestResourcesHUDText(t *testing.T) {
 	materials.stone = 7
 	if got, want := h.text(), "Wood: 12  Stone: 7"; got != want {
 		t.Errorf("text() after update = %q; want %q", got, want)
+	}
+
+	capped := &stubMaterials{
+		wood: 6, stone: 1,
+		woodLimit: 6, woodCapped: true,
+		stoneLimit: 3, stoneCapped: true,
+	}
+	h = NewResourcesHUD(capped, nil)
+	if got, want := h.text(), "Wood: 6/6  Stone: 1/3"; got != want {
+		t.Errorf("capped text() = %q; want %q", got, want)
 	}
 }
 

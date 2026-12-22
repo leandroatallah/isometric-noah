@@ -14,6 +14,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/physics/space"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene/phases"
+	gameark "github.com/boilerplate/ebiten-template/internal/game/ark"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
 	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
@@ -189,6 +190,19 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 		if exit.InteractionPrompt() == "" {
 			t.Errorf("exit %q has empty prompt", exit.ID())
 		}
+		switch exit.TargetLocation() {
+		case world.LocationForest:
+			if !exit.Locked() {
+				t.Error("hub forest exit must start locked until the Ark is complete")
+			}
+			if got := exit.InteractionPrompt(); got != "Complete the Ark first" {
+				t.Errorf("locked forest prompt = %q; want Complete the Ark first", got)
+			}
+		case world.LocationArkSite:
+			if exit.Locked() {
+				t.Error("hub Ark-site exit must stay open")
+			}
+		}
 	}
 	if !targets[world.LocationForest] || !targets[world.LocationArkSite] {
 		t.Errorf("hub exit targets = %v; want forest and ark_site", targets)
@@ -238,11 +252,11 @@ func TestSessionCompanionSlotReplacementDoesNotSpawnDog(t *testing.T) {
 	}
 }
 
-func TestSessionSceneExitPressRoutesFreshAndMaterialsPersist(t *testing.T) {
+func TestSessionForestExitLockedUntilArkCompleteThenRoutes(t *testing.T) {
 	ctx, navigator, pm := newSessionTestContext(t)
 	session := world.NewSession()
-	session.Materials.AddWood(3)
-	session.Materials.AddStone(2)
+	session.Materials.AddWood(gameark.DefaultWoodRequired)
+	session.Materials.AddStone(gameark.DefaultStoneRequired)
 
 	scene := NewIsometricPhaseSceneWithSession(ctx, session)
 	cmds := input.PlayerCommands{}
@@ -272,7 +286,32 @@ func TestSessionSceneExitPressRoutesFreshAndMaterialsPersist(t *testing.T) {
 
 	cmds = input.PlayerCommands{Interact: true}
 	if err := scene.Update(); err != nil {
-		t.Fatalf("Update: %v", err)
+		t.Fatalf("Update locked exit: %v", err)
+	}
+	if navigator.calls != 0 {
+		t.Fatalf("NavigateTo calls on locked exit = %d; want 0", navigator.calls)
+	}
+	if pm.CurrentPhase != world.PhaseHub {
+		t.Errorf("phase after locked press = %d; want hub (%d)", pm.CurrentPhase, world.PhaseHub)
+	}
+	if got := session.CurrentLocation(); got != world.LocationHub {
+		t.Errorf("session location after locked press = %q; want hub", got)
+	}
+	if got := session.PendingSpawn(); got != "" {
+		t.Errorf("pending spawn after locked press = %q; want empty", got)
+	}
+
+	cmds = input.PlayerCommands{}
+	if err := scene.Update(); err != nil {
+		t.Fatalf("Update release: %v", err)
+	}
+	if _, ok := session.ArkProgress().Deposit(session.Materials); !ok {
+		t.Fatal("deposit failed; want Ark completion")
+	}
+
+	cmds = input.PlayerCommands{Interact: true}
+	if err := scene.Update(); err != nil {
+		t.Fatalf("Update unlocked exit: %v", err)
 	}
 
 	if navigator.calls != 1 {
@@ -296,8 +335,8 @@ func TestSessionSceneExitPressRoutesFreshAndMaterialsPersist(t *testing.T) {
 	if got := session.PendingSpawn(); got != "from_hub" {
 		t.Errorf("pending spawn = %q; want from_hub", got)
 	}
-	if session.Materials.Wood() != 3 || session.Materials.Stone() != 2 {
-		t.Errorf("materials after route = wood %d stone %d; want 3/2",
+	if session.Materials.Wood() != 0 || session.Materials.Stone() != 0 {
+		t.Errorf("materials after deposits = wood %d stone %d; want 0/0",
 			session.Materials.Wood(), session.Materials.Stone())
 	}
 }
@@ -383,5 +422,188 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 	}
 	if !hubExitFound {
 		t.Error("forest scene has no return exit to hub")
+	}
+}
+
+func TestSessionArkSiteSceneSpawnsArkSiteAndDrawsHUD(t *testing.T) {
+	ctx, _, pm := newSessionTestContext(t)
+	if err := pm.SetCurrentPhase(world.PhaseArkSite); err != nil {
+		t.Fatalf("SetCurrentPhase(ark_site): %v", err)
+	}
+	session := world.NewSession()
+	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene.OnStart()
+
+	sites := bodiesOf[*gameark.Site](ctx)
+	if len(sites) != 1 {
+		t.Fatalf("ark sites in space = %d; want 1", len(sites))
+	}
+	site := sites[0]
+	if site.ID() != "ark" {
+		t.Errorf("site ID = %q; want ark", site.ID())
+	}
+	if site.IsObstructive() {
+		t.Error("ark site must be non-obstructive")
+	}
+	if _, ok := any(site).(interface {
+		Image() *ebiten.Image
+		ImageOptions() *ebiten.DrawImageOptions
+		UpdateImageOptions()
+	}); !ok {
+		t.Error("ark site must be drawable")
+	}
+	if _, ok := any(site).(isometricphasescene.Interactable); !ok {
+		t.Error("ark site must be interactable")
+	}
+	if got := site.VisualStage(); got != 0 {
+		t.Errorf("initial VisualStage = %d; want 0", got)
+	}
+	if !site.UsesSprite() {
+		t.Error("site must load the Ark sprite from assets")
+	}
+	scene.DrawOver(ebiten.NewImage(320, 224))
+}
+
+func TestSessionArkProgressPersistsAcrossArkSiteReentry(t *testing.T) {
+	ctx, _, pm := newSessionTestContext(t)
+	if err := pm.SetCurrentPhase(world.PhaseArkSite); err != nil {
+		t.Fatalf("SetCurrentPhase(ark_site): %v", err)
+	}
+	session := world.NewSession()
+	session.Materials.AddWood(2)
+	session.Materials.AddStone(1)
+	progress := session.ArkProgress()
+
+	first := NewIsometricPhaseSceneWithSession(ctx, session)
+	first.OnStart()
+	firstSite := bodiesOf[*gameark.Site](ctx)
+	if len(firstSite) != 1 {
+		t.Fatalf("first ark sites = %d; want 1", len(firstSite))
+	}
+	player := first.Player()
+	rect := firstSite[0].Position()
+	shape := player.GetShape()
+	cx := rect.Min.X + rect.Dx()/2
+	cy := rect.Min.Y + rect.Dy()/2
+	player.SetPosition(cx-shape.Width()/2, cy-shape.Height())
+	firstSite[0].Interact(player)
+	if got := progress.Deposited(); got != (gameark.MaterialCost{Wood: 2, Stone: 1}) {
+		t.Fatalf("deposited after partial deposit = %+v; want 2 wood,1 stone", got)
+	}
+	if session.Materials.Wood() != 0 || session.Materials.Stone() != 0 {
+		t.Fatalf("materials after partial deposit = wood %d stone %d; want 0/0",
+			session.Materials.Wood(), session.Materials.Stone())
+	}
+	if got := progress.Remaining(); got != (gameark.MaterialCost{Wood: 4, Stone: 2}) {
+		t.Fatalf("remaining after partial deposit = %+v; want 4 wood,2 stone", got)
+	}
+	if progress.Complete() {
+		t.Fatal("Ark complete after partial deposit; want incomplete")
+	}
+	if got := session.Materials.AddWood(5); got != 4 {
+		t.Fatalf("AddWood under remaining cap = %d; want 4", got)
+	}
+	if got := session.Materials.AddStone(5); got != 2 {
+		t.Fatalf("AddStone under remaining cap = %d; want 2", got)
+	}
+
+	second := NewIsometricPhaseSceneWithSession(ctx, session)
+	second.OnStart()
+	sites := bodiesOf[*gameark.Site](ctx)
+	last := sites[len(sites)-1]
+	if session.ArkProgress() != progress {
+		t.Error("session Ark progress pointer changed across scene re-entry")
+	}
+	if got := progress.Deposited(); got != (gameark.MaterialCost{Wood: 2, Stone: 1}) {
+		t.Errorf("persisted deposited = %+v; want 2 wood,1 stone", got)
+	}
+	if got := last.VisualStage(); got != 0 {
+		t.Errorf("re-entered VisualStage = %d; want 0 (incomplete)", got)
+	}
+	if got := last.InteractionPrompt(); got != "Deposit 4 wood, 2 stone remaining" {
+		t.Errorf("re-entered prompt = %q; want Deposit 4 wood, 2 stone remaining", got)
+	}
+	if session.Materials.Wood() != 4 || session.Materials.Stone() != 2 {
+		t.Errorf("persisted materials = wood %d stone %d; want 4/2",
+			session.Materials.Wood(), session.Materials.Stone())
+	}
+}
+
+func TestSessionArkCompletionTriggersBlackScreenToRebuiltArkSite(t *testing.T) {
+	ctx, navigator, pm := newSessionTestContext(t)
+	if err := pm.SetCurrentPhase(world.PhaseArkSite); err != nil {
+		t.Fatalf("SetCurrentPhase(ark_site): %v", err)
+	}
+	session := world.NewSession()
+	session.Materials.AddWood(gameark.DefaultWoodRequired)
+	session.Materials.AddStone(gameark.DefaultStoneRequired)
+
+	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene.OnStart()
+	sites := bodiesOf[*gameark.Site](ctx)
+	if len(sites) != 1 {
+		t.Fatalf("ark sites = %d; want 1", len(sites))
+	}
+	site := sites[0]
+	player := scene.Player()
+	rect := site.Position()
+	shape := player.GetShape()
+	cx := rect.Min.X + rect.Dx()/2
+	cy := rect.Min.Y + rect.Dy()/2
+	player.SetPosition(cx-shape.Width()/2, cy-shape.Height())
+
+	site.Interact(player)
+
+	if navigator.calls != 1 {
+		t.Fatalf("NavigateTo calls = %d; want 1 construction transition", navigator.calls)
+	}
+	if navigator.sceneType != scenestypes.SceneIsometricPhase {
+		t.Errorf("navigated scene type = %v; want isometric phase", navigator.sceneType)
+	}
+	if !navigator.fresh {
+		t.Error("freshInstance = false; want true for rebuilt Ark-site scene")
+	}
+	if navigator.transition == nil {
+		t.Error("transition = nil; want black-screen fader")
+	}
+	if pm.CurrentPhase != world.PhaseArkSite {
+		t.Errorf("phase = %d; want ark_site (%d)", pm.CurrentPhase, world.PhaseArkSite)
+	}
+	if got := session.CurrentLocation(); got != world.LocationArkSite {
+		t.Errorf("session location = %q; want ark_site", got)
+	}
+	if got := session.PendingSpawn(); got != "from_hub" {
+		t.Errorf("pending spawn = %q; want from_hub", got)
+	}
+	if !session.ArkProgress().Complete() {
+		t.Fatal("Ark not complete after full deposit")
+	}
+	if session.Materials.Wood() != 0 || session.Materials.Stone() != 0 {
+		t.Errorf("materials after completion = wood %d stone %d; want 0/0",
+			session.Materials.Wood(), session.Materials.Stone())
+	}
+	if got := site.VisualStage(); got != 0 {
+		t.Errorf("old site VisualStage = %d; want 0 (must not update instantly)", got)
+	}
+	if got := session.Materials.AddWood(1); got != 0 {
+		t.Errorf("AddWood after completion = %d; want 0 (wood enough)", got)
+	}
+
+	// Returning to the Ark-site on a fresh scene reveals the complete sprite.
+	freshCtx, _, freshPM := newSessionTestContext(t)
+	if err := freshPM.SetCurrentPhase(world.PhaseArkSite); err != nil {
+		t.Fatalf("fresh SetCurrentPhase(ark_site): %v", err)
+	}
+	fresh := NewIsometricPhaseSceneWithSession(freshCtx, session)
+	fresh.OnStart()
+	freshSites := bodiesOf[*gameark.Site](freshCtx)
+	if len(freshSites) != 1 {
+		t.Fatalf("fresh ark sites = %d; want 1", len(freshSites))
+	}
+	if got := freshSites[0].VisualStage(); got != 1 {
+		t.Errorf("fresh VisualStage = %d; want 1 (complete Ark)", got)
+	}
+	if got := freshSites[0].InteractionPrompt(); got != "" {
+		t.Errorf("fresh complete prompt = %q; want empty", got)
 	}
 }

@@ -73,8 +73,16 @@ Return the animal to the Ark
   and serve as both building resources and environmental obstacles.
 - **Path unlocking:** Interacting with a resource node harvests the material and
   clears the path in the same action.
-- **Visual progress:** The Ark visually displays the materials required for its
-  next upgrade phase.
+- **Collection cap:** Once Noah holds enough of a resource to cover the Ark's
+  remaining requirement, nodes of that type stop granting material and their
+  prompt explains that the resource is enough for the Ark.
+- **Single requirement list:** The Ark uses one flat wood/stone requirement list
+  (`6 wood, 3 stone` for the MVP) rather than hidden stages. Deposits are
+  partial: Noah deposits whatever he carries toward the remainder and returns
+  later with the rest.
+- **Visual progress:** The Ark shows an incomplete construction sprite until the
+  requirement is fully deposited. Completion triggers a black-screen transition
+  and returns to the Ark site with the larger completed Ark sprite.
 
 ### 5.2 Companion and Mount System
 
@@ -107,18 +115,23 @@ Return the animal to the Ark
 
 - Rescued animals reside peacefully on the Ark deck and interior.
 - The Ark is continuous visual feedback of player progression.
+- Depositing materials at the Ark site pays down its single requirement list;
+  partial deliveries persist in the session across locations.
+- Completing the requirement reveals the rebuilt Ark through a short
+  construction transition rather than updating the site immediately.
 
 ## 6. MVP / First Level Architecture
 
 1. **Initial spawn:** Noah starts, finds his dog, and activates default
    companion following.
-2. **Resource gate:** The path is blocked by fallen timber. Noah harvests basic
-   wood to raise the initial Ark framework drawn in Tiled.
+2. **Resource gate:** Thickets and rocks yield wood and stone for the Ark's
+   flat requirement list. Noah deposits partial loads at the Ark site until the
+   requirement is met, with collection stopping once each resource is enough.
 3. **First animal puzzle:** A sector contains a skittish animal. Noah uses
    environmental elements to tame it. The animal immediately becomes a mount to
    ride back.
 4. **Completion:** The animal is placed inside the Ark, the dog rejoins Noah,
-   and the Ark's visual construction stage advances.
+   and the Ark's visual state advances.
 
 ## 7. Technical Guidelines for Ebitengine (Go)
 

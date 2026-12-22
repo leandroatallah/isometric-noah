@@ -105,9 +105,10 @@ rules.
 | Package | Role |
 |---|---|
 | `app/` | Config, scene registration, phase list, audio setup |
+| `ark` | Flat Ark construction requirement, partial deposits, caps sync, and Ark-site interactable/sprite states |
 | `entity/actors/player` | Noah actor and inherited sample characters |
 | `entity/actors/states` | Game-specific state wiring |
-| `entity/items` | Items, power-ups, and interactables |
+| `entity/items` | Items, power-ups, and interactables, including shared capped materials |
 | `entity/obstacles` | Obstacle rectangles and Tiled collision objects |
 | `scenes/phases/isometric` | Isometric Noah phase wiring and player factory |
 | `scenes/phases/platformer`, `scenes/phases/beatemup` | Framework sample phases kept as regression fixtures |
@@ -122,7 +123,6 @@ These are created by their first story; do not scaffold empty packages.
 | `entity/resources` | Tiled resource nodes, harvest interaction, material counts |
 | `entity/actors/animals` | Animal behaviour states, taming, docile/hostile/skittish |
 | `entity/actors/companions` | Dog follow behaviour, mount/companion switching |
-| `ark` | Ark construction stages, deposits, unlock gates |
 | `puzzles` | Environmental taming puzzles and reset points |
 
 ---

@@ -211,17 +211,6 @@
                  "y":1731.06010928962
                 }, 
                 {
-                 "height":1.8214936247723,
-                 "id":310,
-                 "name":"",
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":1.8214936247723,
-                 "x":4040.34244080146,
-                 "y":1635.43169398907
-                }, 
-                {
                  "height":1024,
                  "id":312,
                  "name":"",
@@ -330,6 +319,50 @@
                  "width":512,
                  "x":3200,
                  "y":512
+                }, 
+                {
+                 "height":896,
+                 "id":329,
+                 "name":"",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":128,
+                 "x":3968,
+                 "y":512
+                }, 
+                {
+                 "height":128,
+                 "id":330,
+                 "name":"",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":768,
+                 "x":4608,
+                 "y":1920
+                }, 
+                {
+                 "height":1.19904076738612,
+                 "id":331,
+                 "name":"",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":1.19904076738612,
+                 "x":3859.67386091127,
+                 "y":1928.09592326139
+                }, 
+                {
+                 "height":0,
+                 "id":332,
+                 "name":"",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3991.56834532374,
+                 "y":1955.67386091127
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -353,74 +386,6 @@
          "id":13,
          "name":"Items",
          "objects":[
-                {
-                 "height":0,
-                 "id":100,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":3950,
-                 "y":2260
-                }, 
-                {
-                 "height":0,
-                 "id":101,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4100,
-                 "y":2300
-                }, 
-                {
-                 "height":0,
-                 "id":102,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4250,
-                 "y":2340
-                }, 
-                {
-                 "height":0,
-                 "id":103,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4400,
-                 "y":2380
-                }, 
                 {
                  "height":0,
                  "id":104,
@@ -559,57 +524,6 @@
                 }, 
                 {
                  "height":0,
-                 "id":112,
-                 "name":"Rock",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"ROCK"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4140,
-                 "y":2210
-                }, 
-                {
-                 "height":0,
-                 "id":113,
-                 "name":"Rock",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"ROCK"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4350,
-                 "y":2270
-                }, 
-                {
-                 "height":0,
-                 "id":114,
-                 "name":"Rock",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"ROCK"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":4050,
-                 "y":2360
-                }, 
-                {
-                 "height":0,
                  "id":115,
                  "name":"Rock",
                  "properties":[
@@ -624,6 +538,74 @@
                  "width":0,
                  "x":4400,
                  "y":2450
+                }, 
+                {
+                 "height":0,
+                 "id":333,
+                 "name":"Rock",
+                 "properties":[
+                        {
+                         "name":"item_type",
+                         "type":"string",
+                         "value":"ROCK"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3768.68273866924,
+                 "y":2617.68948891032
+                }, 
+                {
+                 "height":0,
+                 "id":334,
+                 "name":"Rock",
+                 "properties":[
+                        {
+                         "name":"item_type",
+                         "type":"string",
+                         "value":"ROCK"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3641.89071038251,
+                 "y":2631.0118932819
+                }, 
+                {
+                 "height":0,
+                 "id":335,
+                 "name":"Rock",
+                 "properties":[
+                        {
+                         "name":"item_type",
+                         "type":"string",
+                         "value":"ROCK"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3515.72549019608,
+                 "y":2631.81549341048
+                }, 
+                {
+                 "height":0,
+                 "id":336,
+                 "name":"Rock",
+                 "properties":[
+                        {
+                         "name":"item_type",
+                         "type":"string",
+                         "value":"ROCK"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3383.93506910961,
+                 "y":2610.9218900675
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -644,19 +626,19 @@
                  "type":"",
                  "visible":true,
                  "width":10,
-                 "x":4036.96385542169,
-                 "y":1633.33734939759
+                 "x":4058.59421892974,
+                 "y":1667.55699530216
                 }, 
                 {
-                 "height":0,
+                 "height":10,
                  "id":301,
                  "name":"hub_from_ark_site",
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":4224,
-                 "y":2176
+                 "width":10,
+                 "x":4395.25670090437,
+                 "y":1956.45586610468
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -685,6 +667,16 @@
                          "value":"Go to Forest"
                         }, 
                         {
+                         "name":"locked_prompt",
+                         "type":"string",
+                         "value":"Complete the Ark first"
+                        }, 
+                        {
+                         "name":"requires_ark_complete",
+                         "type":"string",
+                         "value":"true"
+                        }, 
+                        {
                          "name":"target_location",
                          "type":"string",
                          "value":"forest"
@@ -702,7 +694,7 @@
                  "y":1408
                 }, 
                 {
-                 "height":0,
+                 "height":128,
                  "id":303,
                  "name":"ArkSiteExit",
                  "properties":[
@@ -729,8 +721,8 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":4224,
+                 "width":128,
+                 "x":4480,
                  "y":1920
                 }],
          "opacity":1,
@@ -773,7 +765,7 @@
          "y":0
         }],
  "nextlayerid":22,
- "nextobjectid":328,
+ "nextobjectid":337,
  "orientation":"isometric",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

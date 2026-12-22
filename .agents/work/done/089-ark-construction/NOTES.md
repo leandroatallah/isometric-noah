@@ -55,8 +55,31 @@
 
 **Standalone:** Yes — run `go run main.go --skip-intro` (or choose **Isometric
 Farm**). In the hub, check the forest exit prompt says it needs the Ark complete
-and pressing `E` does not travel. Harvest wood/stone, travel to the Ark Site,
-walk to the Ark placeholder and press `E` to deposit: stage 1 needs 3 wood, then
-stage 2 needs 2 wood + 1 stone; the Ark visual and top-right Ark HUD advance.
-With the Ark complete, return to the hub and confirm the forest exit now reads
-`Go to Forest` and fades to the forest map.
+and pressing `E` does not travel. Harvest wood/stone; nodes prompt
+`Wood/Stone is enough for the Ark` once that resource reaches the remaining
+requirement. Travel to the Ark Site, walk to the incomplete Ark sprite and press
+`E` to deposit whatever you carry (partial deposits allowed) toward the single
+`6 wood, 3 stone` requirement. The Ark HUD shows deposited/required amounts.
+When complete, a black screen holds for about three seconds and returns to a
+fresh Ark-site scene with the larger completed Ark sprite. Return to the hub and
+confirm the forest exit now reads `Go to Forest` and fades to the forest map.
+The original staged-playtest notes above are historical; the Post-Done Follow-Up
+section describes the current behavior.
+
+
+## Post-Done Follow-Up
+
+The initial staged full-cost implementation was superseded during follow-up
+playtesting:
+
+- Ark progress is one flat requirement (`6 wood, 3 stone`), not stages.
+- Deposits are partial; carried material pays down the remainder over multiple
+  visits, and `Materials` caps collection at the remaining requirement.
+- Tree/rock prompts report `Wood/Stone is enough for the Ark` and block further
+  collection once that resource is capped.
+- The placeholder colored rectangle was replaced by sprite states in
+  `assets/entities/objects/ark.json` (`ark-incomplete.png` / `ark-complete.png`).
+- Full completion triggers a 3-second black-screen transition and returns to a
+  fresh Ark-site scene with the larger completed sprite.
+- Tree chopping returns from `Chopping` to `Idle` when the chop animation ends,
+  fixing the infinite shake loop.

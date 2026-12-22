@@ -82,18 +82,18 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetItemsPositionID()
-	if len(positions) != 16 {
-		t.Fatalf("items = %d; want 16 resource nodes", len(positions))
+	if len(positions) != 13 {
+		t.Fatalf("items = %d; want 13 resource nodes", len(positions))
 	}
 	counts := map[string]int{}
 	for _, p := range positions {
 		counts[p.ItemType]++
 	}
-	if counts["TREE"] != 12 {
-		t.Errorf("trees = %d; want 12", counts["TREE"])
+	if counts["TREE"] != 8 {
+		t.Errorf("trees = %d; want 8", counts["TREE"])
 	}
-	if counts["ROCK"] != 4 {
-		t.Errorf("rocks = %d; want 4", counts["ROCK"])
+	if counts["ROCK"] != 5 {
+		t.Errorf("rocks = %d; want 5", counts["ROCK"])
 	}
 }
 

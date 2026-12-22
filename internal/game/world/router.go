@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"time"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/navigation"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
@@ -12,6 +13,10 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/scene/phases"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene/transition"
 )
+
+// ArkConstructionBlackDuration is how long the Ark completion event holds the
+// black screen before fading back into the rebuilt Ark-site scene.
+const ArkConstructionBlackDuration = 3 * time.Second
 
 // ExitRoute is the destination requested by an exit entity.
 type ExitRoute struct {
@@ -52,6 +57,19 @@ func (r *Router) reject(err error) error {
 // Travel validates the route before mutating any state, then switches to the
 // target phase with a fresh isometric scene and fader.
 func (r *Router) Travel(route ExitRoute) error {
+	return r.travel(route, transition.NewFader(0, config.Get().FadeVisibleDuration))
+}
+
+// CompleteArkConstruction returns to a fresh Ark-site scene after a longer
+// black-screen hold so the completed Ark visual is revealed.
+func (r *Router) CompleteArkConstruction() error {
+	return r.travel(
+		ExitRoute{TargetLocation: LocationArkSite, TargetSpawn: "from_hub"},
+		transition.NewFader(0, ArkConstructionBlackDuration),
+	)
+}
+
+func (r *Router) travel(route ExitRoute, sceneTransition navigation.Transition) error {
 	if r == nil {
 		return errors.New("router is nil")
 	}
@@ -94,10 +112,6 @@ func (r *Router) Travel(route ExitRoute) error {
 	}
 	r.s.SetCurrentLocation(route.TargetLocation)
 	r.s.SetPendingSpawn(pendingSpawn)
-	r.nav.NavigateTo(
-		phase.SceneType,
-		transition.NewFader(0, config.Get().FadeVisibleDuration),
-		true,
-	)
+	r.nav.NavigateTo(phase.SceneType, sceneTransition, true)
 	return nil
 }

@@ -1,1 +1,2 @@
 - Update GDD and Roadmap documents and sync between the repository and Claude.
+- BUG: Sometimes a NPC move without changing the sprite direction.

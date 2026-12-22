@@ -12,6 +12,7 @@ import (
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	enginescene "github.com/boilerplate/ebiten-template/internal/engine/scene"
+	gameark "github.com/boilerplate/ebiten-template/internal/game/ark"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
 	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
@@ -48,8 +49,13 @@ func NewIsometricPhaseSceneWithSession(
 	if session.Materials == nil {
 		session.Materials = gameitems.NewMaterials()
 	}
+	if session.Ark == nil {
+		session.Ark = gameark.NewProgress(gameark.DefaultRequirement())
+	}
+	session.Ark.SyncLimits(session.Materials)
 	materials := session.Materials
 	resourceHUD := gamehud.NewResourcesHUD(materials, ctx.Font)
+	arkHUD := gamehud.NewArkHUD(session.Ark, ctx.Font)
 
 	var isoScene *isometricphasescene.IsoPhaseScene
 	interactionHUD := gamehud.NewInteractionPromptHUD(func() (string, bool) {
@@ -102,6 +108,7 @@ func NewIsometricPhaseSceneWithSession(
 		},
 		DrawOverlay: func(screen *ebiten.Image) {
 			resourceHUD.Draw(screen)
+			arkHUD.Draw(screen)
 			interactionHUD.Draw(screen)
 			throwChargeHUD.Draw(screen)
 		},
@@ -149,12 +156,29 @@ func initSceneActors(
 	tm := ts.Tilemap()
 	if tm != nil {
 		for _, spec := range tm.GetExits() {
+			if spec.RequiresArkComplete {
+				exit := world.NewGatedExit(spec, IsoConfig, router.Travel, func() bool {
+					progress := session.ArkProgress()
+					return progress != nil && progress.Complete()
+				})
+				ts.PhysicsSpace().AddBody(exit)
+				continue
+			}
 			exit := world.NewExit(spec, IsoConfig, router.Travel)
 			ts.PhysicsSpace().AddBody(exit)
 		}
 		for _, lm := range tm.GetLandmarks() {
 			if lm.Type == "house" || lm.ID == "house" {
 				ts.PhysicsSpace().AddBody(newLandmarkBody(lm))
+			}
+			if lm.Type == "ark" {
+				site := gameark.NewSite(lm, IsoConfig, session.Ark, session.Materials, ctx.Assets)
+				site.SetOnComplete(func() {
+					if err := router.CompleteArkConstruction(); err != nil {
+						log.Printf("ark construction transition failed: %v", err)
+					}
+				})
+				ts.PhysicsSpace().AddBody(site)
 			}
 		}
 	}

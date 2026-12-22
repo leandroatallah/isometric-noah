@@ -27,6 +27,8 @@ func TestGetExitsSpawnPointsAndLandmarksFromHiddenLayers(t *testing.T) {
 							stringProp("target_location", "forest"),
 							stringProp("target_spawn", "from_hub"),
 							stringProp("prompt", "Go to Forest"),
+							stringProp("locked_prompt", "Finish the Ark"),
+							stringProp("requires_ark_complete", " TRUE "),
 						},
 					},
 					{
@@ -71,8 +73,12 @@ func TestGetExitsSpawnPointsAndLandmarksFromHiddenLayers(t *testing.T) {
 	}
 	first := exits[0]
 	if first.ID != "exit_forest" || first.TargetLocation != "forest" ||
-		first.TargetSpawn != "from_hub" || first.Prompt != "Go to Forest" {
-		t.Errorf("first exit = %+v; want parsed fields", first)
+		first.TargetSpawn != "from_hub" || first.Prompt != "Go to Forest" ||
+		first.LockedPrompt != "Finish the Ark" || !first.RequiresArkComplete {
+		t.Errorf("first exit = %+v; want parsed fields and gate", first)
+	}
+	if exits[1].RequiresArkComplete || exits[2].RequiresArkComplete {
+		t.Error("exits without requires_ark_complete must stay open")
 	}
 	if first.X != 8200 || first.Y != 2200 {
 		t.Errorf("first exit pos = (%d,%d); want (8200,2200) world", first.X, first.Y)
@@ -125,6 +131,12 @@ func TestGetExitsSpawnPointsAndLandmarksFromHiddenLayers(t *testing.T) {
 	lm := landmarks[0]
 	if lm.ID != "house" || lm.Type != "house" {
 		t.Errorf("landmark = %+v; want id/type house", lm)
+	}
+	if got := lm.Properties["body_id"]; got != "house" {
+		t.Errorf("landmark property body_id = %q; want house", got)
+	}
+	if got := lm.Properties["landmark_type"]; got != "house" {
+		t.Errorf("landmark property landmark_type = %q; want house", got)
 	}
 	// x scales by Tilewidth/Tileheight=2, width too; height/y stay 1:1.
 	if lm.X != 7800 || lm.Y != 1600 || lm.Width != 64 || lm.Height != 64 {

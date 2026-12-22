@@ -1,18 +1,23 @@
 package tilemap
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // ExitPoint is one Tiled Exits object converted to world-space coordinates.
 // X and Y are the center of the authored object rect in world space; point
 // objects (zero width/height) keep their marker position. Width and Height are
 // the authored rect dimensions in world units, or zero for point objects.
 type ExitPoint struct {
-	ID             string
-	TargetLocation string
-	TargetSpawn    string
-	Prompt         string
-	X, Y           int
-	Width, Height  int
+	ID                  string
+	TargetLocation      string
+	TargetSpawn         string
+	Prompt              string
+	LockedPrompt        string
+	RequiresArkComplete bool
+	X, Y                int
+	Width, Height       int
 }
 
 // SpawnPoint is one named Tiled SpawnPoints marker in world space.
@@ -23,11 +28,12 @@ type SpawnPoint struct {
 
 // LandmarkPoint is one Tiled Landmarks object rect in world space.
 type LandmarkPoint struct {
-	ID     string
-	Type   string
-	X, Y   int
-	Width  int
-	Height int
+	ID         string
+	Type       string
+	X, Y       int
+	Width      int
+	Height     int
+	Properties map[string]string
 }
 
 // objectProperty returns the string value of the named property, or "".
@@ -41,6 +47,15 @@ func objectProperty(obj *Obstacle, name string) string {
 		}
 	}
 	return ""
+}
+
+func parseBoolProp(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "1":
+		return true
+	default:
+		return false
+	}
 }
 
 // objectLayer returns an object layer by name regardless of visibility.
@@ -85,14 +100,16 @@ func (t *Tilemap) GetExits() []ExitPoint {
 			y += h / 2
 		}
 		res = append(res, ExitPoint{
-			ID:             id,
-			TargetLocation: objectProperty(obj, "target_location"),
-			TargetSpawn:    objectProperty(obj, "target_spawn"),
-			Prompt:         objectProperty(obj, "prompt"),
-			X:              x,
-			Y:              y,
-			Width:          w,
-			Height:         h,
+			ID:                  id,
+			TargetLocation:      objectProperty(obj, "target_location"),
+			TargetSpawn:         objectProperty(obj, "target_spawn"),
+			Prompt:              objectProperty(obj, "prompt"),
+			LockedPrompt:        objectProperty(obj, "locked_prompt"),
+			RequiresArkComplete: parseBoolProp(objectProperty(obj, "requires_ark_complete")),
+			X:                   x,
+			Y:                   y,
+			Width:               w,
+			Height:              h,
 		})
 	}
 	return res
@@ -181,13 +198,18 @@ func (t *Tilemap) GetLandmarks() []LandmarkPoint {
 			lmType = obj.Name
 		}
 		x, y, w, h := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+		props := make(map[string]string, len(obj.Properties))
+		for _, p := range obj.Properties {
+			props[p.Name] = p.Value
+		}
 		res = append(res, LandmarkPoint{
-			ID:     id,
-			Type:   lmType,
-			X:      x,
-			Y:      y,
-			Width:  w,
-			Height: h,
+			ID:         id,
+			Type:       lmType,
+			X:          x,
+			Y:          y,
+			Width:      w,
+			Height:     h,
+			Properties: props,
 		})
 	}
 	return res

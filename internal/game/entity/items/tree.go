@@ -109,14 +109,22 @@ func NewTreeItem(
 	return tree, nil
 }
 
-// Update ticks the chop cooldown and removes the tree when the fall ends.
+// Update ticks the chop cooldown, ends the shake once the chop animation
+// finishes, and removes the tree when the fall ends.
 func (t *TreeItem) Update(space body.BodiesSpace) error {
 	if t.cooldown > 0 {
 		t.cooldown--
 	}
 
-	if t.State() == Felled && t.IsAnimationFinished() {
-		t.SetRemoved(true)
+	switch t.State() {
+	case Chopping:
+		if t.IsAnimationFinished() {
+			t.setState(items.Idle)
+		}
+	case Felled:
+		if t.IsAnimationFinished() {
+			t.SetRemoved(true)
+		}
 	}
 
 	return t.BaseItem.Update(space)
@@ -130,16 +138,21 @@ func (t *TreeItem) CanInteract(player body.Collidable) bool {
 	return inInteractRange(t, player)
 }
 
-// Interact lands one chop when the player is in range and the cooldown is over.
+// Interact lands one chop when the player is in range, the cooldown is over,
+// and the Ark still needs wood.
 func (t *TreeItem) Interact(player body.Collidable) {
-	if !t.CanInteract(player) || t.cooldown > 0 {
+	if !t.CanInteract(player) || t.cooldown > 0 || !t.materials.CanCollectWood() {
 		return
 	}
 	t.chop()
 }
 
 // InteractionPrompt returns the action label shown while the tree is in range.
+// Once the wood requirement is met it explains why chopping is blocked.
 func (t *TreeItem) InteractionPrompt() string {
+	if !t.materials.CanCollectWood() {
+		return "Wood is enough for the Ark"
+	}
 	return "Chop tree"
 }
 

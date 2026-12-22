@@ -27,6 +27,14 @@ type MaterialCounter interface {
 	Stone() int
 }
 
+// CappedMaterialCounter is an optional extension for counters that expose a
+// collection cap. When the resource is full the HUD shows current/limit so the
+// player can see why resource nodes stopped granting material.
+type CappedMaterialCounter interface {
+	WoodLimit() (int, bool)
+	StoneLimit() (int, bool)
+}
+
 // ResourcesHUD is a small top-left overlay showing harvested wood and stone.
 type ResourcesHUD struct {
 	counter MaterialCounter
@@ -79,5 +87,34 @@ func (h *ResourcesHUD) text() string {
 		wood = h.counter.Wood()
 		stone = h.counter.Stone()
 	}
-	return fmt.Sprintf("Wood: %d  Stone: %d", wood, stone)
+	woodLimit, woodLimited := h.woodLimit()
+	stoneLimit, stoneLimited := h.stoneLimit()
+	return fmt.Sprintf(
+		"Wood: %s  Stone: %s",
+		resourceAmount(wood, woodLimit, woodLimited),
+		resourceAmount(stone, stoneLimit, stoneLimited),
+	)
+}
+
+func (h *ResourcesHUD) woodLimit() (int, bool) {
+	capped, ok := h.counter.(CappedMaterialCounter)
+	if !ok {
+		return 0, false
+	}
+	return capped.WoodLimit()
+}
+
+func (h *ResourcesHUD) stoneLimit() (int, bool) {
+	capped, ok := h.counter.(CappedMaterialCounter)
+	if !ok {
+		return 0, false
+	}
+	return capped.StoneLimit()
+}
+
+func resourceAmount(value int, limit int, limited bool) string {
+	if !limited {
+		return fmt.Sprintf("%d", value)
+	}
+	return fmt.Sprintf("%d/%d", value, limit)
 }

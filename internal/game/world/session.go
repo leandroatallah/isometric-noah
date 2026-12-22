@@ -3,6 +3,7 @@
 package world
 
 import (
+	"github.com/boilerplate/ebiten-template/internal/game/ark"
 	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 )
 
@@ -52,20 +53,34 @@ func DefaultCompanionSlot() CompanionSlot {
 // Session holds state that survives scene and location swaps.
 type Session struct {
 	Materials *gameitems.Materials
+	Ark       *ark.Progress
 
 	location     Location
 	pendingSpawn string
 	companion    CompanionSlot
 }
 
-// NewSession returns a fresh session at the hub with the default dog and an
-// empty materials counter.
+// NewSession returns a fresh session at the hub with the default dog, an
+// empty materials counter, and a fresh Ark progress tracker.
 func NewSession() *Session {
+	materials := gameitems.NewMaterials()
+	progress := ark.NewProgress(ark.DefaultRequirement())
+	progress.SyncLimits(materials)
 	return &Session{
-		Materials: gameitems.NewMaterials(),
+		Materials: materials,
+		Ark:       progress,
 		location:  LocationHub,
 		companion: DefaultCompanionSlot(),
 	}
+}
+
+// ArkProgress returns the session's Ark progress tracker, or nil for a nil
+// session.
+func (s *Session) ArkProgress() *ark.Progress {
+	if s == nil {
+		return nil
+	}
+	return s.Ark
 }
 
 // CurrentLocation returns the active location.

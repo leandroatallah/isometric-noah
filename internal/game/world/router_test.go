@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/navigation"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene/phases"
@@ -70,6 +71,14 @@ func routingTestAssets(t *testing.T) fs.FS {
 		"maps/nostart.tmj": &fstest.MapFile{Data: []byte(`{
 			"width":1,"height":1,"orientation":"isometric","tilewidth":256,"tileheight":128,
 			"layers":[
+				{"name":"SpawnPoints","type":"objectgroup","visible":false,"objects":[{"id":2,"name":"from_hub","x":4100,"y":2100}]}
+			],
+			"tilesets":[{"firstgid":1}]
+		}`)},
+		"maps/arksite.tmj": &fstest.MapFile{Data: []byte(`{
+			"width":1,"height":1,"orientation":"isometric","tilewidth":256,"tileheight":128,
+			"layers":[
+				{"name":"PlayerStart","type":"objectgroup","visible":true,"objects":[{"id":1,"x":4000,"y":2000}]},
 				{"name":"SpawnPoints","type":"objectgroup","visible":false,"objects":[{"id":2,"name":"from_hub","x":4100,"y":2100}]}
 			],
 			"tilesets":[{"firstgid":1}]
@@ -240,5 +249,45 @@ func TestRouterTravelRejectsMissingPhase(t *testing.T) {
 	}
 	if nav.calls != 0 || s.CurrentLocation() != LocationHub || s.PendingSpawn() != "" {
 		t.Error("rejected route mutated state")
+	}
+}
+
+func TestRouterCompleteArkConstructionReturnsToFreshArkSiteAfterBlackScreen(t *testing.T) {
+	pm := routingTestPhases()
+	pm.byID[PhaseArkSite] = phases.Phase{
+		ID: PhaseArkSite, Name: "Ark Site", TilemapPath: "maps/arksite.tmj",
+		Genre: phaseskit.GenreIsometric, SceneType: scenestypes.SceneIsometricPhase,
+	}
+	s := NewSession()
+	s.SetCurrentLocation(LocationArkSite)
+	nav := &routingFakeNavigator{}
+	r := NewRouter(routingTestAssets(t), pm, nav, s)
+
+	if err := r.CompleteArkConstruction(); err != nil {
+		t.Fatalf("CompleteArkConstruction error: %v", err)
+	}
+	if pm.current != PhaseArkSite {
+		t.Errorf("phase = %d; want %d", pm.current, PhaseArkSite)
+	}
+	if got := s.CurrentLocation(); got != LocationArkSite {
+		t.Errorf("session location = %q; want ark_site", got)
+	}
+	if got := s.PendingSpawn(); got != "from_hub" {
+		t.Errorf("pending spawn = %q; want from_hub", got)
+	}
+	if nav.calls != 1 {
+		t.Fatalf("NavigateTo calls = %d; want 1", nav.calls)
+	}
+	if nav.sceneType != scenestypes.SceneIsometricPhase {
+		t.Errorf("scene type = %v; want isometric phase", nav.sceneType)
+	}
+	if !nav.fresh {
+		t.Error("freshInstance = false; want true (rebuilt Ark-site scene)")
+	}
+	if nav.transition == nil {
+		t.Error("transition = nil; want black-screen fader")
+	}
+	if ArkConstructionBlackDuration < 2*time.Second {
+		t.Errorf("ArkConstructionBlackDuration = %v; want a few seconds of black screen", ArkConstructionBlackDuration)
 	}
 }

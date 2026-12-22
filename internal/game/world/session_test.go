@@ -1,6 +1,10 @@
 package world
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/boilerplate/ebiten-template/internal/game/ark"
+)
 
 func TestSessionDefaults(t *testing.T) {
 	s := NewSession()
@@ -21,6 +25,32 @@ func TestSessionDefaults(t *testing.T) {
 	}
 	if got := s.Companion(); got.Kind != CompanionDog {
 		t.Errorf("Companion.Kind = %q; want %q", got.Kind, CompanionDog)
+	}
+	progress := s.ArkProgress()
+	if progress == nil {
+		t.Fatal("ArkProgress = nil; want default progress")
+	}
+	if progress != s.Ark {
+		t.Error("ArkProgress does not return Session.Ark")
+	}
+	if got := progress.Requirement(); got != (ark.DefaultRequirement()) {
+		t.Errorf("Ark requirement = %+v; want default %+v", got, ark.DefaultRequirement())
+	}
+	if got := progress.Deposited(); got != (ark.MaterialCost{}) || progress.Complete() {
+		t.Errorf("Ark deposited = %+v complete=%v; want zero false", got, progress.Complete())
+	}
+	woodLimit, woodLimited := s.Materials.WoodLimit()
+	stoneLimit, stoneLimited := s.Materials.StoneLimit()
+	if !woodLimited || woodLimit != ark.DefaultWoodRequired {
+		t.Errorf("wood limit = (%d,%v); want (%d,true)", woodLimit, woodLimited, ark.DefaultWoodRequired)
+	}
+	if !stoneLimited || stoneLimit != ark.DefaultStoneRequired {
+		t.Errorf("stone limit = (%d,%v); want (%d,true)", stoneLimit, stoneLimited, ark.DefaultStoneRequired)
+	}
+
+	var nilSession *Session
+	if nilSession.ArkProgress() != nil {
+		t.Error("nil Session.ArkProgress() != nil")
 	}
 }
 

@@ -112,8 +112,8 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, it := range items {
 		counts[it.ItemType]++
 	}
-	if len(items) != 16 || counts["TREE"] != 12 || counts["ROCK"] != 4 {
-		t.Errorf("items = %d (%v); want 16 (12 TREE + 4 ROCK)", len(items), counts)
+	if len(items) != 13 || counts["TREE"] != 8 || counts["ROCK"] != 5 {
+		t.Errorf("items = %d (%v); want 13 (8 TREE + 5 ROCK)", len(items), counts)
 	}
 
 	spawns := tm.GetSpawnPoints()
@@ -138,6 +138,12 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	if forestExit.TargetSpawn != "from_hub" {
 		t.Errorf("forest exit target_spawn = %q; want from_hub", forestExit.TargetSpawn)
 	}
+	if !forestExit.RequiresArkComplete {
+		t.Error("hub forest exit must require Ark completion")
+	}
+	if forestExit.LockedPrompt != "Complete the Ark first" {
+		t.Errorf("forest exit locked_prompt = %q; want Complete the Ark first", forestExit.LockedPrompt)
+	}
 	arkExit, ok := exits[world.LocationArkSite]
 	if !ok {
 		t.Fatal("hub has no exit to ark_site")
@@ -145,11 +151,14 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	if arkExit.TargetSpawn != "from_hub" {
 		t.Errorf("ark exit target_spawn = %q; want from_hub", arkExit.TargetSpawn)
 	}
+	if arkExit.RequiresArkComplete {
+		t.Error("hub Ark-site exit must stay open")
+	}
 
 	landmarks := tm.GetLandmarks()
 	var house bool
 	for _, lm := range landmarks {
-		if lm.Type == "house" || lm.ID == "house" {
+		if lm.Type == "house" && lm.ID == "house" {
 			house = true
 		}
 	}
@@ -204,6 +213,28 @@ func TestStubMapsLoadWithOwnTilesetsAndReturnRoutes(t *testing.T) {
 				t.Errorf("return exit target_spawn = %q; want %q", hubExit.TargetSpawn, tc.hubSpawn)
 			}
 		})
+	}
+}
+
+func TestArkSiteMapAuthorsArkLandmark(t *testing.T) {
+	tm := loadWorldMap(t, arkMapPath)
+	var ark *tilemap.LandmarkPoint
+	for i := range tm.GetLandmarks() {
+		lm := tm.GetLandmarks()[i]
+		if lm.ID == "ark" && lm.Type == "ark" {
+			ark = &lm
+			break
+		}
+	}
+	if ark == nil {
+		t.Fatalf("ark-site landmarks = %+v; want ark landmark", tm.GetLandmarks())
+	}
+	if ark.X != 1536 || ark.Y != 256 || ark.Width != 512 || ark.Height != 256 {
+		t.Errorf("ark landmark rect = (%d,%d,%d,%d); want (1536,256,512,256)",
+			ark.X, ark.Y, ark.Width, ark.Height)
+	}
+	if ark.Properties["body_id"] != "ark" || ark.Properties["landmark_type"] != "ark" {
+		t.Errorf("ark landmark properties = %v; want body_id/landmark_type ark", ark.Properties)
 	}
 }
 

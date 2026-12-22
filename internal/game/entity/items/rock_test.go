@@ -300,3 +300,29 @@ func TestInitItemMapHasRockAndSharesMaterials(t *testing.T) {
 		t.Error("map resource nodes must share one materials counter")
 	}
 }
+
+func TestRockBlocksMiningWhenStoneRequirementIsMet(t *testing.T) {
+	ctx := newTestCtx()
+	materials := NewMaterials()
+	materials.SetLimits(-1, 0)
+	rock, err := NewRockItem(ctx, 100, 100, "rock-full", materials)
+	if err != nil {
+		t.Fatalf("NewRockItem: %v", err)
+	}
+	player := &mocks.MockActor{Id: "player"}
+	player.SetPosition(110, 110)
+
+	if got := rock.InteractionPrompt(); got != "Stone is enough for the Ark" {
+		t.Errorf("prompt = %q; want Stone is enough for the Ark", got)
+	}
+	if !rock.CanInteract(player) {
+		t.Error("rock must stay interactable in range so the prompt can explain the cap")
+	}
+	rock.Interact(player)
+	if rock.Hits() != 0 {
+		t.Errorf("hits = %d when stone is full; want 0", rock.Hits())
+	}
+	if rock.State() != items.Idle {
+		t.Errorf("state = %v when stone is full; want idle", rock.State())
+	}
+}
