@@ -1,0 +1,190 @@
+package animals
+
+import (
+	"image"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/engine/input"
+	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
+)
+
+// Store persists animal capture and activation state across scenes.
+type Store interface {
+	AnimalCaptured(id string) bool
+	AnimalActive(id string) bool
+	CaptureAnimal(id string, use UseKind, location string) bool
+	ActivateAnimal(id, location string) bool
+}
+
+const (
+	// DefaultStatusHoldFrames is how long status-change feedback remains
+	// visible when the player is out of approach range.
+	DefaultStatusHoldFrames = 120
+
+	capturePromptText   = "Capture animal"
+	companionPromptText = "Activate companion"
+	mountPromptText     = "Ride mount"
+)
+
+// ApproachMargin returns the forgiveness margin around an animal body in world
+// pixels. It derives from the configured isometric tile height, then width,
+// with an 8-pixel fallback for zero configs.
+func ApproachMargin(cfg isometrickit.IsoConfig) int {
+	if cfg.TileH > 0 {
+		return cfg.TileH / 4
+	}
+	if cfg.TileW > 0 {
+		return cfg.TileW / 8
+	}
+	return 8
+}
+
+// Interaction provides explicit capture and companion/mount activation for one
+// animal body in world space.
+type Interaction struct {
+	animal       *Animal
+	body         body.Collidable
+	margin       int
+	store        Store
+	captureHeld  bool
+	activateHeld bool
+}
+
+// ActionResult reports which explicit edge action occurred this frame.
+type ActionResult struct {
+	Captured  bool
+	Activated bool
+}
+
+// NewInteraction wires an animal body to a state store using the isometric
+// approach range derived from cfg.
+func NewInteraction(animal *Animal, animalBody body.Collidable, cfg isometrickit.IsoConfig, store Store) *Interaction {
+	return &Interaction{
+		animal: animal,
+		body:   animalBody,
+		margin: ApproachMargin(cfg),
+		store:  store,
+	}
+}
+
+func collisionRectsOrPosition(b body.Collidable) []image.Rectangle {
+	if b == nil {
+		return nil
+	}
+	rects := b.CollisionPosition()
+	if len(rects) > 0 {
+		rects = append([]image.Rectangle(nil), rects...)
+		return rects
+	}
+	return []image.Rectangle{b.Position()}
+}
+
+func bodiesInRange(node, player body.Collidable, margin int) bool {
+	if node == nil || player == nil {
+		return false
+	}
+	for _, nr := range collisionRectsOrPosition(node) {
+		expanded := nr.Inset(-margin)
+		for _, pr := range collisionRectsOrPosition(player) {
+			if expanded.Overlaps(pr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// InRange reports whether the player's collision rectangle overlaps the
+// animal body expanded by the approach margin.
+func (i *Interaction) InRange(player body.Collidable) bool {
+	if i == nil || i.animal == nil || i.body == nil {
+		return false
+	}
+	return bodiesInRange(i.body, player, i.margin)
+}
+
+// CapturePrompt returns the capture prompt when the animal is wild, its taming
+// rule is complete, and the player is in approach range.
+func (i *Interaction) CapturePrompt(player body.Collidable) string {
+	if i == nil || i.animal == nil || !i.animal.CanCapture() || !i.InRange(player) {
+		return ""
+	}
+	return capturePromptText
+}
+
+// CompanionPrompt returns the activation prompt for captured usable animals
+// that are in range and not already active. Capture-only animals return "".
+func (i *Interaction) CompanionPrompt(player body.Collidable) string {
+	if i == nil || i.animal == nil || i.store == nil {
+		return ""
+	}
+	if i.animal.Lifecycle() != LifecycleCaptured || !i.animal.Use().Usable() || !i.InRange(player) {
+		return ""
+	}
+	if i.store.AnimalActive(i.animal.ID()) {
+		return ""
+	}
+	switch i.animal.Use() {
+	case UseCompanion:
+		return companionPromptText
+	case UseMount:
+		return mountPromptText
+	default:
+		return ""
+	}
+}
+
+// TryCapture performs explicit capture once when the animal is in range, its
+// taming rule is complete, and the store accepts the capture record.
+func (i *Interaction) TryCapture(player body.Collidable) bool {
+	if i == nil || i.animal == nil || i.store == nil {
+		return false
+	}
+	if !i.InRange(player) || !i.animal.CanCapture() {
+		return false
+	}
+	if !i.store.CaptureAnimal(i.animal.ID(), i.animal.Use(), i.animal.Location()) {
+		return false
+	}
+	return i.animal.Capture()
+}
+
+// TryActivateUse activates a captured usable animal once through the store.
+// Wild, capture-only, out-of-range, and already-active animals are rejected.
+func (i *Interaction) TryActivateUse(player body.Collidable) bool {
+	if i == nil || i.animal == nil || i.store == nil {
+		return false
+	}
+	if i.animal.Lifecycle() != LifecycleCaptured || !i.animal.Use().Usable() || !i.InRange(player) {
+		return false
+	}
+	if i.store.AnimalActive(i.animal.ID()) {
+		return false
+	}
+	return i.store.ActivateAnimal(i.animal.ID(), i.animal.Location())
+}
+
+// HandleInput edge-detects capture and companion-action inputs. At most one
+// action is dispatched per frame and capture takes precedence. Held keys do
+// not repeat actions.
+func (i *Interaction) HandleInput(player body.Collidable, cmds input.PlayerCommands) ActionResult {
+	if i == nil {
+		return ActionResult{}
+	}
+	captureEdge := cmds.Interact && !i.captureHeld
+	activateEdge := cmds.CompanionAction && !i.activateHeld
+	i.captureHeld = cmds.Interact
+	i.activateHeld = cmds.CompanionAction
+
+	var result ActionResult
+	if captureEdge {
+		result.Captured = i.TryCapture(player)
+		if result.Captured {
+			return result
+		}
+	}
+	if activateEdge {
+		result.Activated = i.TryActivateUse(player)
+	}
+	return result
+}

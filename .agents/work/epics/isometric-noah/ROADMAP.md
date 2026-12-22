@@ -15,7 +15,7 @@ can walk the GDD's first level without waiting for later polish.
         └─► 088-resource-harvesting (done)
               └─► 093-hub-and-world-routing (done)
                     ├─► 089-ark-construction (done)
-                    └─► 090-animal-capture-taming-core (backlog)
+                    └─► 090-animal-capture-taming-core (done)
                           └─► 091-dog-tutorial-capture (backlog)
                                 └─► 094-tameable-animal-puzzle (backlog)
                                       └─► 095-mount-return-flow (backlog)
@@ -62,7 +62,7 @@ housing; `096` assembles and playtests the full first level.
 | `088-resource-harvesting` | done | Interact harvesting, HUD, outline, prompt, audio, obstacle removal |
 | `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; hub phase 3 plus forest/Ark-site phases 4/5; Tiled `Exits`/`SpawnPoints`/`Landmarks`; session-spawned dog; cow-only Tiled NPCs; house placeholder |
 | `089-ark-construction` | done | Single flat requirement (`6 wood, 3 stone`) with partial deposits; `Materials` collection caps + blocked resource prompts; `ark.Site` sprite states (`ark.json` + PNGs); 3-second black-screen completion return to fresh Ark site; Ark HUD; Tiled `ark` landmark; hub forest exit gated by `requires_ark_complete`; house landmark restored |
-| `090-animal-capture-taming-core` | backlog | Behaviour profiles, event-driven taming-rule interface, puzzle progress/completion/reset, capture then optional use activation, session capture records, Tiled `Animals`/`Puzzles` schema, world-anchored status label contract, automatic dog rule. No dog map content yet |
+| `090-animal-capture-taming-core` | done | Behaviour profiles, event-driven `TamingRule` (`AutomaticRule`, step/puzzle rule), reusable `puzzles.Progress`, explicit `E` capture then optional `C` companion/mount activation, session capture/active records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | backlog | Dog alone at forest end; docile wander; status label + prompt; `E` capture with automatic taming; approach + companion-action input activates default companion follow; remove boot-time dog; tutorial feedback |
 | `094-tameable-animal-puzzle` | backlog | First concrete non-automatic taming rule and animal sector; failure knockback + animal reset; charged rock throw and wandering cow are landed precursors |
 | `095-mount-return-flow` | backlog | Mount activation/control, persisted return, Ark delivery, dog rejoin, animal housing |
@@ -78,8 +78,9 @@ story folders and are recorded here and in the epic instead.
 
 ## Next
 
-All open stories are in `backlog/` for human review. Start implementation with
-`090-animal-capture-taming-core`.
+`090-animal-capture-taming-core` is complete. Remaining open stories are in
+`backlog/` for human review; start with `091-dog-tutorial-capture` once
+approved.
 
 Only after human approval: Spec Engineer moves that single story to `active/`
 and writes its `SPEC.md` and `NOTES.md`. Backlog stories remain story-only; no

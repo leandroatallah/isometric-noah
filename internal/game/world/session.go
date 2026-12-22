@@ -3,7 +3,10 @@
 package world
 
 import (
+	"sort"
+
 	"github.com/boilerplate/ebiten-template/internal/game/ark"
+	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 )
 
@@ -45,6 +48,16 @@ type CompanionSlot struct {
 	AnimalID string
 }
 
+// AnimalRecord is the session-persistent capture/activation state for one
+// authored animal.
+type AnimalRecord struct {
+	ID       string
+	Location Location
+	Use      animals.UseKind
+	Captured bool
+	Active   bool
+}
+
 // DefaultCompanionSlot returns the default dog companion slot.
 func DefaultCompanionSlot() CompanionSlot {
 	return CompanionSlot{Kind: CompanionDog}
@@ -55,9 +68,11 @@ type Session struct {
 	Materials *gameitems.Materials
 	Ark       *ark.Progress
 
-	location     Location
-	pendingSpawn string
-	companion    CompanionSlot
+	location      Location
+	pendingSpawn  string
+	companion     CompanionSlot
+	animalRecords map[string]*AnimalRecord
+	activeAnimal  string
 }
 
 // NewSession returns a fresh session at the hub with the default dog, an
@@ -67,10 +82,11 @@ func NewSession() *Session {
 	progress := ark.NewProgress(ark.DefaultRequirement())
 	progress.SyncLimits(materials)
 	return &Session{
-		Materials: materials,
-		Ark:       progress,
-		location:  LocationHub,
-		companion: DefaultCompanionSlot(),
+		Materials:     materials,
+		Ark:           progress,
+		location:      LocationHub,
+		companion:     DefaultCompanionSlot(),
+		animalRecords: make(map[string]*AnimalRecord),
 	}
 }
 
@@ -143,6 +159,109 @@ func (s *Session) SetCompanion(slot CompanionSlot) {
 		slot = DefaultCompanionSlot()
 	}
 	s.companion = slot
+}
+
+// AnimalCaptured reports whether the session has captured the animal.
+func (s *Session) AnimalCaptured(id string) bool {
+	record, ok := s.AnimalRecord(id)
+	return ok && record.Captured
+}
+
+// AnimalActive reports whether the animal is the session's active animal.
+func (s *Session) AnimalActive(id string) bool {
+	record, ok := s.AnimalRecord(id)
+	return ok && record.Active
+}
+
+// AnimalRecord returns a copy of the captured animal record.
+func (s *Session) AnimalRecord(id string) (AnimalRecord, bool) {
+	if s == nil || id == "" {
+		return AnimalRecord{}, false
+	}
+	record, ok := s.animalRecords[id]
+	if !ok || record == nil {
+		return AnimalRecord{}, false
+	}
+	return *record, true
+}
+
+// CaptureAnimal persists a capture record for an animal at the current
+// location. Empty IDs, invalid use kinds, wrong locations, and duplicates are
+// rejected without mutating session state.
+func (s *Session) CaptureAnimal(id string, use animals.UseKind, location string) bool {
+	if s == nil || id == "" || !use.Valid() {
+		return false
+	}
+	if Location(location) != s.location {
+		return false
+	}
+	if s.animalRecords == nil {
+		s.animalRecords = make(map[string]*AnimalRecord)
+	}
+	if _, exists := s.animalRecords[id]; exists {
+		return false
+	}
+	s.animalRecords[id] = &AnimalRecord{
+		ID:       id,
+		Location: Location(location),
+		Use:      use,
+		Captured: true,
+	}
+	return true
+}
+
+// ActivateAnimal activates a captured usable animal at the current location.
+// Previous active animals are deactivated and the companion slot points at the
+// newly active animal.
+func (s *Session) ActivateAnimal(id, location string) bool {
+	if s == nil || id == "" {
+		return false
+	}
+	record, ok := s.animalRecords[id]
+	if !ok || record == nil || !record.Captured || !record.Use.Usable() {
+		return false
+	}
+	if Location(location) != s.location || record.Location != s.location {
+		return false
+	}
+	if record.Active {
+		return false
+	}
+	for _, other := range s.animalRecords {
+		if other != nil {
+			other.Active = false
+		}
+	}
+	record.Active = true
+	s.activeAnimal = id
+	s.companion = CompanionSlot{Kind: CompanionAnimal, AnimalID: id}
+	return true
+}
+
+// ActiveAnimalID returns the active animal ID, or "" when none is active.
+func (s *Session) ActiveAnimalID() string {
+	if s == nil {
+		return ""
+	}
+	return s.activeAnimal
+}
+
+// CapturedAnimals returns a defensive, ID-sorted copy of all captured animal
+// records.
+func (s *Session) CapturedAnimals() []AnimalRecord {
+	if s == nil || len(s.animalRecords) == 0 {
+		return nil
+	}
+	records := make([]AnimalRecord, 0, len(s.animalRecords))
+	for _, record := range s.animalRecords {
+		if record != nil {
+			records = append(records, *record)
+		}
+	}
+	sort.Slice(records, func(i, j int) bool {
+		return records[i].ID < records[j].ID
+	})
+	return records
 }
 
 // PhaseIDForLocation maps a location to its phase ID.

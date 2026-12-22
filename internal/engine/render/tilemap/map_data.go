@@ -36,6 +36,16 @@ type LandmarkPoint struct {
 	Properties map[string]string
 }
 
+// MarkerPoint is a generic Tiled marker object with all authored string
+// properties preserved. Game-layer code interprets the properties.
+type MarkerPoint struct {
+	ID         string
+	X, Y       int
+	Width      int
+	Height     int
+	Properties map[string]string
+}
+
 // objectProperty returns the string value of the named property, or "".
 func objectProperty(obj *Obstacle, name string) string {
 	if obj == nil {
@@ -205,6 +215,61 @@ func (t *Tilemap) GetLandmarks() []LandmarkPoint {
 		res = append(res, LandmarkPoint{
 			ID:         id,
 			Type:       lmType,
+			X:          x,
+			Y:          y,
+			Width:      w,
+			Height:     h,
+			Properties: props,
+		})
+	}
+	return res
+}
+
+// GetAnimals parses the Animals object layer into generic world-space markers.
+func (t *Tilemap) GetAnimals() []MarkerPoint {
+	return t.getMarkerPoints("Animals")
+}
+
+// GetPuzzles parses the Puzzles object layer into generic world-space markers.
+func (t *Tilemap) GetPuzzles() []MarkerPoint {
+	return t.getMarkerPoints("Puzzles")
+}
+
+func (t *Tilemap) getMarkerPoints(layerName string) []MarkerPoint {
+	layer, ok := t.objectLayer(layerName)
+	if !ok {
+		return nil
+	}
+	prefix := strings.ToLower(layerName)
+	res := make([]MarkerPoint, 0, len(layer.Objects))
+	for _, obj := range layer.Objects {
+		if obj == nil {
+			continue
+		}
+		id := objectProperty(obj, "body_id")
+		if id == "" {
+			id = obj.Name
+		}
+		if id == "" {
+			id = fmt.Sprintf("%s_%d", prefix, obj.Id)
+		}
+		x, y, w, h := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+		if w < 0 {
+			w = 0
+		}
+		if h < 0 {
+			h = 0
+		}
+		if w > 0 && h > 0 {
+			x += w / 2
+			y += h / 2
+		}
+		props := make(map[string]string, len(obj.Properties))
+		for _, p := range obj.Properties {
+			props[p.Name] = p.Value
+		}
+		res = append(res, MarkerPoint{
+			ID:         id,
 			X:          x,
 			Y:          y,
 			Width:      w,

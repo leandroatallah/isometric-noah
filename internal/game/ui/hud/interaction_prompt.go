@@ -15,6 +15,7 @@ const (
 	interactionPromptPadY      = 4
 	interactionPromptBottomGap = 10
 	interactionPromptActionKey = "E"
+	companionPromptActionKey   = "C"
 )
 
 // InteractionPromptSource returns the current action label and whether a
@@ -24,15 +25,27 @@ type InteractionPromptSource func() (label string, ok bool)
 // InteractionPromptHUD renders a bottom-center action hint while the player is
 // close enough to use the action key on a resource or other interactable.
 type InteractionPromptHUD struct {
-	source InteractionPromptSource
-	font   *font.FontText
+	source    InteractionPromptSource
+	font      *font.FontText
+	actionKey string
 }
 
 // NewInteractionPromptHUD builds the action prompt HUD.
 func NewInteractionPromptHUD(source InteractionPromptSource, fontText *font.FontText) *InteractionPromptHUD {
 	return &InteractionPromptHUD{
-		source: source,
-		font:   fontText,
+		source:    source,
+		font:      fontText,
+		actionKey: interactionPromptActionKey,
+	}
+}
+
+// NewCompanionPromptHUD builds the companion/mount action prompt HUD using the
+// companion-action key hint.
+func NewCompanionPromptHUD(source InteractionPromptSource, fontText *font.FontText) *InteractionPromptHUD {
+	return &InteractionPromptHUD{
+		source:    source,
+		font:      fontText,
+		actionKey: companionPromptActionKey,
 	}
 }
 
@@ -46,7 +59,11 @@ func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	textLabel := interactionPromptText(label)
+	actionKey := h.actionKey
+	if actionKey == "" {
+		actionKey = interactionPromptActionKey
+	}
+	textLabel := interactionPromptKeyText(actionKey, label)
 	bounds := screen.Bounds()
 	textW, textH := text.Measure(textLabel, h.font.NewFace(interactionPromptSize), 0)
 	boxW := float32(textW) + 2*interactionPromptPadX
@@ -65,5 +82,13 @@ func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 }
 
 func interactionPromptText(label string) string {
-	return "[" + interactionPromptActionKey + "] " + label
+	return interactionPromptKeyText(interactionPromptActionKey, label)
+}
+
+func companionPromptText(label string) string {
+	return interactionPromptKeyText(companionPromptActionKey, label)
+}
+
+func interactionPromptKeyText(key, label string) string {
+	return "[" + key + "] " + label
 }

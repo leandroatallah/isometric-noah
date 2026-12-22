@@ -107,12 +107,14 @@ rules.
 | `app/` | Config, scene registration, phase list, audio setup |
 | `ark` | Flat Ark construction requirement, partial deposits, caps sync, and Ark-site interactable/sprite states |
 | `entity/actors/player` | Noah actor and inherited sample characters |
+| `entity/actors/animals` | Animal behaviour profiles, event-driven taming rules, capture/use interaction, and status overlay |
 | `entity/actors/states` | Game-specific state wiring |
 | `entity/items` | Items, power-ups, and interactables, including shared capped materials |
 | `entity/obstacles` | Obstacle rectangles and Tiled collision objects |
+| `puzzles` | Reusable puzzle progress and step-backed taming rule |
 | `scenes/phases/isometric` | Isometric Noah phase wiring and player factory |
 | `scenes/phases/platformer`, `scenes/phases/beatemup` | Framework sample phases kept as regression fixtures |
-| `ui/` | Game HUD and speech presentation |
+| `ui/` | Game HUD (resources, Ark, prompts, world-anchored status labels) and speech presentation |
 
 ### Planned Noah packages
 
@@ -121,9 +123,7 @@ These are created by their first story; do not scaffold empty packages.
 | Package | Role |
 |---|---|
 | `entity/resources` | Tiled resource nodes, harvest interaction, material counts |
-| `entity/actors/animals` | Animal behaviour states, taming, docile/hostile/skittish |
 | `entity/actors/companions` | Dog follow behaviour, mount/companion switching |
-| `puzzles` | Environmental taming puzzles and reset points |
 
 ---
 
