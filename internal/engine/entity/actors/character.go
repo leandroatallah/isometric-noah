@@ -351,6 +351,10 @@ func (c *Character) UpdateImageOptions() {
 		if mirrored {
 			fDirection = animation.FaceDirectionLeft
 		}
+	} else if mirrored {
+		// A base sheet used as the west-facing fallback (e.g. a sprite with
+		// no authored east sheet, whose base art faces east) must flip.
+		fDirection = animation.FaceDirectionLeft
 	} else if accX, _ := c.Acceleration(); accX > 0 {
 		fDirection = animation.FaceDirectionRight
 	} else if accX < 0 {

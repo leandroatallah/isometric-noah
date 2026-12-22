@@ -102,6 +102,22 @@ func TestCharacter_UpdateImageOptions_MirrorsBorrowedFacing(t *testing.T) {
 	}
 }
 
+func TestCharacter_UpdateImageOptions_MirrorsBaseSheetFallbackFacingWest(t *testing.T) {
+	a := newDirectionalActor()
+	// Drop the east sheet, like the cow and dog assets: the base art faces
+	// east and has no authored "e" key, so west falls back to the base sheet.
+	a.base.Directions = map[animation.Direction8]*sprites.Sprite{
+		animation.DirectionS: a.south,
+	}
+	a.character.SetDirection(animation.DirectionW)
+	a.character.SetAcceleration(0, 0)
+	a.character.UpdateImageOptions()
+
+	if !drawsFlipped(a.character.ImageOptions().GeoM) {
+		t.Error("facing W must flip the base sheet used as the fallback")
+	}
+}
+
 func TestCharacter_UpdateImageOptions_DirectionalSheetIgnoresAcceleration(t *testing.T) {
 	a := newDirectionalActor()
 	a.character.SetDirection(animation.DirectionS)
