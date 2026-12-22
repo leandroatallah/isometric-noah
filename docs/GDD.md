@@ -60,10 +60,10 @@ Return the animal to the Ark
 - **Building phase:** Noah collects environmental resources placed in Tiled
   maps and deposits them at the Ark site to construct new sections.
 - **Exploration and taming phase:** Ark expansion opens paths to further
-  regions and animal-capture puzzles.
-- **Base return:** After taming an animal, Noah rides or guides it back to the
-  Ark. The animal is housed there and Noah automatically reverts to his default
-  companion, the dog.
+  regions and animal-capture/taming mechanics.
+- **Base return:** After capturing and activating an animal, Noah rides or
+  guides it back to the Ark. The animal is housed there and Noah automatically
+  reverts to his default companion, the dog.
 
 ## 5. Game Systems
 
@@ -86,30 +86,54 @@ Return the animal to the Ark
 
 ### 5.2 Companion and Mount System
 
+- **Capture required; use optional:** Every animal must be captured before it
+  can be used or housed. Not every animal can serve as a companion or mount;
+  some are capture-only.
+- **Activating animal use:** After capture, Noah approaches the animal and
+  presses the companion-action input to activate its use. A dog follows as a
+  companion; a horse can be mounted. Non-usable animals show no activation
+  prompt.
 - **Default dog (tutorial and base companion):**
-  - The game begins by finding Noah's dog, which acts as the movement tutorial.
-  - The dog starts without active utility skills.
+  - The dog waits alone at the end of the forest as the tutorial animal.
+  - It is always docile, wanders within a limited area, and uses the automatic
+    taming rule: approach it, see its status and prompt, and press `E` to
+    capture it without solving a puzzle.
+  - After capture, Noah must approach it and press the companion-action input
+    to activate its use. The dog then follows as the default companion and has
+    no active utility skill.
   - After Noah delivers a tamed animal to the Ark, the dog automatically rejoins
     him when he steps outside.
-- **Instant active companion:**
-  - Solving an animal's puzzle tames it and immediately makes it the active
-    companion or mount.
-  - The animal is used on the trek back to the Ark for mobility or utility.
+- **Activation before use:** Completing an animal's taming rule makes it
+  captured, but companion/mount use starts only after the companion-action
+  input activates it.
 - **Streamlined roles:** Not every animal has a unique active skill. Many
   species share utility roles such as breaking barriers or increasing movement
-  speed.
+  speed, while some have no companion or mount use at all.
 
-### 5.3 Taming Puzzles and Behavioural AI
+### 5.3 Animal Behaviour, Taming Rules, and Puzzles
 
-- **Animal states:**
-  - *Hostile / skittish* — blocks paths or attacks Noah if approached
-    incorrectly.
-  - *Docile* — relaxed posture; follows Noah or allows itself to be mounted.
-- **Puzzle resolution:** Manipulate the environment (close gates, flip
-  switches) or use the active companion to trap or calm the animal.
+- **Behaviour states:** Animal behaviour profiles include docile, skittish, and
+  hostile. Behaviour controls wild AI and is separate from capture progress.
+  A docile animal may still need capture before it can be used.
+- **Behaviour status feedback:** A world-anchored label above an animal shows
+  its current behaviour/status. It appears whenever Noah approaches the animal
+  or the status changes. Placeholder text/styling is acceptable.
+- **Taming rules as event-driven interfaces:** Capture/taming mechanics are
+  interchangeable. Mechanics such as automatic/no-puzzle capture, moving an
+  animal into a specific area, offering the correct food, or solving an
+  environmental puzzle emit trigger events. The configured taming rule
+  evaluates those events and reports progress, completion, or reset. New rule
+  types plug in without changing animal, capture, companion, or UI core logic.
+- **Explicit capture:** Even an automatic taming rule requires an explicit
+  capture interaction when the animal is capturable (`E` with a prompt).
+  Touching a docile animal on foot does not capture it.
+- **Puzzle resolution:** Puzzle-backed rules track partial progress, complete
+  once, and reset on failure/reset events. Completion emits the capture/taming
+  event. Mechanics may manipulate the environment (close gates, flip switches)
+  or use the active companion to trap or calm the animal.
 - **Failure state:** Being struck causes brief knockback/stagger. The animal
   resets to its initial puzzle-sector position. There is no punishing Game Over
-  screen.
+  screen and no death loop.
 
 ### 5.4 The Ark Hub
 
@@ -119,19 +143,31 @@ Return the animal to the Ark
   partial deliveries persist in the session across locations.
 - Completing the requirement reveals the rebuilt Ark through a short
   construction transition rather than updating the site immediately.
+- **Navigation gate:** While the Ark construction requirement is pending, forest
+  navigation is disabled. The forest exit remains visible with a locked prompt
+  so the player understands why the path is unavailable.
 
 ## 6. MVP / First Level Architecture
 
-1. **Initial spawn:** Noah starts, finds his dog, and activates default
-   companion following.
-2. **Resource gate:** Thickets and rocks yield wood and stone for the Ark's
-   flat requirement list. Noah deposits partial loads at the Ark site until the
-   requirement is met, with collection stopping once each resource is enough.
-3. **First animal puzzle:** A sector contains a skittish animal. Noah uses
-   environmental elements to tame it. The animal immediately becomes a mount to
-   ride back.
-4. **Completion:** The animal is placed inside the Ark, the dog rejoins Noah,
-   and the Ark's visual state advances.
+1. **Hub start and Ark resource gate:** Noah starts in the house hub without a
+   companion. While the Ark construction requirement is pending, forest
+   navigation stays locked and the forest exit shows a locked prompt. Noah
+   harvests thickets and rocks for wood and stone and deposits partial loads at
+   the Ark site until the flat requirement (`6 wood, 3 stone`) is met, with
+   collection stopping once each resource is enough.
+2. **Forest access and dog tutorial:** Completing the Ark unlocks the forest.
+   At the end of the forest, the docile dog wanders a limited area. Its
+   behaviour status appears on approach or status change. Approach and press
+   `E` to capture it with the automatic taming rule; then approach and press
+   the companion-action input to activate it as the default companion, which
+   follows Noah.
+3. **First tameable animal puzzle:** A later sector contains a skittish animal.
+   Noah uses the configured capture/taming rule (environmental gate/switch,
+   area, food, or other mechanic) to capture it. Failure is knockback and sector
+   reset, not death. After capture and activation, the animal is available for
+   use, such as a mount for the return trek.
+4. **Completion:** The animal is placed inside the Ark, the dog rejoins Noah
+   when he steps outside, and the Ark's visual state advances.
 
 ## 7. Technical Guidelines for Ebitengine (Go)
 

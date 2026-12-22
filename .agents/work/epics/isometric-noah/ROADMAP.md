@@ -15,23 +15,40 @@ can walk the GDD's first level without waiting for later polish.
         └─► 088-resource-harvesting (done)
               └─► 093-hub-and-world-routing (done)
                     ├─► 089-ark-construction (done)
-                    └─► 090-animal-taming-puzzle (planned)
-                          └─► 091-mount-return-flow
-                                └─► 092-mvp-level-assembly
+                    └─► 090-animal-capture-taming-core (backlog)
+                          └─► 091-dog-tutorial-capture (backlog)
+                                └─► 094-tameable-animal-puzzle (backlog)
+                                      └─► 095-mount-return-flow (backlog)
+                                            └─► 096-mvp-level-assembly (backlog)
 ```
 
 `086-tiled-object-spawns` can land before or alongside `087`; both depend on the
-map object schema. Taming (`090`) must not assume combat: failure is knockback
-and reset, not death.
+map object schema. Generic animal/puzzle marker schema belongs to `090`.
 
 `085`–`088` were implemented directly on `main` before story folders existed.
 Their status below reflects the code, not SDD bookkeeping.
 
 `093-hub-and-world-routing` sets up the shared session, location scenes,
-companion slot, and Tiled exit/spawn schema needed by both Ark construction and
-taming. It runs before `089` and `090`. Location scenes are separate fresh
-isometric phases: hub is existing farm phase `3`; forest and Ark site are stub
-phases `4` and `5`. The dog companion is session-spawned in every location.
+companion slot, and Tiled exit/spawn schema needed by Ark construction and the
+animal/taming system. Location scenes are separate fresh isometric phases: hub
+is existing farm phase `3`; forest and Ark site are stub phases `4` and `5`.
+
+`090-animal-capture-taming-core` is additive: it defines behaviour profiles,
+event-driven taming rules, puzzle progress/completion/reset, capture/use
+activation, session capture records, Tiled `Animals`/`Puzzles` schema, and the
+world-anchored animal status label. Existing boot-time dog companion behaviour
+remains until `091`.
+
+`091-dog-tutorial-capture` moves the dog to the end of the forest as the
+tutorial animal: always docile, wandering a limited area, status label on
+approach/status change, `E` capture with the automatic rule (no puzzle), then
+approach + companion-action input to activate the default companion follow.
+Forest navigation remains locked with a visible prompt while Ark construction is
+pending.
+
+`094-tameable-animal-puzzle` first exercises puzzle/area/food capture rules and
+failure reset; `095` handles mount use, return/delivery, dog rejoin, and animal
+housing; `096` assembles and playtests the full first level.
 
 ---
 
@@ -40,32 +57,33 @@ phases `4` and `5`. The dog companion is session-spawned in every location.
 | Story | Status | Notes |
 |---|---|---|
 | `085-noah-actor-and-controls` | done | Noah actor, JSON, 8-way sprites, movement and animation states |
-| `086-tiled-object-spawns` | partial | Player, NPC, item, and obstacle layers read. Puzzle markers remain and belong with `090` |
-| `087-dog-companion-follow` | partial | Follow landed. Tutorial discovery beat deferred to `092` |
+| `086-tiled-object-spawns` | partial | Player, NPC, item, and obstacle layers read. Generic animal/puzzle marker schema belongs with `090` |
+| `087-dog-companion-follow` | partial | Follow landed. Tutorial discovery/capture beat moved to `091` |
 | `088-resource-harvesting` | done | Interact harvesting, HUD, outline, prompt, audio, obstacle removal |
 | `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; hub phase 3 plus forest/Ark-site phases 4/5; Tiled `Exits`/`SpawnPoints`/`Landmarks`; session-spawned dog; cow-only Tiled NPCs; house placeholder |
 | `089-ark-construction` | done | Single flat requirement (`6 wood, 3 stone`) with partial deposits; `Materials` collection caps + blocked resource prompts; `ark.Site` sprite states (`ark.json` + PNGs); 3-second black-screen completion return to fresh Ark site; Ark HUD; Tiled `ark` landmark; hub forest exit gated by `requires_ark_complete`; house landmark restored |
-| `090-animal-taming-puzzle` | planned | Cow wanderer and charged rock throw are precursors; taming states and puzzle markers still missing |
-| `091-mount-return-flow` | planned | Mount, delivery, dog rejoin, and animal housing still missing |
-| `092-mvp-level-assembly` | planned | Full level assembly and playtest; fold in the dog discovery beat |
+| `090-animal-capture-taming-core` | backlog | Behaviour profiles, event-driven taming-rule interface, puzzle progress/completion/reset, capture then optional use activation, session capture records, Tiled `Animals`/`Puzzles` schema, world-anchored status label contract, automatic dog rule. No dog map content yet |
+| `091-dog-tutorial-capture` | backlog | Dog alone at forest end; docile wander; status label + prompt; `E` capture with automatic taming; approach + companion-action input activates default companion follow; remove boot-time dog; tutorial feedback |
+| `094-tameable-animal-puzzle` | backlog | First concrete non-automatic taming rule and animal sector; failure knockback + animal reset; charged rock throw and wandering cow are landed precursors |
+| `095-mount-return-flow` | backlog | Mount activation/control, persisted return, Ark delivery, dog rejoin, animal housing |
+| `096-mvp-level-assembly` | backlog | Full level assembly and playtest pass |
 
-IDs are provisional until the story folder is created. `085`–`088` have no story
-folders and are recorded here and in the epic instead.
+All open stories are refined as backlog `USER_STORY.md` only. Story folders
+`090`, `091`, `094`, `095`, `096` exist; do not write `SPEC.md` or `NOTES.md`
+until each story is approved and moved to `active/`. `093` was completed out of
+order; future high IDs continue after it (`094` onward). `085`–`088` have no
+story folders and are recorded here and in the epic instead.
 
 ---
 
 ## Next
 
-Start `090-animal-taming-puzzle` with Story Architect (`backlog/090-animal-taming-puzzle/`).
-Reuse the session/routing foundation from `093` and the single-requirement Ark
-progress, partial-deposit model, caps, sprite states, and HUD from `089`: the
-forest is already gated by Ark completion and is the first animal sector.
-Taming must not assume combat — failure is knockback and reset, not death.
+All open stories are in `backlog/` for human review. Start implementation with
+`090-animal-capture-taming-core`.
 
-Unplanned work already landed and should be reused rather than rebuilt:
-
-- Charged rock throw (`X` hold/release) as a `090` puzzle tool.
-- Wandering cow NPC as the `090` animal placeholder.
+Only after human approval: Spec Engineer moves that single story to `active/`
+and writes its `SPEC.md` and `NOTES.md`. Backlog stories remain story-only; no
+specifications are written ahead of implementation.
 
 ---
 
@@ -90,8 +108,8 @@ Future stories not yet written. One line each.
 - `086-tiled-object-spawns` — partial: player, NPC, item, obstacle layers.
 - `087-dog-companion-follow` — partial: dog actor and leash follow.
 - `088-resource-harvesting` — tree/rock harvesting, materials HUD, prompts.
-- Charged rock throw — `X` charge/release projectile with HUD bar.
-- Wandering cow — Tiled-spawned animal placeholder for `090`.
+- Charged rock throw — `X` charge/release projectile with HUD bar; future capture-rule tool.
+- Wandering cow — Tiled-spawned animal placeholder for a later tameable-animal story.
 
 ---
 
