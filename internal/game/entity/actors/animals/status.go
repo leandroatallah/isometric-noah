@@ -25,9 +25,10 @@ type statusEntry struct {
 // status-change hold, and clears them out of range. It uses frame counts rather
 // than wall-clock time.
 type StatusOverlay struct {
-	margin     int
-	holdFrames int
-	entries    []*statusEntry
+	margin        int
+	holdFrames    int
+	alwaysVisible bool
+	entries       []*statusEntry
 }
 
 // NewStatusOverlay builds a status overlay. Non-positive holdFrames uses
@@ -40,6 +41,16 @@ func NewStatusOverlay(cfg isometrickit.IsoConfig, holdFrames int) *StatusOverlay
 		margin:     ApproachMargin(cfg),
 		holdFrames: holdFrames,
 	}
+}
+
+// SetAlwaysVisible makes every tracked animal label visible regardless of
+// player range. Scenes use it together with their own on-screen check so labels
+// appear as soon as the animal is in the camera view.
+func (o *StatusOverlay) SetAlwaysVisible(enabled bool) {
+	if o == nil {
+		return
+	}
+	o.alwaysVisible = enabled
 }
 
 // Track adds an animal and its world body to the overlay. Duplicate IDs are
@@ -90,6 +101,10 @@ func (o *StatusOverlay) Update(player body.Collidable) {
 	}
 	for _, entry := range o.entries {
 		if entry == nil || entry.animal == nil {
+			continue
+		}
+		if o.alwaysVisible {
+			entry.visible = true
 			continue
 		}
 		inRange := bodiesInRange(entry.body, player, o.margin)

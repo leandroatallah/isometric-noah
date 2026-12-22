@@ -30,9 +30,9 @@ import (
 //nolint:gochecknoglobals // demo projection constant consumed by factory closures
 var IsoConfig = isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
 
-// NewIsometricPhaseScene constructs the kit isometric scene wired with the
+// NewIsometricPhaseScene constructs the isometric scene wired with the
 // game-specific player factory and a fresh session.
-func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseScene {
+func NewIsometricPhaseScene(ctx *app.AppContext) *Scene {
 	return NewIsometricPhaseSceneWithSession(ctx, world.NewSession())
 }
 
@@ -42,7 +42,7 @@ func NewIsometricPhaseScene(ctx *app.AppContext) *isometricphasescene.IsoPhaseSc
 func NewIsometricPhaseSceneWithSession(
 	ctx *app.AppContext,
 	session *world.Session,
-) *isometricphasescene.IsoPhaseScene {
+) *Scene {
 	if session == nil {
 		session = world.NewSession()
 	}
@@ -57,6 +57,8 @@ func NewIsometricPhaseSceneWithSession(
 	resourceHUD := gamehud.NewResourcesHUD(materials, ctx.Font)
 	arkHUD := gamehud.NewArkHUD(session.Ark, ctx.Font)
 
+	runtime := newAnimalRuntime(ctx, session, IsoConfig)
+	var scene *Scene
 	var isoScene *isometricphasescene.IsoPhaseScene
 	interactionHUD := gamehud.NewInteractionPromptHUD(func() (string, bool) {
 		if isoScene == nil {
@@ -72,6 +74,35 @@ func NewIsometricPhaseSceneWithSession(
 			}
 		}
 		return "Interact", true
+	}, ctx.Font)
+	capturePromptHUD := gamehud.NewInteractionPromptHUD(func() (string, bool) {
+		if scene == nil || scene.runtime == nil {
+			return "", false
+		}
+		return scene.runtime.capturePrompt()
+	}, ctx.Font)
+	companionPromptHUD := gamehud.NewCompanionPromptHUD(func() (string, bool) {
+		if scene == nil || scene.runtime == nil {
+			return "", false
+		}
+		return scene.runtime.companionPrompt()
+	}, ctx.Font)
+	animalStatusHUD := gamehud.NewAnimalStatusHUD(func() []gamehud.AnimalStatusLabel {
+		if scene == nil || scene.runtime == nil {
+			return nil
+		}
+		return scene.runtime.statusLabels()
+	}, ctx.Font)
+	tutorialHUD := gamehud.NewTutorialHUD(func() []gamehud.TutorialTask {
+		if scene == nil || scene.runtime == nil {
+			return nil
+		}
+		return scene.runtime.tutorialTasks()
+	}, func() (string, bool) {
+		if scene == nil || scene.runtime == nil {
+			return "", false
+		}
+		return scene.runtime.tutorialBanner()
 	}, ctx.Font)
 	throwChargeHUD := gamehud.NewThrowChargeHUD(func() (float64, float64, float64, bool) {
 		if isoScene == nil {
@@ -96,7 +127,7 @@ func NewIsometricPhaseSceneWithSession(
 		return sx, sy, charger.ThrowChargeRatio(), true
 	})
 
-	s, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
+	kitScene, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
 		Ctx:            ctx,
 		PlayerFactory:  newIsoPlayer,
 		IsoConfig:      IsoConfig,
@@ -104,13 +135,17 @@ func NewIsometricPhaseSceneWithSession(
 		InitActors: func(ts *enginescene.TilemapScene) {
 			syncSessionLocation(ctx, session)
 			router := world.NewRouter(ctx.Assets, ctx.PhaseManager, ctx.SceneManager, session)
-			initSceneActors(ctx, ts, session, router, isoScene)
+			initSceneActors(ctx, ts, session, router, scene)
 		},
 		DrawOverlay: func(screen *ebiten.Image) {
 			resourceHUD.Draw(screen)
 			arkHUD.Draw(screen)
 			interactionHUD.Draw(screen)
+			capturePromptHUD.Draw(screen)
+			companionPromptHUD.Draw(screen)
 			throwChargeHUD.Draw(screen)
+			animalStatusHUD.Draw(screen)
+			tutorialHUD.Draw(screen)
 		},
 		RebootSceneType: scenestypes.ScenePhaseReboot,
 		MenuSceneType:   scenestypes.SceneMenu,
@@ -118,8 +153,24 @@ func NewIsometricPhaseSceneWithSession(
 	if err != nil {
 		log.Fatal(err)
 	}
-	isoScene = s
-	return s
+	isoScene = kitScene
+	runtime.iso = kitScene
+	scene = &Scene{IsoPhaseScene: kitScene, runtime: runtime}
+	return scene
+}
+
+// Update advances the kit scene, then ticks game-layer tutorial feedback.
+func (s *Scene) Update() error {
+	if s == nil || s.IsoPhaseScene == nil {
+		return nil
+	}
+	if err := s.IsoPhaseScene.Update(); err != nil {
+		return err
+	}
+	if s.runtime != nil {
+		s.runtime.update()
+	}
+	return nil
 }
 
 func syncSessionLocation(ctx *app.AppContext, session *world.Session) {
@@ -140,10 +191,13 @@ func initSceneActors(
 	ts *enginescene.TilemapScene,
 	session *world.Session,
 	router *world.Router,
-	isoScene *isometricphasescene.IsoPhaseScene,
+	scene *Scene,
 ) {
-	// NPCs come from the Tiled NPCs layer (the cow in the hub). The dog is
-	// spawned from the session companion slot instead of the map.
+	// Returning to the farm hub brings active animals home with Noah.
+	if session != nil && session.CurrentLocation() == world.LocationHub {
+		session.TransferActiveAnimalsToFarm()
+	}
+	// NPCs come from the Tiled NPCs layer (the cow in the hub).
 	if err := enginescene.InitNPCs(ts, npcs.NewNpcFactory(gamenpcs.InitIsometricNpcMap(ctx, IsoConfig))); err != nil {
 		log.Fatal(err)
 	}
@@ -187,6 +241,13 @@ func initSceneActors(
 		}
 	}
 
+	if scene != nil && scene.runtime != nil {
+		scene.runtime.initAnimals(ts, scene.IsoPhaseScene)
+	}
+	var isoScene *isometricphasescene.IsoPhaseScene
+	if scene != nil {
+		isoScene = scene.IsoPhaseScene
+	}
 	spawnCompanion(ctx, ts, session, isoScene)
 }
 
@@ -196,8 +257,13 @@ func spawnCompanion(
 	session *world.Session,
 	isoScene *isometricphasescene.IsoPhaseScene,
 ) {
-	if session.Companion().Kind != world.CompanionDog {
+	if session == nil || session.Companion().Kind != world.CompanionDog {
 		return
+	}
+	if ctx != nil && ctx.ActorManager != nil {
+		if _, exists := ctx.ActorManager.Find(world.DogCompanionID); exists {
+			return
+		}
 	}
 	nearX, nearY := 0, 0
 	if isoScene != nil && isoScene.Player() != nil {

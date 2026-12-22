@@ -434,6 +434,43 @@ func TestSimultaneousEdgesPreferCaptureAndWildActivationNoop(t *testing.T) {
 	}
 }
 
+func TestSyncInputStatePreventsInitialHeldEdges(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128}
+	near := newTestBody(110, 100, 16, 16)
+	animalBody := newTestBody(100, 100, 32, 32)
+	animal := NewAnimal(Config{ID: "dog_1", Location: "forest", Use: UseCompanion, Rule: NewAutomaticRule()})
+	store := newFakeStore()
+	ix := NewInteraction(animal, animalBody, cfg, store)
+
+	held := input.PlayerCommands{Interact: true, CompanionAction: true}
+	ix.SyncInputState(held)
+	if res := ix.HandleInput(near, held); res.Captured || res.Activated {
+		t.Fatalf("held input after SyncInputState = %+v; want no action", res)
+	}
+	if store.captureCalls != 0 || store.activateCalls != 0 {
+		t.Errorf("store calls after held frame = capture %d activate %d; want 0/0",
+			store.captureCalls, store.activateCalls)
+	}
+
+	// Releasing resets the edges so a fresh edge acts normally.
+	ix.HandleInput(near, input.PlayerCommands{})
+	if res := ix.HandleInput(near, input.PlayerCommands{Interact: true}); !res.Captured {
+		t.Fatalf("release then E = %+v; want captured", res)
+	}
+	ix.HandleInput(near, input.PlayerCommands{})
+	companionHeld := input.PlayerCommands{CompanionAction: true}
+	ix.SyncInputState(companionHeld)
+	if res := ix.HandleInput(near, companionHeld); res.Activated {
+		t.Fatalf("held C after SyncInputState = %+v; want no activation", res)
+	}
+	ix.HandleInput(near, input.PlayerCommands{})
+	if res := ix.HandleInput(near, companionHeld); !res.Activated {
+		t.Fatalf("release then C = %+v; want activated", res)
+	}
+	var nilIx *Interaction
+	nilIx.SyncInputState(held)
+}
+
 func TestInteractionNilSafety(t *testing.T) {
 	var ix *Interaction
 	if ix.InRange(nil) || ix.CapturePrompt(nil) != "" || ix.CompanionPrompt(nil) != "" ||

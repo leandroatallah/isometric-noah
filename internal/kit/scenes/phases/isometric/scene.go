@@ -61,6 +61,16 @@ type statefulBody interface {
 	Update(body.BodiesSpace) error
 }
 
+// dialogueFreezable is the movement surface the scene locks while dialogue is
+// active. Actors stay updated so animations and rendering continue, but they
+// cannot translate or accept movement input.
+type dialogueFreezable interface {
+	Immobile() bool
+	SetImmobile(bool)
+	SetVelocity(vx16, vy16 int)
+	SetAcceleration(accX, accY int)
+}
+
 // IsoPhaseScene is the kit-level isometric phase scene. It owns the full
 // phase lifecycle (tilemap, pause menu, sequences, goals, death handling) and
 // replaces the draw pipeline with diamond-grid projection and ordering.
@@ -105,6 +115,11 @@ type IsoPhaseScene struct {
 	interactHeld bool
 	// interactTarget is the nearest eligible interactable for the current frame.
 	interactTarget Interactable
+
+	// dialogueWasSpeaking remembers the previous frame's dialogue state so the
+	// closing frame also stays frozen (no movement, no pause on confirm).
+	dialogueWasSpeaking  bool
+	dialogueFrozenBodies []dialogueFreezable
 
 	// flashCount tracks screen-flash frames.
 	flashCount int
@@ -179,6 +194,8 @@ func (s *IsoPhaseScene) OnStart() {
 	// an interactable on the first update.
 	s.interactHeld = input.CommandsReader().Interact
 	s.interactTarget = nil
+	s.dialogueWasSpeaking = false
+	s.dialogueFrozenBodies = nil
 
 	if s.appCtx != nil {
 		s.fullOnStart()
@@ -519,8 +536,56 @@ func (s *IsoPhaseScene) Update() error {
 	return nil
 }
 
+func (s *IsoPhaseScene) dialogueSpeaking() bool {
+	return s.appCtx != nil && s.appCtx.DialogueManager != nil && s.appCtx.DialogueManager.IsSpeaking()
+}
+
+// setDialogueMovementFrozen locks movement on actors without stopping their
+// updates, so animations and rendering keep running during dialogue.
+func (s *IsoPhaseScene) setDialogueMovementFrozen(frozen bool) {
+	if !frozen {
+		for _, b := range s.dialogueFrozenBodies {
+			if b != nil {
+				b.SetImmobile(false)
+			}
+		}
+		s.dialogueFrozenBodies = nil
+		return
+	}
+	if s.space == nil {
+		return
+	}
+	for _, raw := range s.space.Bodies() {
+		b, ok := raw.(dialogueFreezable)
+		if !ok || b.Immobile() {
+			continue
+		}
+		if s.hasDialogueFrozenBody(b) {
+			continue
+		}
+		b.SetImmobile(true)
+		b.SetVelocity(0, 0)
+		b.SetAcceleration(0, 0)
+		s.dialogueFrozenBodies = append(s.dialogueFrozenBodies, b)
+	}
+}
+
+func (s *IsoPhaseScene) hasDialogueFrozenBody(target dialogueFreezable) bool {
+	for _, b := range s.dialogueFrozenBodies {
+		if b == target {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *IsoPhaseScene) fullUpdate() error {
-	if s.pauseScreen != nil && s.canPause() {
+	speaking := s.dialogueSpeaking()
+	frozen := speaking || s.dialogueWasSpeaking
+	s.dialogueWasSpeaking = speaking
+	s.setDialogueMovementFrozen(frozen)
+
+	if s.pauseScreen != nil && s.canPause() && !frozen {
 		s.pauseScreen.Update()
 		if s.pauseScreen.IsPaused() {
 			return nil
@@ -589,13 +654,15 @@ func (s *IsoPhaseScene) fullUpdate() error {
 			continue
 		}
 	}
-	if s.appCtx.ProjectileManager != nil {
+	if !frozen && s.appCtx.ProjectileManager != nil {
 		s.appCtx.ProjectileManager.Update()
 	}
 	if s.hasPlayer && s.player != nil {
 		space.ResolveCollisions(s.player)
 	}
-	s.handleInteraction()
+	if !frozen {
+		s.handleInteraction()
+	}
 	space.ProcessRemovals()
 	return nil
 }

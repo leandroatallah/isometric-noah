@@ -16,7 +16,7 @@ can walk the GDD's first level without waiting for later polish.
               └─► 093-hub-and-world-routing (done)
                     ├─► 089-ark-construction (done)
                     └─► 090-animal-capture-taming-core (done)
-                          └─► 091-dog-tutorial-capture (backlog)
+                          └─► 091-dog-tutorial-capture (done)
                                 └─► 094-tameable-animal-puzzle (backlog)
                                       └─► 095-mount-return-flow (backlog)
                                             └─► 096-mvp-level-assembly (backlog)
@@ -39,11 +39,14 @@ activation, session capture records, Tiled `Animals`/`Puzzles` schema, and the
 world-anchored animal status label. Existing boot-time dog companion behaviour
 remains until `091`.
 
-`091-dog-tutorial-capture` moves the dog to the end of the forest as the
-tutorial animal: always docile, wandering a limited area, status label on
-approach/status change, `E` capture with the automatic rule (no puzzle), then
-approach + companion-action input to activate the default companion follow.
-Forest navigation remains locked with a visible prompt while Ark construction is
+`091-dog-tutorial-capture` is done: the dog waits fixed at the end of the forest
+as the tutorial animal. It is always docile, shows its status label while on
+screen, opens a tutorial dialogue on far approach with movement frozen, and is
+captured with `E` using the automatic rule (no puzzle). Capture shows feedback
+and a follow-up dialogue, then companion-action input activates the default
+companion follow. A tutorial mission list covers approach, capture, activation,
+and returning home, which transfers active animals to the farm hub. Forest
+navigation remains locked with a visible prompt while Ark construction is
 pending.
 
 `094-tameable-animal-puzzle` first exercises puzzle/area/food capture rules and
@@ -63,7 +66,7 @@ housing; `096` assembles and playtests the full first level.
 | `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; hub phase 3 plus forest/Ark-site phases 4/5; Tiled `Exits`/`SpawnPoints`/`Landmarks`; session-spawned dog; cow-only Tiled NPCs; house placeholder |
 | `089-ark-construction` | done | Single flat requirement (`6 wood, 3 stone`) with partial deposits; `Materials` collection caps + blocked resource prompts; `ark.Site` sprite states (`ark.json` + PNGs); 3-second black-screen completion return to fresh Ark site; Ark HUD; Tiled `ark` landmark; hub forest exit gated by `requires_ark_complete`; house landmark restored |
 | `090-animal-capture-taming-core` | done | Behaviour profiles, event-driven `TamingRule` (`AutomaticRule`, step/puzzle rule), reusable `puzzles.Progress`, explicit `E` capture then optional `C` companion/mount activation, session capture/active records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, `KeyC` companion input. No dog map content yet |
-| `091-dog-tutorial-capture` | backlog | Dog alone at forest end; docile wander; status label + prompt; `E` capture with automatic taming; approach + companion-action input activates default companion follow; remove boot-time dog; tutorial feedback |
+| `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion input activates default companion follow; tutorial mission list with return-home farm transfer; boot-time dog removed |
 | `094-tameable-animal-puzzle` | backlog | First concrete non-automatic taming rule and animal sector; failure knockback + animal reset; charged rock throw and wandering cow are landed precursors |
 | `095-mount-return-flow` | backlog | Mount activation/control, persisted return, Ark delivery, dog rejoin, animal housing |
 | `096-mvp-level-assembly` | backlog | Full level assembly and playtest pass |
@@ -78,8 +81,8 @@ story folders and are recorded here and in the epic instead.
 
 ## Next
 
-`090-animal-capture-taming-core` is complete. Remaining open stories are in
-`backlog/` for human review; start with `091-dog-tutorial-capture` once
+`091-dog-tutorial-capture` is complete. Remaining open stories are in
+`backlog/` for human review; start with `094-tameable-animal-puzzle` once
 approved.
 
 Only after human approval: Spec Engineer moves that single story to `active/`

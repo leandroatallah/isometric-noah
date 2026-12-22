@@ -1,3 +1,1 @@
-- Update GDD and Roadmap documents and sync between the repository and Claude.
 - BUG: Sometimes a NPC move without changing the sprite direction.
-- Create a new item to spawn multiple Tree items inside the rect area at the tilemap.

@@ -238,6 +238,41 @@ func TestArkSiteMapAuthorsArkLandmark(t *testing.T) {
 	}
 }
 
+func TestForestMapAuthorsTutorialDogAndHubKeepsCow(t *testing.T) {
+	forest := loadWorldMap(t, forestMapPath)
+	animals := forest.GetAnimals()
+	if len(animals) != 1 {
+		t.Fatalf("forest Animals = %+v; want 1 dog marker", animals)
+	}
+	dog := animals[0]
+	if dog.ID != "dog_0" || dog.X != 6400 || dog.Y != 704 {
+		t.Errorf("forest dog marker = id %q at (%d,%d); want dog_0 at (6400,704)",
+			dog.ID, dog.X, dog.Y)
+	}
+	wantProps := map[string]string{
+		"body_id":       "dog_0",
+		"animal_type":   "DOG",
+		"behaviour":     "docile",
+		"use":           "companion",
+		"taming_rule":   "automatic",
+		"wander_radius": "96",
+	}
+	for key, want := range wantProps {
+		if got := dog.Properties[key]; got != want {
+			t.Errorf("forest dog property %s = %q; want %q", key, got, want)
+		}
+	}
+
+	hub := loadWorldMap(t, hubMapPath)
+	if got := hub.GetAnimals(); len(got) != 0 {
+		t.Errorf("hub Animals = %+v; want none (cow stays in NPCs)", got)
+	}
+	npcs := hub.GetNpcsPositionID()
+	if len(npcs) != 1 || npcs[0].NpcType != "COW" {
+		t.Errorf("hub NPCs = %+v; want only COW", npcs)
+	}
+}
+
 func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 	byID := phasesByID(t)
 	maps := map[int]*tilemap.Tilemap{}

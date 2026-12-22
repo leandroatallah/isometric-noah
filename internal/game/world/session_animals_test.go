@@ -23,8 +23,8 @@ func TestSessionAnimalsEmptyAndCaptureValidation(t *testing.T) {
 	if got := s.ActiveAnimalID(); got != "" {
 		t.Errorf("fresh ActiveAnimalID = %q; want empty", got)
 	}
-	if got := s.Companion(); got.Kind != CompanionDog {
-		t.Errorf("fresh Companion = %+v; want default dog preserved", got)
+	if got := s.Companion(); got.Kind != CompanionNone || got.AnimalID != "" {
+		t.Errorf("fresh Companion = %+v; want no active companion", got)
 	}
 
 	// Capture requires the current location.
@@ -62,6 +62,57 @@ func TestSessionAnimalsEmptyAndCaptureValidation(t *testing.T) {
 	}
 	if s.AnimalActive("rabbit_1") {
 		t.Error("non-usable animal became active")
+	}
+}
+
+func TestSessionTutorialDogActivationUsesDefaultDogCompanionSlot(t *testing.T) {
+	s := NewSession()
+	s.SetCurrentLocation(LocationForest)
+	if !s.CaptureAnimal(DogCompanionID, animals.UseCompanion, string(LocationForest)) {
+		t.Fatal("CaptureAnimal dog_0 = false; want true")
+	}
+	if got := s.Companion(); got.Kind != CompanionNone {
+		t.Fatalf("companion after capture = %+v; want none until activation", got)
+	}
+	if !s.ActivateAnimal(DogCompanionID, string(LocationForest)) {
+		t.Fatal("ActivateAnimal dog_0 = false; want true")
+	}
+	if got := s.Companion(); got != DefaultCompanionSlot() || got.Kind != CompanionDog {
+		t.Errorf("companion after dog_0 activation = %+v; want default dog %+v",
+			got, DefaultCompanionSlot())
+	}
+	if !s.AnimalActive(DogCompanionID) || s.ActiveAnimalID() != DogCompanionID {
+		t.Errorf("active dog = %v id=%q; want true dog_0",
+			s.AnimalActive(DogCompanionID), s.ActiveAnimalID())
+	}
+}
+
+func TestSessionTransferActiveAnimalsToFarm(t *testing.T) {
+	s := NewSession()
+	s.SetCurrentLocation(LocationForest)
+	s.CaptureAnimal("dog_1", animals.UseCompanion, string(LocationForest))
+	s.CaptureAnimal("rabbit_1", animals.UseNone, string(LocationForest))
+	if got := s.TransferActiveAnimalsToFarm(); got != 0 {
+		t.Errorf("transfer with no active animal = %d; want 0", got)
+	}
+	if !s.ActivateAnimal("dog_1", string(LocationForest)) {
+		t.Fatal("ActivateAnimal dog_1 = false; want true")
+	}
+	if got := s.TransferActiveAnimalsToFarm(); got != 1 {
+		t.Fatalf("transfer active animal = %d; want 1", got)
+	}
+	record, ok := s.AnimalRecord("dog_1")
+	if !ok || record.Location != LocationHub {
+		t.Errorf("active dog record after transfer = %+v ok=%v; want hub", record, ok)
+	}
+	if rabbit, ok := s.AnimalRecord("rabbit_1"); !ok || rabbit.Location != LocationForest {
+		t.Errorf("inactive rabbit record after transfer = %+v ok=%v; want forest", rabbit, ok)
+	}
+	if got := s.TransferActiveAnimalsToFarm(); got != 0 {
+		t.Errorf("repeat transfer = %d; want 0", got)
+	}
+	if got := (*Session)(nil).TransferActiveAnimalsToFarm(); got != 0 {
+		t.Errorf("nil session transfer = %d; want 0", got)
 	}
 }
 

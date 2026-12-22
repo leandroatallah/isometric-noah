@@ -164,6 +164,17 @@ func (i *Interaction) TryActivateUse(player body.Collidable) bool {
 	return i.store.ActivateAnimal(i.animal.ID(), i.animal.Location())
 }
 
+// SyncInputState records the current key hold state without dispatching any
+// action. Scenes call it on start so arriving with E or the companion key held
+// does not immediately trigger capture or activation.
+func (i *Interaction) SyncInputState(cmds input.PlayerCommands) {
+	if i == nil {
+		return
+	}
+	i.captureHeld = cmds.Interact
+	i.activateHeld = cmds.CompanionAction
+}
+
 // HandleInput edge-detects capture and companion-action inputs. At most one
 // action is dispatched per frame and capture takes precedence. Held keys do
 // not repeat actions.

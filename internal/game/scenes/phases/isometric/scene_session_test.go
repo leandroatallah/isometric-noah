@@ -1,7 +1,6 @@
 package gameisometricphase
 
 import (
-	"math"
 	"os"
 	"testing"
 
@@ -99,18 +98,6 @@ func bodiesOf[T any](ctx *app.AppContext) []T {
 	return out
 }
 
-func playerFootAnchor(p isometricphasescene.Player) (int, int) {
-	x, y := p.GetPositionMin()
-	shape := p.GetShape()
-	return x + shape.Width()/2, y + shape.Height()
-}
-
-func dogFootAnchor(d *gamenpcs.DogCompanion) (int, int) {
-	x, y := d.GetPositionMin()
-	shape := d.GetShape()
-	return x + shape.Width()/2, y + shape.Height()
-}
-
 func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 	ctx, _, _ := newSessionTestContext(t)
 	session := world.NewSession()
@@ -158,26 +145,14 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 	if len(cows) != 1 {
 		t.Errorf("cows = %d; want 1", len(cows))
 	}
-	dogs := bodiesOf[*gamenpcs.DogCompanion](ctx)
-	if len(dogs) != 1 {
-		t.Fatalf("dogs in space = %d; want 1 session-spawned dog", len(dogs))
+	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
+		t.Errorf("hub companion dogs = %d; want 0 (no boot dog)", len(dogs))
 	}
-	dog := dogs[0]
-	if dog.ID() != world.DogCompanionID {
-		t.Errorf("dog ID = %q; want %q", dog.ID(), world.DogCompanionID)
+	if dogs := bodiesOf[*gamenpcs.WildDogNPC](ctx); len(dogs) != 0 {
+		t.Errorf("hub wild dogs = %d; want 0 (hub has no Animals layer)", len(dogs))
 	}
-	if _, found := ctx.ActorManager.Find(world.DogCompanionID); !found {
-		t.Errorf("dog %q not registered in ActorManager", world.DogCompanionID)
-	}
-	player := scene.Player()
-	if player == nil {
+	if scene.Player() == nil {
 		t.Fatal("scene player is nil")
-	}
-	px, py := playerFootAnchor(player)
-	dx, dy := dogFootAnchor(dog)
-	if math.Hypot(float64(px-dx), float64(py-dy)) > gamenpcs.DogFollowStartRange {
-		t.Errorf("dog spawn distance = %d; want near player <= %d",
-			int(math.Hypot(float64(px-dx), float64(py-dy))), gamenpcs.DogFollowStartRange)
 	}
 
 	exits := bodiesOf[*world.Exit](ctx)
@@ -401,18 +376,18 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 	if cows := bodiesOf[*gamenpcs.CowNPC](ctx); len(cows) != 0 {
 		t.Errorf("forest cows = %d; want 0 (hub actors cleared)", len(cows))
 	}
-	dogs := bodiesOf[*gamenpcs.DogCompanion](ctx)
-	if len(dogs) != 1 {
-		t.Fatalf("forest dogs = %d; want 1", len(dogs))
+	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
+		t.Fatalf("forest companion dogs = %d; want 0 before tutorial capture/activation", len(dogs))
 	}
-	if dogs[0].ID() != world.DogCompanionID {
-		t.Errorf("forest dog ID = %q; want %q", dogs[0].ID(), world.DogCompanionID)
+	wildDogs := bodiesOf[*gamenpcs.WildDogNPC](ctx)
+	if len(wildDogs) != 1 {
+		t.Fatalf("forest wild dogs = %d; want 1 authored dog", len(wildDogs))
 	}
-	px, py := playerFootAnchor(forestPlayer)
-	dx, dy := dogFootAnchor(dogs[0])
-	if math.Hypot(float64(px-dx), float64(py-dy)) > gamenpcs.DogFollowStartRange {
-		t.Errorf("forest dog spawn distance = %d; want near player <= %d",
-			int(math.Hypot(float64(px-dx), float64(py-dy))), gamenpcs.DogFollowStartRange)
+	if wildDogs[0].ID() != world.DogCompanionID {
+		t.Errorf("forest wild dog ID = %q; want %q", wildDogs[0].ID(), world.DogCompanionID)
+	}
+	if got := wildDogs[0].Animal().StatusLabel(); got != "Docile" {
+		t.Errorf("forest wild dog status = %q; want Docile", got)
 	}
 	var hubExitFound bool
 	for _, exit := range bodiesOf[*world.Exit](ctx) {

@@ -21,11 +21,13 @@ rules, behaviour-status feedback, and level assembly.
   pending, forest navigation is disabled and the locked forest exit shows a
   locked prompt.
 - Noah reaches the end of the forest once the Ark is complete and finds the
-  dog alone there. The dog is always docile, wanders within a limited area,
-  shows behaviour/status feedback, and is captured by approaching and pressing
-  `E` with no puzzle (automatic taming rule). After capture, Noah approaches and
-  presses the companion-action input to activate the dog as the default
-  companion, which follows him.
+  dog fixed in place there. The dog is always docile, shows status feedback
+  when on screen, opens a tutorial dialogue on far approach with movement
+  frozen, and is captured by pressing `E` with no puzzle (automatic taming
+  rule). Capture shows feedback and a follow-up dialogue; Noah then presses the
+  companion-action input to activate the dog as the default companion, which
+  follows him. A tutorial mission list covers approach, capture, activation,
+  and returning home, where active animals transfer to the farm.
 - Every animal must be captured before it can be used or housed. Not every
   animal is usable as companion or mount; some are capture-only.
 - Animal behaviour is separate from capture/use lifecycle. Taming is an
@@ -33,7 +35,7 @@ rules, behaviour-status feedback, and level assembly.
   area, food, puzzle, etc.); puzzle-backed rules track progress, complete once,
   and reset on failure without Game Over.
 - A world-anchored status label above each animal shows its current
-  behaviour/status and appears whenever Noah approaches or the status changes.
+  behaviour/status while the animal is visible on screen and when it changes.
 - Fallen timber blocks the path. Interacting with it harvests wood and clears
   the obstacle in one action.
 - Harvesting stops for a resource once enough is held for the Ark requirement,
@@ -86,7 +88,7 @@ below.
 | `093-hub-and-world-routing` | done | Session-owned materials/location/pending spawn/companion; phase 3 farm remains hub/sandbox with house landmark; phases 4/5 load fresh forest and Ark-site maps; Tiled `Exits`/`SpawnPoints`/`Landmarks` with `E`; dog companion session-spawned in every location; cow remains the only Tiled NPC |
 | `089-ark-construction` | done | Single flat Ark requirement (`6 wood, 3 stone`) with partial deposits, resource collection caps and blocked prompts, `ark.Site` sprite states (`ark.json` + PNGs), 3-second black-screen completion return, Ark HUD, Tiled `ark` landmark, gated forest exit, shared `Session` state, and tree chop shake reset |
 | `090-animal-capture-taming-core` | done | Animal behaviour profiles, event-driven taming-rule interface (`AutomaticRule` + puzzle step rule), reusable puzzle progress/completion/reset, capture/use activation lifecycle, session records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, and `KeyC` companion input. No dog map content yet |
-| `091-dog-tutorial-capture` | backlog | Place docile wandering dog alone at forest end; remove boot-time dog companion; status label + prompt; `E` capture with automatic taming; approach + companion-action activation makes dog default companion/follows; tutorial feedback |
+| `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion activation makes dog default companion/follows; tutorial mission list with return-home farm transfer; boot-time dog companion removed |
 | `094-tameable-animal-puzzle` | backlog | First skittish/area/food/puzzle capture rule concrete content; failure knockback + animal reset; exercises puzzle progress/completion path; captured animal marked for `095` |
 | `095-mount-return-flow` | backlog | Mount activation/control, Ark delivery, dog rejoin, animal housing |
 | `096-mvp-level-assembly` | backlog | Assemble full first level in Tiled and run a playtest pass |

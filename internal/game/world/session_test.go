@@ -23,8 +23,8 @@ func TestSessionDefaults(t *testing.T) {
 	if got := s.PendingSpawn(); got != "" {
 		t.Errorf("PendingSpawn = %q; want empty", got)
 	}
-	if got := s.Companion(); got.Kind != CompanionDog {
-		t.Errorf("Companion.Kind = %q; want %q", got.Kind, CompanionDog)
+	if got := s.Companion(); got.Kind != CompanionNone || got.AnimalID != "" {
+		t.Errorf("Companion = %+v; want no active companion", got)
 	}
 	progress := s.ArkProgress()
 	if progress == nil {
@@ -86,10 +86,10 @@ func TestSessionPersistsStateAcrossMutations(t *testing.T) {
 		t.Errorf("Companion = %+v; want %+v", got, tamed)
 	}
 
-	// An empty companion kind restores the default dog slot.
+	// An empty companion kind clears the active companion slot.
 	s.SetCompanion(CompanionSlot{})
-	if got := s.Companion(); got.Kind != CompanionDog {
-		t.Errorf("Companion after empty set = %+v; want default dog", got)
+	if got := s.Companion(); got.Kind != CompanionNone || got.AnimalID != "" {
+		t.Errorf("Companion after empty set = %+v; want no active companion", got)
 	}
 }
 

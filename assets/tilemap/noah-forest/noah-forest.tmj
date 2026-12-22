@@ -29,7 +29,7 @@
          "width":30,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -56,7 +56,7 @@
          "width":30,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":2,
@@ -78,7 +78,7 @@
          "visible":true,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":3,
@@ -100,7 +100,7 @@
          "visible":true,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":8,
@@ -122,7 +122,7 @@
          "visible":true,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":4,
@@ -137,17 +137,17 @@
                          "name":"body_id",
                          "type":"string",
                          "value":"exit_hub"
-                        }, 
+                        },
                         {
                          "name":"prompt",
                          "type":"string",
                          "value":"Return to Hub"
-                        }, 
+                        },
                         {
                          "name":"target_location",
                          "type":"string",
                          "value":"hub"
-                        }, 
+                        },
                         {
                          "name":"target_spawn",
                          "type":"string",
@@ -165,7 +165,7 @@
          "visible":true,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":5,
@@ -176,7 +176,7 @@
          "visible":true,
          "x":0,
          "y":0
-        }, 
+        },
         {
          "draworder":"topdown",
          "id":6,
@@ -198,7 +198,7 @@
                  "width":512,
                  "x":0,
                  "y":0
-                }, 
+                },
                 {
                  "height":1152,
                  "id":275,
@@ -215,7 +215,7 @@
                  "width":512,
                  "x":1536,
                  "y":896
-                }, 
+                },
                 {
                  "height":384,
                  "id":276,
@@ -232,7 +232,7 @@
                  "width":384,
                  "x":1152,
                  "y":1664
-                }, 
+                },
                 {
                  "height":384,
                  "id":277,
@@ -249,7 +249,7 @@
                  "width":384,
                  "x":512,
                  "y":1664
-                }, 
+                },
                 {
                  "height":512,
                  "id":278,
@@ -266,7 +266,7 @@
                  "width":2816,
                  "x":512,
                  "y":0
-                }, 
+                },
                 {
                  "height":2048,
                  "id":279,
@@ -283,7 +283,7 @@
                  "width":512,
                  "x":3328,
                  "y":0
-                }, 
+                },
                 {
                  "height":512,
                  "id":280,
@@ -306,9 +306,63 @@
          "visible":true,
          "x":0,
          "y":0
+        },
+        {
+         "draworder":"topdown",
+         "id":9,
+         "name":"Animals",
+         "objects":[
+                {
+                 "height":0,
+                 "id":281,
+                 "name":"ForestDog",
+                 "point":true,
+                 "properties":[
+                        {
+                         "name":"body_id",
+                         "type":"string",
+                         "value":"dog_0"
+                        },
+                        {
+                         "name":"animal_type",
+                         "type":"string",
+                         "value":"DOG"
+                        },
+                        {
+                         "name":"behaviour",
+                         "type":"string",
+                         "value":"docile"
+                        },
+                        {
+                         "name":"use",
+                         "type":"string",
+                         "value":"companion"
+                        },
+                        {
+                         "name":"taming_rule",
+                         "type":"string",
+                         "value":"automatic"
+                        },
+                        {
+                         "name":"wander_radius",
+                         "type":"string",
+                         "value":"96"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":3200,
+                 "y":704
+                }],
+         "opacity":1,
+         "type":"objectgroup",
+         "visible":true,
+         "x":0,
+         "y":0
         }],
- "nextlayerid":9,
- "nextobjectid":281,
+ "nextlayerid":10,
+ "nextobjectid":282,
  "orientation":"isometric",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
@@ -317,7 +371,7 @@
         {
          "firstgid":1,
          "source":"Sample.tsx"
-        }, 
+        },
         {
          "firstgid":24,
          "source":"..\/Isometric\/Isometric.tsx"

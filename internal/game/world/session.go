@@ -33,6 +33,8 @@ const (
 type CompanionKind string
 
 const (
+	// CompanionNone means no companion is currently active.
+	CompanionNone CompanionKind = ""
 	// CompanionDog is the default dog companion.
 	CompanionDog CompanionKind = "dog"
 	// CompanionAnimal is a tamed animal occupying the companion slot.
@@ -58,7 +60,8 @@ type AnimalRecord struct {
 	Active   bool
 }
 
-// DefaultCompanionSlot returns the default dog companion slot.
+// DefaultCompanionSlot returns the default dog companion slot used once the
+// tutorial dog has been activated (or rejoined after delivery).
 func DefaultCompanionSlot() CompanionSlot {
 	return CompanionSlot{Kind: CompanionDog}
 }
@@ -75,8 +78,9 @@ type Session struct {
 	activeAnimal  string
 }
 
-// NewSession returns a fresh session at the hub with the default dog, an
-// empty materials counter, and a fresh Ark progress tracker.
+// NewSession returns a fresh session at the hub with no active companion, no
+// captured animals, an empty materials counter, and a fresh Ark progress
+// tracker.
 func NewSession() *Session {
 	materials := gameitems.NewMaterials()
 	progress := ark.NewProgress(ark.DefaultRequirement())
@@ -85,7 +89,7 @@ func NewSession() *Session {
 		Materials:     materials,
 		Ark:           progress,
 		location:      LocationHub,
-		companion:     DefaultCompanionSlot(),
+		companion:     CompanionSlot{},
 		animalRecords: make(map[string]*AnimalRecord),
 	}
 }
@@ -141,22 +145,23 @@ func (s *Session) TakePendingSpawn() string {
 	return name
 }
 
-// Companion returns the active companion slot.
+// Companion returns the active companion slot. A fresh session has no active
+// companion.
 func (s *Session) Companion() CompanionSlot {
 	if s == nil {
-		return DefaultCompanionSlot()
+		return CompanionSlot{}
 	}
 	return s.companion
 }
 
-// SetCompanion replaces the companion slot. An empty kind restores the default
-// dog.
+// SetCompanion replaces the companion slot. An empty kind clears the slot so
+// no companion is active.
 func (s *Session) SetCompanion(slot CompanionSlot) {
 	if s == nil {
 		return
 	}
-	if slot.Kind == "" {
-		slot = DefaultCompanionSlot()
+	if slot.Kind == CompanionNone {
+		slot = CompanionSlot{}
 	}
 	s.companion = slot
 }
@@ -234,8 +239,29 @@ func (s *Session) ActivateAnimal(id, location string) bool {
 	}
 	record.Active = true
 	s.activeAnimal = id
-	s.companion = CompanionSlot{Kind: CompanionAnimal, AnimalID: id}
+	if id == DogCompanionID {
+		s.companion = DefaultCompanionSlot()
+	} else {
+		s.companion = CompanionSlot{Kind: CompanionAnimal, AnimalID: id}
+	}
 	return true
+}
+
+// TransferActiveAnimalsToFarm moves every active animal record to the farm
+// hub. It returns how many records changed location.
+func (s *Session) TransferActiveAnimalsToFarm() int {
+	if s == nil {
+		return 0
+	}
+	moved := 0
+	for _, record := range s.animalRecords {
+		if record == nil || !record.Active || record.Location == LocationHub {
+			continue
+		}
+		record.Location = LocationHub
+		moved++
+	}
+	return moved
 }
 
 // ActiveAnimalID returns the active animal ID, or "" when none is active.

@@ -90,6 +90,21 @@ func TestStatusOverlayVisibilityLifecycle(t *testing.T) {
 	}
 }
 
+func TestStatusOverlayAlwaysVisibleShowsOutOfRange(t *testing.T) {
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128}
+	animalBody := newStatusBody(100, 200, 32, 32)
+	far := newStatusBody(600, 600, 16, 16)
+	animal := NewAnimal(Config{ID: "dog_1", Location: "forest", Behaviour: BehaviourDocile, Rule: NewAutomaticRule()})
+	overlay := NewStatusOverlay(cfg, 2)
+	overlay.SetAlwaysVisible(true)
+	overlay.Track(animal, animalBody)
+	overlay.Update(far)
+	labels := overlay.Labels()
+	if len(labels) != 1 || labels[0].Text != "Docile" {
+		t.Fatalf("always visible labels far = %+v; want one Docile", labels)
+	}
+}
+
 func TestStatusOverlayNilSafetyAndDefaults(t *testing.T) {
 	var nilOverlay *StatusOverlay
 	nilOverlay.Update(nil)

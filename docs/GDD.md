@@ -94,13 +94,19 @@ Return the animal to the Ark
   companion; a horse can be mounted. Non-usable animals show no activation
   prompt.
 - **Default dog (tutorial and base companion):**
-  - The dog waits alone at the end of the forest as the tutorial animal.
-  - It is always docile, wanders within a limited area, and uses the automatic
-    taming rule: approach it, see its status and prompt, and press `E` to
-    capture it without solving a puzzle.
-  - After capture, Noah must approach it and press the companion-action input
+  - The dog waits fixed at the end of the forest as the tutorial animal. It
+    does not wander.
+  - It is always docile and uses the automatic taming rule. When Noah enters
+    its wider approach area, a tutorial dialogue opens and movement freezes.
+    Its status label appears as soon as the dog is visible on screen. Noah
+    presses `E` near it to capture it without solving a puzzle.
+  - Capture shows feedback and a follow-up dialogue that teaches companion
+    activation. Noah must approach the dog and press the companion-action input
     to activate its use. The dog then follows as the default companion and has
     no active utility skill.
+  - A tutorial mission list tracks the dog flow: approach, capture, activate,
+    and return home to the farm. Returning to the farm hub transfers active
+    animals to the farm area and completes the list.
   - After Noah delivers a tamed animal to the Ark, the dog automatically rejoins
     him when he steps outside.
 - **Activation before use:** Completing an animal's taming rule makes it
@@ -116,8 +122,8 @@ Return the animal to the Ark
   hostile. Behaviour controls wild AI and is separate from capture progress.
   A docile animal may still need capture before it can be used.
 - **Behaviour status feedback:** A world-anchored label above an animal shows
-  its current behaviour/status. It appears whenever Noah approaches the animal
-  or the status changes. Placeholder text/styling is acceptable.
+  its current behaviour/status while the animal is visible on screen. It also
+  updates when the status changes. Placeholder text/styling is acceptable.
 - **Taming rules as event-driven interfaces:** Capture/taming mechanics are
   interchangeable. Mechanics such as automatic/no-puzzle capture, moving an
   animal into a specific area, offering the correct food, or solving an
@@ -156,11 +162,15 @@ Return the animal to the Ark
    the Ark site until the flat requirement (`6 wood, 3 stone`) is met, with
    collection stopping once each resource is enough.
 2. **Forest access and dog tutorial:** Completing the Ark unlocks the forest.
-   At the end of the forest, the docile dog wanders a limited area. Its
-   behaviour status appears on approach or status change. Approach and press
-   `E` to capture it with the automatic taming rule; then approach and press
-   the companion-action input to activate it as the default companion, which
-   follows Noah.
+   At the end of the forest, the docile dog waits fixed in place. Its status
+   label appears as soon as it is visible on screen. Entering its wider
+   approach area opens a tutorial dialogue and freezes movement until dialogue
+   closes. Press `E` near it to capture it with the automatic taming rule;
+   capture shows positive feedback and a new dialogue teaches pressing the
+   companion-action input near the dog to activate it as the default
+   companion, which follows Noah. A corner mission list tracks approach,
+   capture, activation, and return home; returning to the farm hub transfers
+   active animals to the farm area and completes the list.
 3. **First tameable animal puzzle:** A later sector contains a skittish animal.
    Noah uses the configured capture/taming rule (environmental gate/switch,
    area, food, or other mechanic) to capture it. Failure is knockback and sector
