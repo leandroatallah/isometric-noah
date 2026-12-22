@@ -333,9 +333,10 @@ func (t *Tilemap) HasCameraStartPosition() bool {
 }
 
 type ItemPosition struct {
-	X, Y     int
-	ItemType string
-	ID       string
+	X, Y          int
+	Width, Height int
+	ItemType      string
+	ID            string
 }
 
 func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
@@ -356,6 +357,7 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 	itemCount := 0
 	for _, obj := range layer.Objects {
 		x16, yValue := t.objectToWorldPoint(obj.X, obj.Y)
+		_, _, ww, wh := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
 
 		gid, _, _, _ := extractGIDAndFlags(obj.Gid)
 
@@ -387,7 +389,7 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 			id = fmt.Sprintf("ITEM_%s_%d", itemType, itemCount)
 			itemCount++
 		}
-		res = append(res, &ItemPosition{X: x16, Y: y16, ItemType: itemType, ID: id})
+		res = append(res, &ItemPosition{X: x16, Y: y16, Width: ww, Height: wh, ItemType: itemType, ID: id})
 	}
 
 	return res

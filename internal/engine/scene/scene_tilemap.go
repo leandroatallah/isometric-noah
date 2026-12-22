@@ -171,13 +171,15 @@ func InitItems[T items.Item](s *TilemapScene, factory *items.ItemFactory[T]) err
 	itemsPos := s.Tilemap().GetItemsPositionID()
 
 	for _, i := range itemsPos {
-		item, err := factory.Create(items.ItemType(i.ItemType), i.X, i.Y, i.ID)
+		created, err := factory.CreateArea(items.ItemType(i.ItemType), i.X, i.Y, i.Width, i.Height, i.ID)
 		if err != nil {
 			return err
 		}
 
-		item.SetID(fmt.Sprintf("ITEM_%v", i.ID))
-		s.PhysicsSpace().AddBody(item)
+		for _, item := range created {
+			item.SetID(fmt.Sprintf("ITEM_%v", item.ID()))
+			s.PhysicsSpace().AddBody(item)
+		}
 	}
 
 	return nil

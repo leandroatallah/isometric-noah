@@ -15,6 +15,8 @@ const (
 	TreeType items.ItemType = "TREE"
 	// RockType is the Tiled item_type of a harvestable rock.
 	RockType items.ItemType = "ROCK"
+	// TreeAreaType is the Tiled item_type of a rectangle that spawns trees.
+	TreeAreaType items.ItemType = "TREE_AREA"
 )
 
 func itemFactoryOrFatal(item items.Item, err error) items.Item {
@@ -54,4 +56,22 @@ func InitItemMapWithMaterials(ctx *app.AppContext, materials *Materials) items.I
 		},
 	}
 	return itemMap
+}
+
+// InitItemAreaMapWithMaterials builds factories for Tiled rectangle item types.
+// Each factory expands one rectangle into its spawned items, sharing the same
+// materials counter as the point resource nodes.
+func InitItemAreaMapWithMaterials(ctx *app.AppContext, materials *Materials) items.ItemAreaMap[items.Item] {
+	if materials == nil {
+		materials = NewMaterials()
+	}
+	return items.ItemAreaMap[items.Item]{
+		TreeAreaType: func(x, y, width, height int, id string) []items.Item {
+			area, err := NewTreeAreaItem(ctx, x, y, width, height, id, materials)
+			if err != nil {
+				log.Fatal(err)
+			}
+			return area.Items()
+		},
+	}
 }

@@ -8,6 +8,11 @@ type ItemType string
 
 type ItemMap[T Item] map[ItemType]func(x, y int, id string) T
 
+// ItemAreaMap maps Tiled rectangle item types to constructors that expand one
+// rectangle into several items. x and y are the rectangle's top-left corner in
+// world pixels; width and height are its world-space size.
+type ItemAreaMap[T Item] map[ItemType]func(x, y, width, height int, id string) []T
+
 type StatData struct {
 	Id string `json:"id"`
 }

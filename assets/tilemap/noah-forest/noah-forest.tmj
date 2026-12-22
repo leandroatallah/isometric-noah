@@ -4,56 +4,56 @@
  "infinite":false,
  "layers":[
         {
-         "data":[52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55,
-            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55],
+         "data":[52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 52, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52,
+            52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 53, 54, 55, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52],
          "height":16,
          "id":1,
          "name":"Floor",
          "opacity":1,
          "type":"tilelayer",
          "visible":true,
-         "width":16,
+         "width":30,
          "x":0,
          "y":0
         }, 
         {
-         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0],
+         "data":[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
          "height":16,
          "id":7,
          "name":"Walls",
          "opacity":1,
          "type":"tilelayer",
          "visible":true,
-         "width":16,
+         "width":30,
          "x":0,
          "y":0
         }, 
@@ -92,8 +92,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":1024,
-                 "y":1152
+                 "x":1023,
+                 "y":1537
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -106,17 +106,6 @@
          "id":8,
          "name":"Obstacles",
          "objects":[
-                {
-                 "height":2048,
-                 "id":4,
-                 "name":"",
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":640,
-                 "x":1408,
-                 "y":0
-                }, 
                 {
                  "height":0,
                  "id":5,
@@ -140,7 +129,7 @@
          "name":"Exits",
          "objects":[
                 {
-                 "height":256,
+                 "height":128,
                  "id":3,
                  "name":"HubExit",
                  "properties":[
@@ -167,9 +156,9 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":128,
-                 "x":1408,
-                 "y":768
+                 "width":256,
+                 "x":896,
+                 "y":1920
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -194,1198 +183,123 @@
          "name":"Items",
          "objects":[
                 {
-                 "height":0,
-                 "id":6,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":932.685499058381,
-                 "y":1975.03578154426
-                }, 
-                {
-                 "height":0,
-                 "id":7,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":931.069242796516,
-                 "y":1835.77350904624
-                }, 
-                {
-                 "height":0,
+                 "height":2048,
                  "id":8,
-                 "name":"Tree",
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":1077.199081571,
-                 "y":1985.17800116948
+                 "width":512,
+                 "x":0,
+                 "y":0
                 }, 
                 {
-                 "height":0,
-                 "id":9,
-                 "name":"Tree",
+                 "height":1152,
+                 "id":275,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":1075.583081571,
-                 "y":1845.90800116948
+                 "width":512,
+                 "x":1536,
+                 "y":896
                 }, 
                 {
-                 "height":0,
-                 "id":22,
-                 "name":"Tree",
+                 "height":384,
+                 "id":276,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":691.111042296072,
-                 "y":1979.07289055648
+                 "width":384,
+                 "x":1152,
+                 "y":1664
                 }, 
                 {
-                 "height":0,
-                 "id":23,
-                 "name":"Tree",
+                 "height":384,
+                 "id":277,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":689.495042296072,
-                 "y":1839.80289055648
+                 "width":384,
+                 "x":512,
+                 "y":1664
                 }, 
                 {
-                 "height":0,
-                 "id":24,
-                 "name":"Tree",
+                 "height":512,
+                 "id":278,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":835.626042296072,
-                 "y":1989.21289055648
+                 "width":2816,
+                 "x":512,
+                 "y":0
                 }, 
                 {
-                 "height":0,
-                 "id":25,
-                 "name":"Tree",
+                 "height":2048,
+                 "id":279,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":834.006042296072,
-                 "y":1849.94289055648
+                 "width":512,
+                 "x":3328,
+                 "y":0
                 }, 
                 {
-                 "height":0,
-                 "id":58,
-                 "name":"Tree",
+                 "height":512,
+                 "id":280,
+                 "name":"TreeArea",
                  "properties":[
                         {
                          "name":"item_type",
                          "type":"string",
-                         "value":"TREE"
+                         "value":"TREE_AREA"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":413.729774778287,
-                 "y":1965.78453367118
-                }, 
-                {
-                 "height":0,
-                 "id":59,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":412.113774778287,
-                 "y":1826.51453367118
-                }, 
-                {
-                 "height":0,
-                 "id":60,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":558.244774778287,
-                 "y":1975.92453367118
-                }, 
-                {
-                 "height":0,
-                 "id":61,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":556.624774778287,
-                 "y":1836.65453367118
-                }, 
-                {
-                 "height":0,
-                 "id":62,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":172.155774778287,
-                 "y":1969.81453367118
-                }, 
-                {
-                 "height":0,
-                 "id":63,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":170.539774778287,
-                 "y":1830.54453367118
-                }, 
-                {
-                 "height":0,
-                 "id":64,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":316.670774778287,
-                 "y":1979.95453367118
-                }, 
-                {
-                 "height":0,
-                 "id":65,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":315.050774778287,
-                 "y":1840.68453367118
-                },
-            
-                {
-                 "height":0,
-                 "id":130,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":931.786105593966,
-                 "y":1698.27200502828
-                }, 
-                {
-                 "height":0,
-                 "id":131,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":930.170105593966,
-                 "y":1559.00200502828
-                }, 
-                {
-                 "height":0,
-                 "id":132,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1076.30110559397,
-                 "y":1708.41200502828
-                }, 
-                {
-                 "height":0,
-                 "id":133,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1074.68110559397,
-                 "y":1569.14200502828
-                }, 
-                {
-                 "height":0,
-                 "id":134,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":690.212105593966,
-                 "y":1702.30200502828
-                }, 
-                {
-                 "height":0,
-                 "id":135,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":688.596105593966,
-                 "y":1563.03200502828
-                }, 
-                {
-                 "height":0,
-                 "id":136,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":834.727105593966,
-                 "y":1712.44200502828
-                }, 
-                {
-                 "height":0,
-                 "id":137,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":833.107105593966,
-                 "y":1573.17200502828
-                }, 
-                {
-                 "height":0,
-                 "id":138,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":412.831105593966,
-                 "y":1689.01200502828
-                }, 
-                {
-                 "height":0,
-                 "id":139,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":411.215105593966,
-                 "y":1549.74200502828
-                }, 
-                {
-                 "height":0,
-                 "id":140,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":557.346105593966,
-                 "y":1699.15200502828
-                }, 
-                {
-                 "height":0,
-                 "id":141,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":555.726105593966,
-                 "y":1559.88200502828
-                }, 
-                {
-                 "height":0,
-                 "id":142,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":171.257105593966,
-                 "y":1693.04200502828
-                }, 
-                {
-                 "height":0,
-                 "id":143,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":169.641105593966,
-                 "y":1553.77200502828
-                }, 
-                {
-                 "height":0,
-                 "id":144,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":315.772105593966,
-                 "y":1703.18200502828
-                }, 
-                {
-                 "height":0,
-                 "id":145,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":314.152105593966,
-                 "y":1563.91200502828
-                },
-            
-                {
-                 "height":0,
-                 "id":210,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1009.893904187,
-                 "y":533.511710762908
-                }, 
-                {
-                 "height":0,
-                 "id":211,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1008.277904187,
-                 "y":394.241710762908
-                }, 
-                {
-                 "height":0,
-                 "id":212,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1154.408904187,
-                 "y":543.651710762908
-                }, 
-                {
-                 "height":0,
-                 "id":213,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1152.788904187,
-                 "y":404.381710762908
-                }, 
-                {
-                 "height":0,
-                 "id":214,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":768.319904187003,
-                 "y":537.541710762908
-                }, 
-                {
-                 "height":0,
-                 "id":215,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":766.703904187003,
-                 "y":398.271710762908
-                }, 
-                {
-                 "height":0,
-                 "id":216,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":912.834904187002,
-                 "y":547.681710762908
-                }, 
-                {
-                 "height":0,
-                 "id":217,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":911.214904187003,
-                 "y":408.411710762908
-                }, 
-                {
-                 "height":0,
-                 "id":218,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":490.938904187002,
-                 "y":524.251710762908
-                }, 
-                {
-                 "height":0,
-                 "id":219,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":489.322904187002,
-                 "y":384.981710762908
-                }, 
-                {
-                 "height":0,
-                 "id":220,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":635.453904187003,
-                 "y":534.391710762908
-                }, 
-                {
-                 "height":0,
-                 "id":221,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":633.833904187002,
-                 "y":395.121710762908
-                }, 
-                {
-                 "height":0,
-                 "id":222,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":249.364904187002,
-                 "y":528.281710762908
-                }, 
-                {
-                 "height":0,
-                 "id":223,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":247.748904187002,
-                 "y":389.011710762908
-                }, 
-                {
-                 "height":0,
-                 "id":224,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":393.879904187002,
-                 "y":538.421710762908
-                }, 
-                {
-                 "height":0,
-                 "id":225,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":392.259904187002,
-                 "y":399.151710762908
-                },
-            
-                {
-                 "height":0,
-                 "id":226,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1008.994904187,
-                 "y":256.741710762908
-                }, 
-                {
-                 "height":0,
-                 "id":227,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1007.378904187,
-                 "y":117.471710762908
-                }, 
-                {
-                 "height":0,
-                 "id":228,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1153.508904187,
-                 "y":266.881710762908
-                }, 
-                {
-                 "height":0,
-                 "id":229,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":1151.888904187,
-                 "y":127.611710762908
-                }, 
-                {
-                 "height":0,
-                 "id":230,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":767.420904187002,
-                 "y":260.771710762908
-                }, 
-                {
-                 "height":0,
-                 "id":231,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":765.804904187002,
-                 "y":121.501710762908
-                }, 
-                {
-                 "height":0,
-                 "id":232,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":911.935904187003,
-                 "y":270.911710762908
-                }, 
-                {
-                 "height":0,
-                 "id":233,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":910.315904187002,
-                 "y":131.641710762908
-                }, 
-                {
-                 "height":0,
-                 "id":234,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":490.039904187002,
-                 "y":247.481710762908
-                }, 
-                {
-                 "height":0,
-                 "id":235,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":488.423904187002,
-                 "y":108.211710762908
-                }, 
-                {
-                 "height":0,
-                 "id":236,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":634.554904187002,
-                 "y":257.621710762908
-                }, 
-                {
-                 "height":0,
-                 "id":237,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":632.934904187003,
-                 "y":118.351710762908
-                }, 
-                {
-                 "height":0,
-                 "id":238,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":248.465904187002,
-                 "y":251.511710762908
-                }, 
-                {
-                 "height":0,
-                 "id":239,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":246.849904187002,
-                 "y":112.241710762908
-                }, 
-                {
-                 "height":0,
-                 "id":240,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":392.980904187002,
-                 "y":261.651710762908
-                }, 
-                {
-                 "height":0,
-                 "id":241,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":391.360904187002,
-                 "y":122.381710762908
-                },
-            
-                {
-                 "height":0,
-                 "id":246,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":187.957075520165,
-                 "y":1372.24395581813
-                }, 
-                {
-                 "height":0,
-                 "id":247,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":186.341075520165,
-                 "y":1232.97395581813
-                }, 
-                {
-                 "height":0,
-                 "id":248,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":187.058075520165,
-                 "y":1095.47395581813
-                }, 
-                {
-                 "height":0,
-                 "id":249,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":185.442075520165,
-                 "y":956.203955818135
-                }, 
-                {
-                 "height":0,
-                 "id":270,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":178.966579758541,
-                 "y":800.70529668636
-                }, 
-                {
-                 "height":0,
-                 "id":271,
-                 "name":"Tree",
-                 "properties":[
-                        {
-                         "name":"item_type",
-                         "type":"string",
-                         "value":"TREE"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":177.350579758541,
-                 "y":661.43529668636
+                 "width":1280,
+                 "x":2048,
+                 "y":1536
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -1394,7 +308,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":274,
+ "nextobjectid":281,
  "orientation":"isometric",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
@@ -1411,5 +325,5 @@
  "tilewidth":256,
  "type":"map",
  "version":"1.10",
- "width":16
+ "width":30
 }

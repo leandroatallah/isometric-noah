@@ -147,9 +147,13 @@ func initSceneActors(
 	if err := enginescene.InitNPCs(ts, npcs.NewNpcFactory(gamenpcs.InitIsometricNpcMap(ctx, IsoConfig))); err != nil {
 		log.Fatal(err)
 	}
-	// Items come from the Tiled Items layer and share the session materials
-	// counter the HUD reads every frame.
-	if err := enginescene.InitItems(ts, items.NewItemFactory(gameitems.InitItemMapWithMaterials(ctx, session.Materials))); err != nil {
+	// Items come from the Tiled Items layer. Point nodes and area items share
+	// the session materials counter the HUD reads every frame.
+	itemFactory := items.NewItemAreaFactory(
+		gameitems.InitItemMapWithMaterials(ctx, session.Materials),
+		gameitems.InitItemAreaMapWithMaterials(ctx, session.Materials),
+	)
+	if err := enginescene.InitItems(ts, itemFactory); err != nil {
 		log.Fatal(err)
 	}
 

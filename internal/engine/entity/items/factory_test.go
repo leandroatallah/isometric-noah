@@ -108,3 +108,48 @@ func TestItemFactory_Create_EmptyMap(t *testing.T) {
 		t.Error("Create() with empty map should return nil item")
 	}
 }
+
+func TestItemFactory_CreateArea_ExpandsItems(t *testing.T) {
+	var gotX, gotY, gotW, gotH int
+	var gotID string
+	itemMap := ItemMap[*mockConcreteItem]{}
+	areaMap := ItemAreaMap[*mockConcreteItem]{
+		"area": func(x, y, width, height int, id string) []*mockConcreteItem {
+			gotX, gotY, gotW, gotH, gotID = x, y, width, height, id
+			return []*mockConcreteItem{{}, {}, {}}
+		},
+	}
+
+	factory := NewItemAreaFactory(itemMap, areaMap)
+	created, err := factory.CreateArea("area", 10, 20, 300, 400, "patch")
+	if err != nil {
+		t.Fatalf("CreateArea() returned error: %v", err)
+	}
+	if len(created) != 3 {
+		t.Fatalf("CreateArea() returned %d items; want 3", len(created))
+	}
+	if gotX != 10 || gotY != 20 || gotW != 300 || gotH != 400 || gotID != "patch" {
+		t.Errorf("area args = (%d,%d,%d,%d,%q); want (10,20,300,400,patch)", gotX, gotY, gotW, gotH, gotID)
+	}
+}
+
+func TestItemFactory_CreateArea_FallsBackToPointItem(t *testing.T) {
+	itemMap := ItemMap[*mockConcreteItem]{
+		"point": func(x, y int, id string) *mockConcreteItem {
+			return &mockConcreteItem{}
+		},
+	}
+
+	factory := NewItemAreaFactory(itemMap, nil)
+	created, err := factory.CreateArea("point", 0, 0, 0, 0, "id")
+	if err != nil {
+		t.Fatalf("CreateArea() returned error: %v", err)
+	}
+	if len(created) != 1 {
+		t.Fatalf("CreateArea() returned %d items; want 1", len(created))
+	}
+
+	if _, err := factory.CreateArea("missing", 0, 0, 0, 0, "id"); err == nil {
+		t.Error("CreateArea() with unknown type should return error")
+	}
+}

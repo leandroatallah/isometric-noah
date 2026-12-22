@@ -1,6 +1,7 @@
 package gameitems
 
 import (
+	"image"
 	"os"
 	"testing"
 
@@ -254,5 +255,85 @@ func TestTreeBlocksChoppingWhenWoodRequirementIsMet(t *testing.T) {
 	}
 	if tree.State() != items.Idle {
 		t.Errorf("state = %v when wood is full; want idle", tree.State())
+	}
+}
+
+func TestNewTreeAreaItemSpawnsTreesInsideRect(t *testing.T) {
+	ctx := newTestCtx()
+	materials := NewMaterials()
+
+	area, err := NewTreeAreaItem(ctx, 100, 100, 600, 300, "patch", materials)
+	if err != nil {
+		t.Fatalf("NewTreeAreaItem: %v", err)
+	}
+
+	if got := len(area.Trees()); got <= 1 {
+		t.Fatalf("trees = %d; want multiple trees", got)
+	}
+	if got := len(area.Items()); got != len(area.Trees()) {
+		t.Errorf("Items() = %d; want %d", got, len(area.Trees()))
+	}
+	if got := area.Rect(); got != image.Rect(100, 100, 700, 400) {
+		t.Errorf("Rect() = %v; want (100,100)-(700,400)", got)
+	}
+
+	seen := map[string]bool{}
+	for _, tree := range area.Trees() {
+		if !tree.Position().In(area.Rect()) {
+			t.Errorf("tree %q position %v is outside area %v", tree.ID(), tree.Position(), area.Rect())
+		}
+		if tree.Materials() != materials {
+			t.Errorf("tree %q does not share the materials counter", tree.ID())
+		}
+		if seen[tree.ID()] {
+			t.Errorf("duplicate tree id %q", tree.ID())
+		}
+		seen[tree.ID()] = true
+	}
+}
+
+func TestNewTreeAreaItemEmptyRectSpawnsNoTrees(t *testing.T) {
+	ctx := newTestCtx()
+
+	area, err := NewTreeAreaItem(ctx, 100, 100, 0, 0, "empty", nil)
+	if err != nil {
+		t.Fatalf("NewTreeAreaItem: %v", err)
+	}
+	if got := len(area.Trees()); got != 0 {
+		t.Errorf("trees = %d; want 0", got)
+	}
+}
+
+func TestNewTreeAreaItemReturnsAssetError(t *testing.T) {
+	ctx := newTestCtx()
+	ctx.Assets = os.DirFS("missing-assets-dir")
+
+	if _, err := NewTreeAreaItem(ctx, 0, 0, 400, 400, "bad", nil); err == nil {
+		t.Fatal("NewTreeAreaItem with missing assets should return an error")
+	}
+}
+
+func TestInitItemAreaMapHasTreeArea(t *testing.T) {
+	ctx := newTestCtx()
+	materials := NewMaterials()
+
+	m := InitItemAreaMapWithMaterials(ctx, materials)
+	areaFactory, ok := m[TreeAreaType]
+	if !ok {
+		t.Fatal("TreeAreaType missing from ItemAreaMap")
+	}
+
+	spawned := areaFactory(0, 0, 600, 300, "patch")
+	if len(spawned) <= 1 {
+		t.Fatalf("area factory spawned %d items; want multiple trees", len(spawned))
+	}
+	for _, item := range spawned {
+		tree, ok := item.(*TreeItem)
+		if !ok {
+			t.Fatalf("area factory returned %T; want *TreeItem", item)
+		}
+		if tree.Materials() != materials {
+			t.Error("area trees must share the supplied materials counter")
+		}
 	}
 }

@@ -2,6 +2,7 @@ package gameitems
 
 import (
 	"fmt"
+	"image"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
@@ -23,6 +24,10 @@ const (
 
 	// TreeWoodPerLog is the wood one felled tree gives.
 	TreeWoodPerLog = 1
+
+	// TreeAreaSpacingFactor sets the tree grid step as a multiple of the tree
+	// body size, leaving a gap to walk between trunks.
+	TreeAreaSpacingFactor = 2
 
 	// treeChopSound plays on every chop.
 	treeChopSound = "assets/audio/Hit_Enemy_02.ogg"
@@ -202,6 +207,91 @@ func (t *TreeItem) playChopSound() {
 		return
 	}
 	ctx.AudioManager.PlaySound(treeChopSound)
+}
+
+// TreeAreaItem expands one Tiled Items rectangle into several TreeItem nodes.
+// It is not drawn; the item factory adds the spawned trees to the scene. Every
+// tree shares the same Materials counter.
+type TreeAreaItem struct {
+	rect  image.Rectangle
+	trees []*TreeItem
+}
+
+// NewTreeAreaItem builds a rectangular tree patch from a Tiled Items object.
+// Trees are placed on a grid inside rect, with the step derived from the tree
+// body size. A rect with no width or height spawns no trees.
+func NewTreeAreaItem(
+	ctx *app.AppContext,
+	x, y, width, height int,
+	id string,
+	materials *Materials,
+) (*TreeAreaItem, error) {
+	area := &TreeAreaItem{rect: image.Rect(x, y, x+width, y+height)}
+	if width <= 0 || height <= 0 {
+		return area, nil
+	}
+
+	first, err := NewTreeItem(ctx, x, y, fmt.Sprintf("%s_0_0", id), materials)
+	if err != nil {
+		return nil, err
+	}
+
+	treeW := first.Position().Dx()
+	treeH := first.Position().Dy()
+	if treeW <= 0 || treeH <= 0 {
+		return nil, fmt.Errorf("tree area: invalid tree size %dx%d", treeW, treeH)
+	}
+
+	stepX := treeW * TreeAreaSpacingFactor
+	stepY := treeH * TreeAreaSpacingFactor
+	cols := 1
+	if width >= treeW {
+		cols = 1 + (width-treeW)/stepX
+	}
+	rows := 1
+	if height >= treeH {
+		rows = 1 + (height-treeH)/stepY
+	}
+
+	for row := 0; row < rows; row++ {
+		for col := 0; col < cols; col++ {
+			tree := first
+			if row != 0 || col != 0 {
+				tree, err = NewTreeItem(
+					ctx,
+					x+col*stepX,
+					y+row*stepY,
+					fmt.Sprintf("%s_%d_%d", id, row, col),
+					materials,
+				)
+				if err != nil {
+					return nil, err
+				}
+			}
+			area.trees = append(area.trees, tree)
+		}
+	}
+
+	return area, nil
+}
+
+// Rect returns the world-space rectangle the trees were spawned in.
+func (a *TreeAreaItem) Rect() image.Rectangle {
+	return a.rect
+}
+
+// Trees returns the spawned trees in row-major order.
+func (a *TreeAreaItem) Trees() []*TreeItem {
+	return a.trees
+}
+
+// Items returns the spawned trees as general items for the item factory.
+func (a *TreeAreaItem) Items() []items.Item {
+	out := make([]items.Item, len(a.trees))
+	for i, tree := range a.trees {
+		out[i] = tree
+	}
+	return out
 }
 
 type ChoppingState struct {

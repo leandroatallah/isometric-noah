@@ -241,6 +241,31 @@ func TestGetItemsEnemiesNpcsPositions(t *testing.T) {
 	}
 }
 
+func TestGetItemsPositionParsesAreaRectInWorldSpace(t *testing.T) {
+	tm := &Tilemap{
+		Orientation: "isometric",
+		Tilewidth:   256,
+		Tileheight:  128,
+		Tilesets:    []*Tileset{{Firstgid: 1}},
+		Layers: []*Layer{{
+			Name: "Items", Visible: true, Type: "objectgroup",
+			Objects: []*Obstacle{{
+				Name: "TreeArea", X: 500, Y: 500, Width: 550, Height: 450,
+				Properties: []Property{{Name: "item_type", Value: "TREE_AREA"}},
+			}},
+		}},
+	}
+
+	items := tm.GetItemsPositionID()
+	if len(items) != 1 {
+		t.Fatalf("items = %d; want 1", len(items))
+	}
+	got := items[0]
+	if got.X != 1000 || got.Y != 500 || got.Width != 1100 || got.Height != 450 {
+		t.Fatalf("item area = (%d,%d,%d,%d); want (1000,500,1100,450)", got.X, got.Y, got.Width, got.Height)
+	}
+}
+
 func TestCreateCollisionBodiesRecognizesCollisionLayers(t *testing.T) {
 	tests := []struct {
 		name    string

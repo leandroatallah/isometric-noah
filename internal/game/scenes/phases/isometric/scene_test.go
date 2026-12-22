@@ -79,6 +79,61 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	}
 }
 
+func TestForestTreeAreaSpawnsTreesInsideRect(t *testing.T) {
+	tm, err := tilemap.LoadTilemap(os.DirFS(repoRoot()), "assets/tilemap/noah-forest/noah-forest.tmj")
+	if err != nil {
+		t.Fatalf("LoadTilemap(forest): %v", err)
+	}
+
+	var area *tilemap.ItemPosition
+	for _, p := range tm.GetItemsPositionID() {
+		if p.ItemType == "TREE_AREA" {
+			area = p
+			break
+		}
+	}
+	if area == nil {
+		t.Fatal("forest map has no TREE_AREA object on its Items layer")
+	}
+
+	ctx := &app.AppContext{
+		ActorManager: actors.NewManager(),
+		Assets:       os.DirFS(repoRoot()),
+	}
+	materials := gameitems.NewMaterials()
+	factory := items.NewItemAreaFactory(
+		gameitems.InitItemMapWithMaterials(ctx, materials),
+		gameitems.InitItemAreaMapWithMaterials(ctx, materials),
+	)
+
+	spawned, err := factory.CreateArea("TREE_AREA", area.X, area.Y, area.Width, area.Height, area.ID)
+	if err != nil {
+		t.Fatalf("CreateArea: %v", err)
+	}
+	if len(spawned) <= 1 {
+		t.Fatalf("tree area spawned %d items; want multiple trees", len(spawned))
+	}
+
+	rect := image.Rect(area.X, area.Y, area.X+area.Width, area.Y+area.Height)
+	seen := map[string]bool{}
+	for _, item := range spawned {
+		tree, ok := item.(*gameitems.TreeItem)
+		if !ok {
+			t.Fatalf("tree area spawned %T; want *gameitems.TreeItem", item)
+		}
+		if !tree.Position().In(rect) {
+			t.Errorf("tree %q position %v is outside area %v", tree.ID(), tree.Position(), rect)
+		}
+		if tree.Materials() != materials {
+			t.Errorf("tree %q does not share the map materials counter", tree.ID())
+		}
+		if seen[tree.ID()] {
+			t.Errorf("duplicate tree id %q", tree.ID())
+		}
+		seen[tree.ID()] = true
+	}
+}
+
 func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetItemsPositionID()
