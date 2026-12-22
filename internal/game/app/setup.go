@@ -103,6 +103,7 @@ func Setup(assets fs.FS) error {
 	appContext.ProjectileManager = projManager
 
 	worldSession := world.NewSession()
+	appContext.ActionMenu = newDebugActionMenu(appContext, worldSession)
 	sceneFactory := scene.NewDefaultSceneFactory(gamescene.InitSceneMapWithSession(appContext, worldSession))
 	sceneFactory.SetAppContext(appContext)
 
@@ -114,6 +115,7 @@ func Setup(assets fs.FS) error {
 	// Create and run the game
 	game := app.NewGame(appContext)
 	game.DebugOverlay().SetFont(fontSmall.NewFace(8))
+	game.ActionMenu().SetFont(fontSmall.NewFace(8))
 	game.ActorInspector().SetFont(fontSmall.NewFace(8))
 
 	// F2 phase-jump overlay: list every phase and warp to the chosen one.
@@ -131,6 +133,9 @@ func Setup(assets fs.FS) error {
 		// Force a fresh start: the jump bypasses normal progression, so clear
 		// any audio, dialogue, and VFX still lingering from the previous phase.
 		appContext.ResetTransientState()
+		// ResetTransientState clears transient action menus; reinstall the
+		// game's persistent debug actions before entering the jumped scene.
+		appContext.ActionMenu = newDebugActionMenu(appContext, worldSession)
 		appContext.GoToCurrentPhaseScene(nil, true)
 	})
 

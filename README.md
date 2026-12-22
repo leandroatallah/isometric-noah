@@ -61,7 +61,8 @@ sector. There are no punishing Game Over screens.
 | Interact / harvest | `E` |
 | Throw rock | Hold `X`, release to throw |
 | Pause | `Esc` |
-| Debug overlay | `F1` |
+| Debug flag overlay | `F1` |
+| Debug action menu (complete Ark instantly) | `F7` |
 
 Jump and companion ability are part of the roadmap and are not wired into the
 demo yet.
