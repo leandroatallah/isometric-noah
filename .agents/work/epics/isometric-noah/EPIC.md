@@ -4,8 +4,9 @@
 
 Turn the isometric framework demo into the first playable vertical slice
 described in the [GDD](../../../../docs/GDD.md): build the Ark to unlock the
-forest, capture and activate the tutorial dog, tame a skittish animal, ride it
-home, and advance the Ark while the dog rejoins Noah.
+forest, capture and activate the tutorial dog, tame a skittish animal, slowly
+ride it home to the farm, and grow the wandering farm roster while choosing one
+active animal or none per trip.
 
 The engine, kit, and isometric renderer already exist. This epic adds only the
 game-specific actors, Tiled integration, resources, Ark, animal capture/taming
@@ -27,9 +28,11 @@ rules, behaviour-status feedback, and level assembly.
   rule). Capture shows feedback and a follow-up dialogue; Noah then presses the
   companion-action input to activate the dog as the default companion, which
   follows him. A tutorial mission list covers approach, capture, activation,
-  and returning home, where active animals transfer to the farm.
-- Every animal must be captured before it can be used or housed. Not every
-  animal is usable as companion or mount; some are capture-only.
+  and returning home, where the dog joins the wandering farm roster and the
+  active selection clears.
+- Every animal must be captured before it can be used or join the wandering
+  farm roster. Not every animal is usable as companion or mount; some are
+  capture-only.
 - Animal behaviour is separate from capture/use lifecycle. Mood (docile,
   stressed, hostile) drives wild reactions. Call (`F`) and shout (`G`) are
   separate vocal actions for different animals. Taming is an event-driven
@@ -54,9 +57,14 @@ rules, behaviour-status feedback, and level assembly.
   knocks Noah back, resets the animal and its progress, and lets Noah try again
   after moving out of range; there is no Game Over.
 - After capture, a usable animal must be activated by approaching and pressing
-  the companion-action input; a mount is then used to return to the Ark.
-- Delivering the animal houses it at the Ark, restores the dog as the active
-  companion on the next outside step, and persists the animal visually.
+  the companion-action input; the slow cow mount is a one-purpose mount used
+  to return home to the farm, not a later traversal upgrade.
+- Reaching the farm with a new animal triggers one-shot homecoming dialogue and
+  positive feedback and adds it to the wandering farm roster. Arriving farm
+  clears the active selection; before the next trip Noah chooses one owned
+  animal (dog following or cow mount) or none. The dog stays owned at the farm
+  and is never deleted when the cow is mounted. The Ark site remains
+  construction/plot-event only, with no animal delivery.
 - All gameplay rules run in world space and are covered by deterministic tests.
 - Existing platformer and beat-em-up sample phases still pass regression tests.
 
@@ -96,8 +104,8 @@ below.
 | `090-animal-capture-taming-core` | done | Animal behaviour profiles, event-driven taming-rule interface (`AutomaticRule` + puzzle step rule), reusable puzzle progress/completion/reset, capture/use activation lifecycle, session records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, and `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion activation makes dog default companion/follows; tutorial mission list with return-home farm transfer; boot-time dog companion removed |
 | `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress; captured cow marked for `095` |
-| `095-mount-return-flow` | backlog | Mount activation/control, Ark delivery, dog rejoin, animal housing |
-| `096-mvp-level-assembly` | backlog | Assemble full first level in Tiled and run a playtest pass |
+| `095-mount-return-flow` | backlog | Slow one-purpose cow mount, persisted mounted routing, farm clearing, one-shot homecoming, wandering dog/cow farm roster, single active farm selection, no Ark delivery |
+| `096-mvp-level-assembly` | backlog | Assemble full first level in Tiled, gate cow behind dog capture phase, and run a playtest pass |
 
 ## Landed Ahead of Plan
 

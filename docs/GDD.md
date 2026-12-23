@@ -54,7 +54,7 @@ Unlock access to new map regions
               ↓
 Solve puzzles and tame new animals
               ↓
-Return the animal to the Ark
+Return the animal to the farm
               └──────────────→ repeat
 ```
 
@@ -63,8 +63,9 @@ Return the animal to the Ark
 - **Exploration and taming phase:** Ark expansion opens paths to further
   regions and animal-capture/taming mechanics.
 - **Base return:** After capturing and activating an animal, Noah rides or
-  guides it back to the Ark. The animal is housed there and Noah automatically
-  reverts to his default companion, the dog.
+  guides it back to the farm. It joins the wandering farm roster, Noah's active
+  selection clears, and he chooses one owned animal or none before the next
+  trip.
 
 ## 5. Game Systems
 
@@ -88,8 +89,22 @@ Return the animal to the Ark
 ### 5.2 Companion and Mount System
 
 - **Capture required; use optional:** Every animal must be captured before it
-  can be used or housed. Not every animal can serve as a companion or mount;
-  some are capture-only.
+  can be used. Not every animal can serve as a companion or mount; some are
+  capture-only.
+- **Farm animal roster:** Captured animals belong to the farm hub and wander
+  there visibly. Outside the farm, only the currently selected animal travels
+  with Noah. Animal placement outside the farm is not persisted: if Noah leaves
+  an animal in the forest or at the Ark site, it is present at the farm when he
+  returns.
+- **Arriving at the farm:** Entering the farm clears the active companion/mount
+  selection and restores the full owned roster wandering at the farm. A newly
+  captured animal triggers a one-shot homecoming dialogue and positive
+  feedback on its first farm arrival (the tutorial dog keeps its existing
+  tutorial completion feedback).
+- **Choosing an active animal:** Before leaving the farm for the forest or the
+  Ark site, Noah approaches one owned animal and presses the companion-action
+  input to select it, or leaves with no companion. There is one active
+  companion/mount slot per trip; selecting the cow replaces the dog.
 - **Activating animal use:** After capture, Noah approaches the animal and
   presses the companion-action input to activate its use. A dog follows as a
   companion; a horse can be mounted. Non-usable animals show no activation
@@ -106,16 +121,23 @@ Return the animal to the Ark
     to activate its use. The dog then follows as the default companion and has
     no active utility skill.
   - A tutorial mission list tracks the dog flow: approach, capture, activate,
-    and return home to the farm. Returning to the farm hub transfers active
-    animals to the farm area and completes the list.
-  - After Noah delivers a tamed animal to the Ark, the dog automatically rejoins
-    him when he steps outside.
+    and return home to the farm. Returning to the farm hub clears the active
+    selection, places the dog in the farm roster, and completes the list.
+  - If Noah rides the cow, the dog stays at the farm as part of the owned
+    roster; it is not spawned or following during that trip, but is never
+    lost and wanders the farm again on return.
 - **Activation before use:** Completing an animal's taming rule makes it
   captured, but companion/mount use starts only after the companion-action
   input activates it.
 - **Streamlined roles:** Not every animal has a unique active skill. Many
   species share utility roles such as breaking barriers or increasing movement
   speed, while some have no companion or mount use at all.
+- **Tutorial cow mount:** The cow is slow while ridden and exists as a
+  one-purpose return mount: Noah rides it home to the farm after capture. It is
+  not intended as a useful traversal upgrade in later phases.
+- **Sandbox cow visibility:** The current sandbox shows the cow before the dog
+  capture phase. In the final level the cow must not be visible until the dog
+  capture phase is complete.
 
 ### 5.3 Animal Behaviour, Mood, Taming Rules, and Puzzles
 
@@ -180,7 +202,9 @@ Return the animal to the Ark
 
 ### 5.4 The Ark Hub
 
-- Rescued animals reside peacefully on the Ark deck and interior.
+- Rescued animals live and wander on the farm hub for the MVP; the Ark site is
+  used for construction, plot events, and later story beats rather than animal
+  housing. A future finale can show rescued animals entering the Ark.
 - The Ark is continuous visual feedback of player progression.
 - Depositing materials at the Ark site pays down its single requirement list;
   partial deliveries persist in the session across locations.
@@ -189,6 +213,9 @@ Return the animal to the Ark
 - **Navigation gate:** While the Ark construction requirement is pending, forest
   navigation is disabled. The forest exit remains visible with a locked prompt
   so the player understands why the path is unavailable.
+- **Plot events:** The Ark site also stages scripted story events, such as Noah
+  speaking with God or neighbors coming to taunt him, alongside construction
+  and animal progression.
 
 ## 6. MVP / First Level Architecture
 
@@ -207,7 +234,8 @@ Return the animal to the Ark
    companion-action input near the dog to activate it as the default
    companion, which follows Noah. A small top-right mission list tracks
    approach, capture, activation, and return home; returning to the farm hub
-   transfers active animals to the farm area and completes the list.
+   clears the active selection, places the dog in the farm roster, and
+   completes the list.
 3. **Forest cow tutorial (behaviour and mood):** The forest holds a wild cow
    as the first tameable animal. It is calm while Noah is far (wandering near
    its reset point) and becomes stressed when he approaches calmly (staying
@@ -218,9 +246,14 @@ Return the animal to the Ark
    its reset point and runs away from Noah, and the call progress clears. Noah
    moves out of range and tries again. After three calm calls the cow shows
    `Tame`; Noah touches it and presses `E` to capture it. After capture, the
-   cow is available for use, such as a mount for the return trek.
-4. **Completion:** The animal is placed inside the Ark, the dog rejoins Noah
-   when he steps outside, and the Ark's visual state advances.
+   cow is a slow, one-purpose mount used only to bring it home to the farm; it
+   is not a useful traversal upgrade for later phases.
+4. **Completion:** Noah rides the captured cow slowly home to the farm. On
+   first arrival with the cow, a homecoming dialogue and positive feedback
+   play, the cow joins the wandering farm roster, and the active selection
+   clears so Noah chooses one animal or none before the next trip. The dog
+   remains part of the farm roster. The completed Ark stays as the construction
+   and plot-event site.
 
 ## 7. Technical Guidelines for Ebitengine (Go)
 

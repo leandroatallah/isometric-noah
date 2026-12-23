@@ -52,8 +52,9 @@ pending.
 `094-tameable-animal-puzzle` adds the forest cow as the first mood-based
 tameable animal: docile/stressed/hostile mood, call (`F`) and shout (`G`)
 actions, a three-call rule, failure knockback/reset, and session-stored
-progress; `095` handles mount use, return/delivery, dog rejoin, and animal
-housing; `096` assembles and playtests the full first level.
+progress; `095` handles activating and slowly riding the cow home, one-shot
+farm homecoming, the wandering farm roster, and farm selection (one active
+animal or none); `096` assembles and playtests the full first level.
 
 ---
 
@@ -70,8 +71,8 @@ housing; `096` assembles and playtests the full first level.
 | `090-animal-capture-taming-core` | done | Behaviour profiles, event-driven `TamingRule` (`AutomaticRule`, step/puzzle rule), reusable `puzzles.Progress`, explicit `E` capture then optional `C` companion/mount activation, session capture/active records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion input activates default companion follow; tutorial mission list with return-home farm transfer; boot-time dog removed |
 | `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress |
-| `095-mount-return-flow` | backlog | Mount activation/control, persisted return, Ark delivery, dog rejoin, animal housing |
-| `096-mvp-level-assembly` | backlog | Full level assembly and playtest pass |
+| `095-mount-return-flow` | backlog | Slow one-purpose cow mount, persisted mounted routing, automatic farm clearing, one-shot farm homecoming dialogue/feedback, wandering dog/cow farm roster, single active animal selection; no Ark delivery |
+| `096-mvp-level-assembly` | backlog | Full level assembly, cow gating behind dog capture phase, and playtest pass |
 
 All open stories are refined as backlog `USER_STORY.md` only. Story folders
 `090`, `091`, `094`, `095`, `096` exist; do not write `SPEC.md` or `NOTES.md`
@@ -83,13 +84,18 @@ story folders and are recorded here and in the epic instead.
 
 ## Next
 
-`091-dog-tutorial-capture` is complete. Remaining open stories are in
-`backlog/` for human review; start with `094-tameable-animal-puzzle` once
-approved.
+`094-tameable-animal-puzzle` is complete. Remaining open stories are in
+`backlog/` for human review; start with `095-mount-return-flow` once approved.
 
 Only after human approval: Spec Engineer moves that single story to `active/`
 and writes its `SPEC.md` and `NOTES.md`. Backlog stories remain story-only; no
 specifications are written ahead of implementation.
+
+`095` is refined for Option A: the cow is a slow one-purpose return mount; the
+farm is the animal home/roster; arriving farm clears the active selection and
+triggers one-shot cow homecoming feedback; dog and cow wander the farm; before
+the next trip Noah selects one owned animal or none. Sandbox shows the cow
+before the dog phase for now; gate it in `096`.
 
 ---
 
@@ -99,12 +105,15 @@ Future stories not yet written. One line each.
 
 - Shared animal utility roles (barrier breakers, speed boosters).
 - Additional regions and Ark upgrade tiers.
+- Ark-site plot events (Noah speaking with God, neighbors taunting him) and a
+  finale sequence where rescued animals enter the Ark.
+- Gate cow visibility behind the dog capture phase (sandbox currently shows it).
 - Save/load for Ark progress and rescued animals.
 - Day/night or weather ambience.
 - Isometric camera bounds clamping to map extents.
 - Per-entity iso Z-offset for raised objects (crates, walls).
 - Pump/irrigation or farming systems beyond the MVP.
-- Sound design pass for harvest, build, taming, and Ark delivery.
+- Sound design pass for harvest, build, taming, and farm homecoming.
 
 ---
 

@@ -1,33 +1,96 @@
 # 095-mount-return-flow
 
 **Branch:** `095-mount-return-flow`
-**Bounded Context:** Game Logic (`internal/game/entity/actors/animals`, `companions`, `world`, `ark`, `scenes/phases/isometric`) + Tiled map content
+**Bounded Context:** Game Logic (`internal/game/entity/actors/animals`, `npcs`, `world`, `ark`, `scenes/phases/isometric`) + farm Tiled content
 
 ## Story
 
-As Noah, I want to activate my captured mount, ride it back to the Ark, deliver
-it into the Ark, and have the dog rejoin me, so the taming loop closes and
-progression is visible.
+As Noah, I want to mount my captured cow, ride it slowly back to the farm, see
+it join the wandering farm animals, and choose one owned animal or none before
+each trip, so the taming loop closes and the farm grows.
 
 ## Acceptance Criteria
 
-- AC-1: Approaching a captured usable mount shows an activation prompt; pressing the companion-action input activates mount use and replaces the active companion with the mount.
-- AC-2: While mounted, Noah moves with the mount in world space, uses normal input/collision, sorts correctly by depth, and is not controlled or rendered as a separate duplicate actor.
-- AC-3: The active mount persists across location/scene swaps and spawns with Noah in the next scene for the return trek; captured mount state cannot be lost by routing.
-- AC-4: Mount-capable and non-usable captured animals remain distinguishable: non-usable animals expose no mount/companion activation prompt.
-- AC-5: Near the Ark site's delivery interaction, Noah can deliver the captured mount once by prompt + `E`; delivery transitions the animal to housed, removes its active mount/companion use, and updates `world.Session`.
-- AC-6: Delivered animals are persisted as housed and shown visibly at the Ark using placeholder art; housing persists across Ark-site/hub/forest reloads and cannot be delivered twice.
-- AC-7: After delivery, the dog is restored as the default active companion on the next outside scene entry, session-spawned near Noah, follows with existing steering, and does not duplicate any wild/delivered animal.
-- AC-8: The Ark visual/housing placeholder and prompt/status feedback clearly reflect delivery; no final art, save/load, or additional species required.
-- AC-9: Deterministic tests cover mount activation/input/steering, persisted mounted routing, delivery prompt/one-shot, housed persistence, dog rejoin/spawn, no duplicates, and existing characters/Ark/platformer/beatemup regressions.
+- AC-1: Approaching a captured usable mount (the cow) shows an activation
+  prompt; pressing companion-action (`C`) activates it as the sole active
+  travel mount. If another animal was active, it is replaced cleanly.
+  Non-usable/capture-only and uncaptured animals expose no activation prompt.
+- AC-2: While mounted, Noah and the cow move as one player-controlled unit in
+  world space at a slow mount pace (slower than on foot), using normal input,
+  collision, exits, and depth sorting. The mount and rider render as a single
+  mounted presentation with no independent mount AI, duplicate actor, or extra
+  collider. The cow is a one-purpose return mount, not a future traversal
+  upgrade.
+- AC-3: The active mount persists across location/scene swaps (for example
+  forest → hub, or hub → forest/Ark site) and spawns with Noah in the next
+  scene. Scene swaps clear old actors and never duplicate the mount or its wild
+  map marker. Active selection is cleared automatically on every farm arrival;
+  a mounted cow cannot remain active inside the farm.
+- AC-4: Mount-capable and non-usable captured animals stay distinguishable:
+  owned capture-only/non-usable animals wander the farm and expose no
+  companion/mount activation prompt.
+- AC-5: On the first farm arrival after capturing the cow, a one-shot
+  homecoming dialogue and positive feedback play, `world.Session` records the
+  cow as home/farm-owned, and the cow spawns wandering the farm using
+  placeholder art. Re-entering or reloading the farm does not repeat that
+  dialogue/feedback or duplicate the cow. The tutorial dog keeps its existing
+  tutorial completion feedback instead of generic homecoming.
+- AC-6: All captured/owned animals live visibly on the farm (dog and cow
+  wandering with placeholder art) and persist across farm, forest, and
+  Ark-site scene reloads. Wild forest cow markers are suppressed once owned.
+  Leaving or abandoning the cow outside the farm persists no world copy:
+  returning to the farm shows exactly one cow there. The Ark site remains
+  construction/plot-event only; no Ark animal delivery or housing is added.
+- AC-7: At the farm, approaching an owned dog or cow and pressing `C` selects it
+  as the sole active companion/mount for the next trip; leaving with no
+  selection keeps no active companion. Dog uses existing follow steering; cow
+  mounts. Selecting/mounting the cow keeps the dog in the farm roster and never
+  deletes its progress; the dog stays visibly wandering the farm and is not
+  spawned or following outside while the cow is active. No duplicate dog or cow
+  appears.
+- AC-8: Prompts, dialogue, and feedback clearly reflect activation, selection,
+  and homecoming (for example `Ride mount`/`Activate companion` prompts and
+  cow homecoming dialogue/banner); placeholder farm visuals clearly show owned
+  animals. No final art, save/load, new species, Ark delivery, or Ark plot-event
+  implementation is required.
+- AC-9: Deterministic tests cover mount activation and one-slot replacement,
+  slow mounted steering/collision/depth/presentation, persisted mounted routing
+  and farm clearing, farm animal selection/follow, one-shot homecoming, farm
+  roster reload persistence, forest marker suppression, abandonment return,
+  dog retention/no duplicates, non-usable animals, and existing
+  dog/cow tutorials, Ark, platformer, and beat-em-up regressions.
 
 ## Behavioral Edge Cases
 
-- Activation on uncaptured, already active, non-usable, out-of-range, or unknown animal rejects without session mutation.
-- Mount activation when dog is active replaces dog cleanly; dog does not remain spawned/following simultaneously.
-- Mounted collision with obstacles/exits follows existing world-space physics and routing; scene swap clears old actors and respawns mount in new scene.
-- Delivery without captured mount, out of range, or already delivered is a no-op; failed delivery preserves mount/session.
-- Dog rejoin after delivery occurs once; re-entering locations keeps exactly one dog.
-- Repeated activation/delivery key presses are edge-triggered; held keys do not double-trigger.
-- Delivered animal placeholder remains stable if Ark-site scene reloads; missing delivery marker skips safely without breaking Ark site.
-- No death/Game Over from mount/delivery interactions; no materials/Ark progress regression.
+- Activation on uncaptured, already-active, non-usable, out-of-range, or
+  unknown animals rejects without session mutation; activation input is
+  edge-triggered so held keys do not repeat.
+- Mounting the cow while the dog is active replaces the dog's outside
+  companion/mount presence cleanly; the dog record, farm roster entry, and
+  progress remain intact, and the dog is still wandering the farm on return.
+- Mounted cow movement is slower than walking, collides normally with
+  obstacles/exits, and sorts by one player/mount depth key. Scene swaps clear
+  old actors and respawn the mounted state at the destination spawn.
+- Entering the farm always clears active selection; both dog and cow wander
+  once each. Re-entering locations never stacks companion/mount actors.
+- Capturing the cow before completing the dog tutorial does not spawn or
+  unlock the dog; the wild tutorial dog remains in the forest. Completing the
+  dog tutorial later adds the dog to the farm roster without duplicating
+  feedback or animals.
+- Leaving the cow in the forest or at the Ark site does not create a stranded
+  world animal; the next farm load shows exactly one cow, and subsequent
+  routes do not resurrect the forest wild marker.
+- Homecoming is one-shot per animal: repeated farm entries, reloads, and
+  forest round trips do not replay the dialogue/banner or spawn duplicates.
+- Missing or malformed farm/cow map data skips safely without breaking the
+  farm, Ark site, or existing routes.
+- No death or Game Over from mount/farm interactions; materials, Ark progress,
+  and dog/cow tutorial mission states do not regress.
+
+## Notes
+
+- Sandbox currently shows the cow before the dog capture phase. Final-level cow
+  visibility gating behind dog capture is deferred and tracked as a roadmap
+  note, not part of this story.
+- The Ark site's plot-event use (Noah speaking with God, neighbors taunting) is
+  documented in the GDD but not implemented here.
