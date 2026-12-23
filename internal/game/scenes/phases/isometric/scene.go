@@ -87,6 +87,18 @@ func NewIsometricPhaseSceneWithSession(
 		}
 		return scene.runtime.companionPrompt()
 	}, ctx.Font)
+	callPromptHUD := gamehud.NewKeyedPromptHUD("F", func() (string, bool) {
+		if scene == nil || scene.runtime == nil {
+			return "", false
+		}
+		return scene.runtime.callPrompt()
+	}, ctx.Font)
+	animalHintHUD := gamehud.NewAnimalHintHUD(func() (string, bool) {
+		if scene == nil || scene.runtime == nil {
+			return "", false
+		}
+		return scene.runtime.hint()
+	}, ctx.Font)
 	animalStatusHUD := gamehud.NewAnimalStatusHUD(func() []gamehud.AnimalStatusLabel {
 		if scene == nil || scene.runtime == nil {
 			return nil
@@ -143,6 +155,8 @@ func NewIsometricPhaseSceneWithSession(
 			interactionHUD.Draw(screen)
 			capturePromptHUD.Draw(screen)
 			companionPromptHUD.Draw(screen)
+			callPromptHUD.Draw(screen)
+			animalHintHUD.Draw(screen)
 			throwChargeHUD.Draw(screen)
 			animalStatusHUD.Draw(screen)
 			tutorialHUD.Draw(screen)

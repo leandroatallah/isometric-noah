@@ -2,6 +2,7 @@ package animals
 
 import (
 	"image"
+	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
@@ -45,6 +46,7 @@ type Interaction struct {
 	animal       *Animal
 	body         body.Collidable
 	margin       int
+	rangePx      int
 	store        Store
 	captureHeld  bool
 	activateHeld bool
@@ -94,20 +96,63 @@ func bodiesInRange(node, player body.Collidable, margin int) bool {
 	return false
 }
 
-// InRange reports whether the player's collision rectangle overlaps the
-// animal body expanded by the approach margin.
+// SetMargin sets the forgiveness margin around the animal body for the
+// default overlap range. A zero margin requires actual body overlap.
+func (i *Interaction) SetMargin(px int) {
+	if i == nil {
+		return
+	}
+	if px < 0 {
+		px = 0
+	}
+	i.margin = px
+}
+
+// SetRangePx sets an explicit world-pixel interaction radius around the
+// animal. Non-positive values restore the default collision-margin range.
+func (i *Interaction) SetRangePx(px int) {
+	if i == nil {
+		return
+	}
+	if px < 0 {
+		px = 0
+	}
+	i.rangePx = px
+}
+
+func bodyCenter(b body.Collidable) (x, y float64) {
+	rects := collisionRectsOrPosition(b)
+	if len(rects) == 0 {
+		return 0, 0
+	}
+	rect := rects[0]
+	return float64(rect.Min.X) + float64(rect.Dx())/2, float64(rect.Min.Y) + float64(rect.Dy())/2
+}
+
+// InRange reports whether the player is in interaction range. An explicit
+// range uses center-to-center world distance; otherwise the player's collision
+// rectangle must overlap the animal body expanded by the approach margin.
 func (i *Interaction) InRange(player body.Collidable) bool {
-	if i == nil || i.animal == nil || i.body == nil {
+	if i == nil || i.animal == nil || i.body == nil || player == nil {
 		return false
+	}
+	if i.rangePx > 0 {
+		ax, ay := bodyCenter(i.body)
+		px, py := bodyCenter(player)
+		return math.Hypot(ax-px, ay-py) <= float64(i.rangePx)
 	}
 	return bodiesInRange(i.body, player, i.margin)
 }
 
 // CapturePrompt returns the capture prompt when the animal is wild, its taming
-// rule is complete, and the player is in approach range.
+// rule is complete, and the player is in approach range. A named animal uses
+// its noun (for example "Capture cow").
 func (i *Interaction) CapturePrompt(player body.Collidable) string {
 	if i == nil || i.animal == nil || !i.animal.CanCapture() || !i.InRange(player) {
 		return ""
+	}
+	if name := i.animal.Name(); name != "" {
+		return "Capture " + name
 	}
 	return capturePromptText
 }

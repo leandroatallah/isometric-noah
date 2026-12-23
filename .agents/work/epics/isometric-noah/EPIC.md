@@ -30,12 +30,15 @@ rules, behaviour-status feedback, and level assembly.
   and returning home, where active animals transfer to the farm.
 - Every animal must be captured before it can be used or housed. Not every
   animal is usable as companion or mount; some are capture-only.
-- Animal behaviour is separate from capture/use lifecycle. Taming is an
-  event-driven interface with replaceable rule implementations (automatic,
-  area, food, puzzle, etc.); puzzle-backed rules track progress, complete once,
-  and reset on failure without Game Over.
+- Animal behaviour is separate from capture/use lifecycle. Mood (docile,
+  stressed, hostile) drives wild reactions. Call (`F`) and shout (`G`) are
+  separate vocal actions for different animals. Taming is an event-driven
+  interface with replaceable rule implementations (automatic, call, puzzle,
+  area, etc.); rules track progress, complete once, and reset on failure
+  without Game Over.
 - A world-anchored status label above each animal shows its current
-  behaviour/status while the animal is visible on screen and when it changes.
+  mood/behaviour/status while the animal is visible on screen and when it
+  changes.
 - Fallen timber blocks the path. Interacting with it harvests wood and clears
   the obstacle in one action.
 - Harvesting stops for a resource once enough is held for the Ark requirement,
@@ -43,10 +46,13 @@ rules, behaviour-status feedback, and level assembly.
 - Depositing at the Ark accepts partial payments toward one flat requirement
   (`6 wood, 3 stone`). Completing it triggers a black-screen construction
   beat, then returns to the Ark site with the larger completed Ark sprite.
-- Ark completion opens access to the first animal sector.
-- A skittish animal can be captured via its configured taming rule (gate,
-  switch, area, food, or other mechanic). A wrong approach knocks Noah back and
-  resets the animal to its puzzle-sector reset point; there is no Game Over.
+- Ark completion opens access to the forest, the first animal sector.
+- A skittish animal can be captured via its configured taming rule. The forest
+  cow is docile when Noah is far, stressed when he approaches, and docile again
+  after a call (`F`). Three calm calls tame it; `E` then captures it. A
+  too-fast approach, stepping too close, or a shout (`G`) makes it hostile,
+  knocks Noah back, resets the animal and its progress, and lets Noah try again
+  after moving out of range; there is no Game Over.
 - After capture, a usable animal must be activated by approaching and pressing
   the companion-action input; a mount is then used to return to the Ark.
 - Delivering the animal houses it at the Ark, restores the dog as the active
@@ -89,7 +95,7 @@ below.
 | `089-ark-construction` | done | Single flat Ark requirement (`6 wood, 3 stone`) with partial deposits, resource collection caps and blocked prompts, `ark.Site` sprite states (`ark.json` + PNGs), 3-second black-screen completion return, Ark HUD, Tiled `ark` landmark, gated forest exit, shared `Session` state, and tree chop shake reset |
 | `090-animal-capture-taming-core` | done | Animal behaviour profiles, event-driven taming-rule interface (`AutomaticRule` + puzzle step rule), reusable puzzle progress/completion/reset, capture/use activation lifecycle, session records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, and `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion activation makes dog default companion/follows; tutorial mission list with return-home farm transfer; boot-time dog companion removed |
-| `094-tameable-animal-puzzle` | backlog | First skittish/area/food/puzzle capture rule concrete content; failure knockback + animal reset; exercises puzzle progress/completion path; captured animal marked for `095` |
+| `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress; captured cow marked for `095` |
 | `095-mount-return-flow` | backlog | Mount activation/control, Ark delivery, dog rejoin, animal housing |
 | `096-mvp-level-assembly` | backlog | Assemble full first level in Tiled and run a playtest pass |
 
@@ -98,10 +104,9 @@ below.
 These changes are on `main` but were not separate child stories:
 
 - **Charged rock throw** (`X` hold and release) with a charge bar, projectile
-  damage, and VFX. Treat it as a later capture/taming rule tool in `094` unless
-  a concrete rule uses it sooner.
-- **Wandering cow NPC** spawned from the Tiled `NPCs` layer. It is a placeholder
-  animal for `094`; it has no capture/taming states yet.
+  damage, and VFX. It is not a taming action in the MVP.
+- **Wandering cow NPC** spawned from the Tiled `NPCs` layer. It is the
+  placeholder for the `094` tameable forest cow; the hub cow stays decorative.
 
 ## Out of Scope
 

@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	tutorialTextSize    = 8
-	tutorialPadX        = 4
-	tutorialPadY        = 3
-	tutorialMargin      = 4
-	tutorialLineGap     = 2
+	tutorialTextSize    = 6
+	tutorialPadX        = 3
+	tutorialPadY        = 2
+	tutorialMargin      = 3
+	tutorialLineGap     = 1
 	tutorialStrikeWidth = 1
 	tutorialBannerGap   = 24
 )
@@ -106,9 +106,9 @@ func (h *TutorialHUD) drawTasks(screen *ebiten.Image) {
 	if x < float32(bounds.Min.X) {
 		x = float32(bounds.Min.X)
 	}
-	y := float32(bounds.Max.Y) - boxH - tutorialMargin
-	if y < float32(bounds.Min.Y) {
-		y = float32(bounds.Min.Y)
+	y := float32(bounds.Min.Y) + tutorialMargin
+	if y+boxH > float32(bounds.Max.Y) {
+		y = float32(bounds.Max.Y) - boxH
 	}
 
 	vector.FillRect(screen, x, y, boxW, boxH, color.RGBA{R: 0, G: 0, B: 0, A: 180}, false)

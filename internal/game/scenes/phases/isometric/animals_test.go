@@ -13,6 +13,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
+	gamehud "github.com/boilerplate/ebiten-template/internal/game/ui/hud"
 	"github.com/boilerplate/ebiten-template/internal/game/world"
 	isometricphasescene "github.com/boilerplate/ebiten-template/internal/kit/scenes/phases/isometric"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -56,6 +57,15 @@ func placePlayerFoot(p isometricphasescene.Player, tx, ty int) {
 func placePlayerNearDog(p isometricphasescene.Player, d *gamenpcs.WildDogNPC) {
 	x, y := wildDogFoot(d)
 	placePlayerFoot(p, x, y)
+}
+
+func hasStatusText(labels []gamehud.AnimalStatusLabel, text string) bool {
+	for _, label := range labels {
+		if label.Text == text {
+			return true
+		}
+	}
+	return false
 }
 
 func installCommands(t *testing.T, cmds *input.PlayerCommands) {
@@ -144,8 +154,8 @@ func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
 		t.Fatalf("Update approach: %v", err)
 	}
 	labels := scene.runtime.statusLabels()
-	if len(labels) != 1 || labels[0].Text != "Docile" {
-		t.Fatalf("approach status labels = %+v; want one Docile", labels)
+	if !hasStatusText(labels, "Docile") {
+		t.Fatalf("approach status labels = %+v; want dog Docile label", labels)
 	}
 	if session.AnimalCaptured(world.DogCompanionID) || session.AnimalActive(world.DogCompanionID) {
 		t.Fatal("proximity alone captured or activated the dog")
@@ -181,7 +191,7 @@ func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
 		t.Errorf("companionPrompt after capture = (%q,%v); want Activate companion", prompt, ok)
 	}
 	labels = scene.runtime.statusLabels()
-	if len(labels) != 1 || labels[0].Text != "Captured (Docile)" {
+	if !hasStatusText(labels, "Captured (Docile)") {
 		t.Errorf("captured status labels = %+v; want Captured (Docile)", labels)
 	}
 
@@ -233,8 +243,10 @@ func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
 	if prompt, ok := scene.runtime.companionPrompt(); ok || prompt != "" {
 		t.Errorf("companionPrompt after activation = (%q,%v); want empty", prompt, ok)
 	}
-	if labels := scene.runtime.statusLabels(); len(labels) != 0 {
-		t.Errorf("status labels after activation = %+v; want none", labels)
+	for _, entry := range scene.runtime.entries {
+		if entry != nil && entry.id == world.DogCompanionID {
+			t.Errorf("dog entry still tracked after activation: %+v", entry)
+		}
 	}
 
 	// Held C and further updates do not spawn duplicates.

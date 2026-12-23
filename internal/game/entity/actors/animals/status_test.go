@@ -56,13 +56,13 @@ func TestStatusOverlayVisibilityLifecycle(t *testing.T) {
 	if got := len(overlay.Labels()); got != 0 {
 		t.Fatalf("labels far before change = %d; want 0", got)
 	}
-	if !animal.SetBehaviour(BehaviourSkittish) {
-		t.Fatal("SetBehaviour(skittish) = false")
+	if !animal.SetMood(MoodStressed) {
+		t.Fatal("SetMood(stressed) = false")
 	}
 	overlay.Update(far)
 	labels = overlay.Labels()
-	if len(labels) != 1 || labels[0].Text != "Skittish" {
-		t.Fatalf("labels after status change = %+v; want one Skittish", labels)
+	if len(labels) != 1 || labels[0].Text != "Stressed" {
+		t.Fatalf("labels after status change = %+v; want one Stressed", labels)
 	}
 	overlay.Update(far)
 	if got := len(overlay.Labels()); got != 1 {
@@ -80,8 +80,8 @@ func TestStatusOverlayVisibilityLifecycle(t *testing.T) {
 	}
 	overlay.Update(near)
 	labels = overlay.Labels()
-	if len(labels) != 1 || labels[0].Text != "Captured (Skittish)" {
-		t.Errorf("labels after capture = %+v; want Captured (Skittish)", labels)
+	if len(labels) != 1 || labels[0].Text != "Captured (Stressed)" {
+		t.Errorf("labels after capture = %+v; want Captured (Stressed)", labels)
 	}
 	cancel()
 	overlay.Update(near)

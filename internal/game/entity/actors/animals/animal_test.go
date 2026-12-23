@@ -158,8 +158,9 @@ func TestBehaviourChangesEmitStatusEvents(t *testing.T) {
 		t.Fatalf("events after change = %d; want 1", len(events))
 	}
 	ev := events[0]
-	if ev.AnimalID != "dog_1" || ev.Lifecycle != LifecycleWild || ev.Behaviour != BehaviourSkittish || ev.Label != "Skittish" {
-		t.Errorf("event = %+v; want dog_1 wild skittish Skittish", ev)
+	if ev.AnimalID != "dog_1" || ev.Lifecycle != LifecycleWild || ev.Behaviour != BehaviourSkittish ||
+		ev.Mood != MoodDocile || ev.Label != "Docile" {
+		t.Errorf("event = %+v; want dog_1 wild skittish docile Docile", ev)
 	}
 	if ev.Type() != "animal.status_changed" {
 		t.Errorf("event Type = %q; want animal.status_changed", ev.Type())

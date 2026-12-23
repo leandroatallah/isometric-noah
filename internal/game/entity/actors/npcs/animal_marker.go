@@ -6,31 +6,50 @@ import (
 
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
+	"github.com/boilerplate/ebiten-template/internal/game/puzzles"
 )
 
 // MapAnimalSpec is the gameplay configuration parsed from one Tiled Animals
 // marker. Invalid or incomplete markers return ok=false so map loading can
 // skip them without breaking scene start.
 type MapAnimalSpec struct {
-	ID           string
-	Location     string
-	Kind         string
-	Behaviour    animals.Behaviour
-	Use          animals.UseKind
-	Rule         animals.TamingRule
-	WanderRadius float64
-	X, Y         int
+	ID              string
+	Location        string
+	Kind            string
+	Name            string
+	Behaviour       animals.Behaviour
+	Use             animals.UseKind
+	Rule            animals.TamingRule
+	WanderRadius    float64
+	InteractRadius  int
+	AwarenessRadius int
+	SpookRadius     int
+	ResetX, ResetY  int
+	HasReset        bool
+	X, Y            int
 }
 
 // ParseMapAnimalMarker converts a Tiled Animals marker's string properties
 // into a MapAnimalSpec. Supported schema:
 //
 //	body_id=<marker.ID>       (required)
-//	animal_type=DOG           (case-insensitive)
+//	animal_type=DOG|COW       (case-insensitive)
 //	behaviour=docile          (core parser; unknown defaults docile)
 //	use=companion             (none|companion|mount)
-//	taming_rule=automatic     (automatic only)
-//	wander_radius=96          (positive world pixels)
+//	taming_rule=automatic     (dog only)
+//	wander_radius=96          (dog: positive world pixels)
+//
+// Cow markers also require:
+//
+//	taming_rule=call
+//	call_steps=call_1,call_2,call_3   (comma-separated non-empty steps)
+//	awareness_radius=<int>            (positive world pixels)
+//	spook_radius=<int>                (positive, less than awareness_radius)
+//	interact_radius=<int>             (positive, <= awareness_radius)
+//	reset_x=<int>, reset_y=<int>      (optional; defaults to spawn point)
+//
+// Dog markers may also set interact_radius (optional; defaults to the dog
+// default interaction range).
 func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnimalSpec, bool) {
 	id := strings.TrimSpace(marker.ID)
 	if id == "" || marker.Properties == nil {
@@ -38,7 +57,7 @@ func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnima
 	}
 
 	kind := strings.ToLower(strings.TrimSpace(marker.Properties["animal_type"]))
-	if kind != "dog" {
+	if kind != "dog" && kind != "cow" {
 		return MapAnimalSpec{}, false
 	}
 
@@ -56,28 +75,104 @@ func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnima
 	}
 
 	ruleRaw := strings.ToLower(strings.TrimSpace(marker.Properties["taming_rule"]))
-	if ruleRaw != "automatic" {
-		return MapAnimalSpec{}, false
+	spec := MapAnimalSpec{
+		ID:        id,
+		Location:  location,
+		Kind:      kind,
+		Behaviour: animals.ParseBehaviour(marker.Properties["behaviour"]),
+		Use:       use,
+		X:         marker.X,
+		Y:         marker.Y,
 	}
 
-	radiusRaw := strings.TrimSpace(marker.Properties["wander_radius"])
-	if radiusRaw == "" {
+	switch kind {
+	case "dog":
+		if ruleRaw != "automatic" {
+			return MapAnimalSpec{}, false
+		}
+		radiusRaw := strings.TrimSpace(marker.Properties["wander_radius"])
+		if radiusRaw == "" {
+			return MapAnimalSpec{}, false
+		}
+		radius, err := strconv.Atoi(radiusRaw)
+		if err != nil || radius <= 0 {
+			return MapAnimalSpec{}, false
+		}
+		spec.Rule = animals.NewAutomaticRule()
+		spec.WanderRadius = float64(radius)
+		if raw, present := marker.Properties["interact_radius"]; present {
+			interact, ok := parsePositiveInt(raw)
+			if !ok {
+				return MapAnimalSpec{}, false
+			}
+			spec.InteractRadius = interact
+		}
+		return spec, true
+	case "cow":
+		if ruleRaw != "call" {
+			return MapAnimalSpec{}, false
+		}
+		steps := parseCallSteps(marker.Properties["call_steps"])
+		if len(steps) == 0 {
+			return MapAnimalSpec{}, false
+		}
+		awareness, ok := parsePositiveInt(marker.Properties["awareness_radius"])
+		if !ok {
+			return MapAnimalSpec{}, false
+		}
+		spook, ok := parsePositiveInt(marker.Properties["spook_radius"])
+		if !ok || spook >= awareness {
+			return MapAnimalSpec{}, false
+		}
+		interact, ok := parsePositiveInt(marker.Properties["interact_radius"])
+		if !ok || interact <= spook || interact > awareness {
+			return MapAnimalSpec{}, false
+		}
+		spec.Name = "cow"
+		spec.Rule = puzzles.NewStepRule("call", steps...)
+		spec.AwarenessRadius = awareness
+		spec.SpookRadius = spook
+		spec.InteractRadius = interact
+		spec.ResetX, spec.ResetY = spec.X, spec.Y
+		if rawX, okX := parseNonNegativeInt(marker.Properties["reset_x"]); okX {
+			if rawY, okY := parseNonNegativeInt(marker.Properties["reset_y"]); okY {
+				spec.ResetX, spec.ResetY = rawX, rawY
+				spec.HasReset = true
+			}
+		}
+		return spec, true
+	default:
 		return MapAnimalSpec{}, false
 	}
-	radius, err := strconv.Atoi(radiusRaw)
-	if err != nil || radius <= 0 {
-		return MapAnimalSpec{}, false
-	}
+}
 
-	return MapAnimalSpec{
-		ID:           id,
-		Location:     location,
-		Kind:         kind,
-		Behaviour:    animals.ParseBehaviour(marker.Properties["behaviour"]),
-		Use:          use,
-		Rule:         animals.NewAutomaticRule(),
-		WanderRadius: float64(radius),
-		X:            marker.X,
-		Y:            marker.Y,
-	}, true
+func parseCallSteps(raw string) []string {
+	var steps []string
+	for _, part := range strings.Split(raw, ",") {
+		step := strings.TrimSpace(part)
+		if step != "" {
+			steps = append(steps, step)
+		}
+	}
+	return steps
+}
+
+func parsePositiveInt(raw string) (int, bool) {
+	value, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || value <= 0 {
+		return 0, false
+	}
+	return value, true
+}
+
+func parseNonNegativeInt(raw string) (int, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, false
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		return 0, false
+	}
+	return value, true
 }

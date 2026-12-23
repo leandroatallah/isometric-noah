@@ -40,6 +40,7 @@
   - Move / run
   - Jump
   - Interact / use tool (chop wood, mine stone, trigger mechanisms)
+  - Call animal (`F`) / shout (`G`) for taming rules
   - Companion ability / active skill
 
 ## 4. Gameplay Loop
@@ -116,30 +117,66 @@ Return the animal to the Ark
   species share utility roles such as breaking barriers or increasing movement
   speed, while some have no companion or mount use at all.
 
-### 5.3 Animal Behaviour, Taming Rules, and Puzzles
+### 5.3 Animal Behaviour, Mood, Taming Rules, and Puzzles
 
-- **Behaviour states:** Animal behaviour profiles include docile, skittish, and
-  hostile. Behaviour controls wild AI and is separate from capture progress.
-  A docile animal may still need capture before it can be used.
+- **Behaviour profiles:** Animal behaviour profiles include docile, skittish, and
+  hostile. The profile is the species' general temperament and is separate from
+  capture progress. A docile animal may still need capture before it can be
+  used.
+- **Mood:** Mood is an animal's current reaction state while wild. A skittish
+  animal can move from docile to stressed to hostile as Noah moves and acts.
+  Mood controls wild reactions and is shown in the status label. Mood is not
+  stored across scenes; capture progress is. The wild cow shows `Calm` for its
+  default docile state, `Stressed`, `Hostile`, `Tame` once its taming rule is
+  complete, and `Captured` once captured, so `Tame` clearly means capture is
+  ready.
+- **Cow movement by state:** A calm wild cow wanders slowly near its reset
+  point and never moves toward Noah. A stressed cow stays still. A hostile cow
+  runs away from Noah. A tame or captured cow stays still.
 - **Behaviour status feedback:** A world-anchored label above an animal shows
-  its current behaviour/status while the animal is visible on screen. It also
-  updates when the status changes. Placeholder text/styling is acceptable.
+  its current mood/status while the animal is visible on screen. It also
+  updates when the mood or status changes. Placeholder text/styling is
+  acceptable.
+- **Call and shout actions:** Noah has two separate vocal actions: call (`F`)
+  and shout (`G`). Some animals respond to a call; others respond to a shout.
+  Both are edge-triggered, so holding the key does not repeat the action. They
+  work inside an animal's interaction radius, so Noah does not need to touch
+  the animal. A wrong action can spook an animal.
+- **Call rule (cow):** The wild cow is docile while Noah is far. When Noah
+  walks into its awareness radius, the cow becomes stressed. Pressing call
+  while the cow is stressed and inside the interaction radius calms it back to
+  docile and counts one step (`call_1`, `call_2`, `call_3`). Noah is briefly
+  rooted for one second while the cow walks away, then the cow returns to its
+  reset point and resumes its normal pattern, so Noah can approach and call
+  again. After three calm calls the cow is tame. Calling while the cow is
+  docile or out of range does nothing. Shouting at the cow startles it and
+  counts as a failure. Status labels and tutorial text show mood and prompts,
+  not the number of calls needed.
+- **Too-fast approach and failure:** Dashing toward the cow inside its
+  awareness radius, stepping into its spook radius, or shouting at it inside
+  the interaction radius makes the cow hostile. Noah gets brief
+  knockback/stagger, the cow resets to its sector reset point, and partial
+  call progress resets. Noah must move out of the cow's awareness radius; the
+  cow then returns to docile and he can try again. Once all three calls are
+  complete the cow is tame: it stays docile, and dashing, getting close, or
+  shouting no longer makes it hostile, so Noah can walk into the interaction
+  radius and press `E` to capture it. There is no punishing Game Over screen
+  and no death loop.
 - **Taming rules as event-driven interfaces:** Capture/taming mechanics are
-  interchangeable. Mechanics such as automatic/no-puzzle capture, moving an
-  animal into a specific area, offering the correct food, or solving an
-  environmental puzzle emit trigger events. The configured taming rule
-  evaluates those events and reports progress, completion, or reset. New rule
-  types plug in without changing animal, capture, companion, or UI core logic.
+  interchangeable. Rules such as calling, shouting, moving an animal into a
+  specific area, offering the correct food, or solving an environmental puzzle
+  emit trigger events. The configured taming rule evaluates those events and
+  reports progress, completion, or reset. New rule types plug in without
+  changing animal, capture, companion, or UI core logic.
 - **Explicit capture:** Even an automatic taming rule requires an explicit
-  capture interaction when the animal is capturable (`E` with a prompt).
-  Touching a docile animal on foot does not capture it.
+  capture interaction when the animal is capturable (`E` with a prompt). For
+  the cow, capture needs touching the cow (body overlap); the wider interaction
+  radius is only for call and shout. Taming rule completion does not capture
+  the animal by itself.
 - **Puzzle resolution:** Puzzle-backed rules track partial progress, complete
   once, and reset on failure/reset events. Completion emits the capture/taming
   event. Mechanics may manipulate the environment (close gates, flip switches)
   or use the active companion to trap or calm the animal.
-- **Failure state:** Being struck causes brief knockback/stagger. The animal
-  resets to its initial puzzle-sector position. There is no punishing Game Over
-  screen and no death loop.
 
 ### 5.4 The Ark Hub
 
@@ -168,14 +205,20 @@ Return the animal to the Ark
    closes. Press `E` near it to capture it with the automatic taming rule;
    capture shows positive feedback and a new dialogue teaches pressing the
    companion-action input near the dog to activate it as the default
-   companion, which follows Noah. A corner mission list tracks approach,
-   capture, activation, and return home; returning to the farm hub transfers
-   active animals to the farm area and completes the list.
-3. **First tameable animal puzzle:** A later sector contains a skittish animal.
-   Noah uses the configured capture/taming rule (environmental gate/switch,
-   area, food, or other mechanic) to capture it. Failure is knockback and sector
-   reset, not death. After capture and activation, the animal is available for
-   use, such as a mount for the return trek.
+   companion, which follows Noah. A small top-right mission list tracks
+   approach, capture, activation, and return home; returning to the farm hub
+   transfers active animals to the farm area and completes the list.
+3. **Forest cow tutorial (behaviour and mood):** The forest holds a wild cow
+   as the first tameable animal. It is calm while Noah is far (wandering near
+   its reset point) and becomes stressed when he approaches calmly (staying
+   still). Noah presses call (`F`) inside its interaction radius to calm it.
+   Noah is rooted briefly while the cow walks away and returns to its reset
+   point, then he can call again. Dashing in, stepping too close, or pressing
+   shout (`G`) makes the cow hostile: Noah is knocked back, the cow resets to
+   its reset point and runs away from Noah, and the call progress clears. Noah
+   moves out of range and tries again. After three calm calls the cow shows
+   `Tame`; Noah touches it and presses `E` to capture it. After capture, the
+   cow is available for use, such as a mount for the return trek.
 4. **Completion:** The animal is placed inside the Ark, the dog rejoins Noah
    when he steps outside, and the Ark's visual state advances.
 

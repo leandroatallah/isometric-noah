@@ -1,1 +1,4 @@
 - BUG: Sometimes a NPC move without changing the sprite direction.
+- BUG: Multiples actions are being rendered to press E
+- Change the rule of disabling three collection. Sometimes it's useful to clear the way.
+- Add a sound to F and G (GTA 2 like)

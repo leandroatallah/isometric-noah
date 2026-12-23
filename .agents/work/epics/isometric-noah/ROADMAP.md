@@ -17,7 +17,7 @@ can walk the GDD's first level without waiting for later polish.
                     ├─► 089-ark-construction (done)
                     └─► 090-animal-capture-taming-core (done)
                           └─► 091-dog-tutorial-capture (done)
-                                └─► 094-tameable-animal-puzzle (backlog)
+                                └─► 094-tameable-animal-puzzle (done)
                                       └─► 095-mount-return-flow (backlog)
                                             └─► 096-mvp-level-assembly (backlog)
 ```
@@ -49,8 +49,10 @@ and returning home, which transfers active animals to the farm hub. Forest
 navigation remains locked with a visible prompt while Ark construction is
 pending.
 
-`094-tameable-animal-puzzle` first exercises puzzle/area/food capture rules and
-failure reset; `095` handles mount use, return/delivery, dog rejoin, and animal
+`094-tameable-animal-puzzle` adds the forest cow as the first mood-based
+tameable animal: docile/stressed/hostile mood, call (`F`) and shout (`G`)
+actions, a three-call rule, failure knockback/reset, and session-stored
+progress; `095` handles mount use, return/delivery, dog rejoin, and animal
 housing; `096` assembles and playtests the full first level.
 
 ---
@@ -67,7 +69,7 @@ housing; `096` assembles and playtests the full first level.
 | `089-ark-construction` | done | Single flat requirement (`6 wood, 3 stone`) with partial deposits; `Materials` collection caps + blocked resource prompts; `ark.Site` sprite states (`ark.json` + PNGs); 3-second black-screen completion return to fresh Ark site; Ark HUD; Tiled `ark` landmark; hub forest exit gated by `requires_ark_complete`; house landmark restored |
 | `090-animal-capture-taming-core` | done | Behaviour profiles, event-driven `TamingRule` (`AutomaticRule`, step/puzzle rule), reusable `puzzles.Progress`, explicit `E` capture then optional `C` companion/mount activation, session capture/active records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion input activates default companion follow; tutorial mission list with return-home farm transfer; boot-time dog removed |
-| `094-tameable-animal-puzzle` | backlog | First concrete non-automatic taming rule and animal sector; failure knockback + animal reset; charged rock throw and wandering cow are landed precursors |
+| `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress |
 | `095-mount-return-flow` | backlog | Mount activation/control, persisted return, Ark delivery, dog rejoin, animal housing |
 | `096-mvp-level-assembly` | backlog | Full level assembly and playtest pass |
 
@@ -112,8 +114,8 @@ Future stories not yet written. One line each.
 - `086-tiled-object-spawns` — partial: player, NPC, item, obstacle layers.
 - `087-dog-companion-follow` — partial: dog actor and leash follow.
 - `088-resource-harvesting` — tree/rock harvesting, materials HUD, prompts.
-- Charged rock throw — `X` charge/release projectile with HUD bar; future capture-rule tool.
-- Wandering cow — Tiled-spawned animal placeholder for a later tameable-animal story.
+- Charged rock throw — `X` charge/release projectile with HUD bar; not a taming action.
+- Wandering cow — Tiled-spawned animal placeholder adapted as the `094` tameable forest cow.
 
 ---
 

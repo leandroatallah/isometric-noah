@@ -118,6 +118,16 @@ func TestReadPlayerCommands(t *testing.T) {
 			want:     PlayerCommands{CompanionAction: true},
 		},
 		{
+			name:     "call via KeyF",
+			stubKeys: map[ebiten.Key]bool{ebiten.KeyF: true},
+			want:     PlayerCommands{Call: true},
+		},
+		{
+			name:     "shout via KeyG",
+			stubKeys: map[ebiten.Key]bool{ebiten.KeyG: true},
+			want:     PlayerCommands{Shout: true},
+		},
+		{
 			name:     "cancel",
 			stubKeys: map[ebiten.Key]bool{ebiten.KeyEscape: true},
 			want:     PlayerCommands{Cancel: true},
@@ -135,6 +145,8 @@ func TestReadPlayerCommands(t *testing.T) {
 				ebiten.KeyShift:  true,
 				ebiten.KeyEnter:  true,
 				ebiten.KeyEscape: true,
+				ebiten.KeyF:      true,
+				ebiten.KeyG:      true,
 			},
 			want: PlayerCommands{
 				Up:      true,
@@ -147,6 +159,8 @@ func TestReadPlayerCommands(t *testing.T) {
 				Dash:    true,
 				Confirm: true,
 				Cancel:  true,
+				Call:    true,
+				Shout:   true,
 			},
 		},
 	}

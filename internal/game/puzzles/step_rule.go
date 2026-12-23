@@ -12,6 +12,7 @@ const defaultStepRuleKind = "steps"
 // advance progress once; failure and reset clear progress.
 type StepRule struct {
 	kind       string
+	order      []string
 	configured map[string]bool
 	seen       map[string]bool
 	progress   *Progress
@@ -25,15 +26,18 @@ func NewStepRule(kind string, steps ...string) *StepRule {
 		kind = defaultStepRuleKind
 	}
 	configured := make(map[string]bool, len(steps))
+	order := make([]string, 0, len(steps))
 	for _, raw := range steps {
 		step := strings.TrimSpace(raw)
 		if step == "" || configured[step] {
 			continue
 		}
 		configured[step] = true
+		order = append(order, step)
 	}
 	return &StepRule{
 		kind:       kind,
+		order:      order,
 		configured: configured,
 		seen:       make(map[string]bool, len(configured)),
 		progress:   NewProgress(len(configured)),
@@ -57,6 +61,40 @@ func (r *StepRule) Report() animals.RuleReport {
 		Progress: r.progress.Current(),
 		Required: r.progress.Required(),
 		Complete: r.progress.Complete(),
+	}
+}
+
+// NextStep returns the first configured step not yet seen, in authored order.
+// It returns false when the rule is complete or has no pending step.
+func (r *StepRule) NextStep() (string, bool) {
+	if r == nil || r.progress == nil || r.progress.Complete() {
+		return "", false
+	}
+	for _, step := range r.order {
+		if !r.seen[step] {
+			return step, true
+		}
+	}
+	return "", false
+}
+
+// Restore marks the first progress authored steps as seen and advances toward
+// the requirement. Non-positive values are ignored; values above the
+// requirement clamp. Completed rules remain complete.
+func (r *StepRule) Restore(progress int) {
+	if r == nil || r.progress == nil || progress <= 0 {
+		return
+	}
+	for _, step := range r.order {
+		if progress <= 0 {
+			break
+		}
+		if r.seen[step] {
+			continue
+		}
+		r.seen[step] = true
+		progress--
+		r.progress.Advance(1)
 	}
 }
 

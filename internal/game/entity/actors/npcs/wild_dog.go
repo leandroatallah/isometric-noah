@@ -24,17 +24,22 @@ const (
 	// that triggers the tutorial speech. It is large so the dialogue opens
 	// while the dog is still far away, before the player touches it.
 	WildDogApproachRange = 1024
+
+	// DogInteractRadius is the default world-pixel interaction radius around
+	// the dog when a marker omits interact_radius.
+	DogInteractRadius = 96
 )
 
 // WildDogConfig is the authored configuration for a map-spawned wild dog.
 type WildDogConfig struct {
-	ID           string
-	Location     string
-	Behaviour    animals.Behaviour
-	Use          animals.UseKind
-	Rule         animals.TamingRule
-	WanderRadius float64
-	X, Y         int
+	ID             string
+	Location       string
+	Behaviour      animals.Behaviour
+	Use            animals.UseKind
+	Rule           animals.TamingRule
+	WanderRadius   float64
+	InteractRadius int
+	X, Y           int
 }
 
 // WildDogNPC is a map animal dog: it is always docile, stays fixed at its
@@ -109,6 +114,11 @@ func NewWildDogNPC(
 		animal.Capture()
 	}
 	interaction := animals.NewInteraction(animal, dog, cfg, store)
+	interactRadius := spec.InteractRadius
+	if interactRadius <= 0 {
+		interactRadius = DogInteractRadius
+	}
+	interaction.SetRangePx(interactRadius)
 	if input.CommandsReader != nil {
 		interaction.SyncInputState(input.CommandsReader())
 	}
@@ -187,6 +197,16 @@ func (d *WildDogNPC) SetOnFrame(fn func(body.Collidable)) {
 		return
 	}
 	d.onFrame = fn
+}
+
+// CallPrompt returns "" because the dog has no vocal taming action.
+func (d *WildDogNPC) CallPrompt(_ body.Collidable) string {
+	return ""
+}
+
+// Hint returns "" because the dog has no hostile back-away hint.
+func (d *WildDogNPC) Hint(_ body.Collidable) string {
+	return ""
 }
 
 // WanderRadius returns the authored marker radius in world pixels. The dog no

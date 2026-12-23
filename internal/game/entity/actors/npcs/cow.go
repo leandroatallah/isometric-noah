@@ -48,13 +48,14 @@ type CowNPC struct {
 	vx16, vy16 int
 }
 
-// NewCowNPC builds the farm cow from the Tiled spawn point.
-func NewCowNPC(
+// newCowCharacter builds the shared cow isometric character. It ignores WASD
+// and steering sets its velocity directly.
+func newCowCharacter(
 	ctx *app.AppContext,
 	cfg isometrickit.IsoConfig,
 	x, y int,
 	id string,
-) (*CowNPC, error) {
+) (*isoactor.IsoCharacter, error) {
 	spriteData, statData, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, cowSprite)
 	if err != nil {
 		return nil, err
@@ -83,7 +84,7 @@ func NewCowNPC(
 	}
 
 	// The cow ignores WASD, so it drops the player movement skill. The movement
-	// model stays: the wander steering sets a world velocity through it.
+	// model stays: steering sets a world velocity through it.
 	cow.ClearSkills()
 	// Steering sets velocity directly, like IsoMovementSkill, so the model must
 	// not clip it to the cow's world-space MaxSpeed stat.
@@ -93,6 +94,20 @@ func NewCowNPC(
 	cow.SetPosition(x, y)
 	cow.SetID(id)
 	cow.RefreshCollisions()
+	return cow, nil
+}
+
+// NewCowNPC builds the farm cow from the Tiled spawn point.
+func NewCowNPC(
+	ctx *app.AppContext,
+	cfg isometrickit.IsoConfig,
+	x, y int,
+	id string,
+) (*CowNPC, error) {
+	cow, err := newCowCharacter(ctx, cfg, x, y, id)
+	if err != nil {
+		return nil, err
+	}
 
 	shape := cow.GetShape()
 	npc := &CowNPC{

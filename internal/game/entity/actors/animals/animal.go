@@ -1,10 +1,11 @@
 package animals
 
-// StatusEvent reports an animal lifecycle or behaviour change.
+// StatusEvent reports an animal lifecycle, behaviour, or mood change.
 type StatusEvent struct {
 	AnimalID  string
 	Lifecycle Lifecycle
 	Behaviour Behaviour
+	Mood      Mood
 	Label     string
 }
 
@@ -17,7 +18,9 @@ func (e StatusEvent) Type() string {
 type Config struct {
 	ID        string
 	Location  string
+	Name      string
 	Behaviour Behaviour
+	Mood      Mood
 	Use       UseKind
 	Rule      TamingRule
 }
@@ -32,21 +35,28 @@ type statusListener struct {
 type Animal struct {
 	id        string
 	location  string
+	name      string
 	behaviour Behaviour
+	mood      Mood
 	lifecycle Lifecycle
 	use       UseKind
 	rule      TamingRule
+	labelFn   func(*Animal) string
 
 	listeners    []statusListener
 	nextListener int
 }
 
-// NewAnimal builds a wild animal. Invalid behaviour falls back to Docile and
-// invalid use falls back to UseNone.
+// NewAnimal builds a wild animal. Invalid behaviour falls back to Docile,
+// invalid mood falls back to Docile, and invalid use falls back to UseNone.
 func NewAnimal(cfg Config) *Animal {
 	behaviour := cfg.Behaviour
 	if !behaviour.Valid() {
 		behaviour = BehaviourDocile
+	}
+	mood := cfg.Mood
+	if !mood.Valid() {
+		mood = MoodDocile
 	}
 	use := cfg.Use
 	if !use.Valid() {
@@ -55,7 +65,9 @@ func NewAnimal(cfg Config) *Animal {
 	return &Animal{
 		id:        cfg.ID,
 		location:  cfg.Location,
+		name:      cfg.Name,
 		behaviour: behaviour,
+		mood:      mood,
 		lifecycle: LifecycleWild,
 		use:       use,
 		rule:      cfg.Rule,
@@ -78,12 +90,28 @@ func (a *Animal) Location() string {
 	return a.location
 }
 
+// Name returns the optional noun used in prompts, or "" when unset.
+func (a *Animal) Name() string {
+	if a == nil {
+		return ""
+	}
+	return a.name
+}
+
 // Behaviour returns the current behaviour profile.
 func (a *Animal) Behaviour() Behaviour {
 	if a == nil {
 		return BehaviourDocile
 	}
 	return a.behaviour
+}
+
+// Mood returns the current runtime mood.
+func (a *Animal) Mood() Mood {
+	if a == nil {
+		return MoodDocile
+	}
+	return a.mood
 }
 
 // Lifecycle returns whether the animal is wild or captured.
@@ -119,13 +147,29 @@ func (a *Animal) Progress() RuleReport {
 	return a.rule.Report()
 }
 
-// StatusLabel returns the world status text: the behaviour label while wild,
-// or "Captured (<behaviour>)" once captured.
+// SetStatusLabel overrides the default status label derivation. Passing nil
+// restores the default mood/lifecycle label. The function is evaluated on each
+// call so it can read live progress and mood.
+func (a *Animal) SetStatusLabel(fn func(*Animal) string) {
+	if a == nil {
+		return
+	}
+	a.labelFn = fn
+}
+
+// StatusLabel returns the world status text. An override set with
+// SetStatusLabel wins; otherwise it is the mood label while wild, or
+// "Captured (<mood>)" once captured.
 func (a *Animal) StatusLabel() string {
 	if a == nil {
 		return ""
 	}
-	label := a.behaviour.Label()
+	if a.labelFn != nil {
+		if label := a.labelFn(a); label != "" {
+			return label
+		}
+	}
+	label := a.mood.Label()
 	if a.lifecycle == LifecycleCaptured {
 		return "Captured (" + label + ")"
 	}
@@ -167,6 +211,7 @@ func (a *Animal) emitStatus() {
 		AnimalID:  a.id,
 		Lifecycle: a.lifecycle,
 		Behaviour: a.behaviour,
+		Mood:      a.mood,
 		Label:     a.StatusLabel(),
 	}
 	listeners := append([]statusListener(nil), a.listeners...)
@@ -191,6 +236,24 @@ func (a *Animal) SetBehaviour(b Behaviour) bool {
 		return false
 	}
 	a.behaviour = b
+	a.emitStatus()
+	return true
+}
+
+// SetMood updates the runtime mood. Invalid values fall back to Docile. It
+// reports whether an actual change occurred and emits one status event per
+// real change.
+func (a *Animal) SetMood(m Mood) bool {
+	if a == nil {
+		return false
+	}
+	if !m.Valid() {
+		m = MoodDocile
+	}
+	if a.mood == m {
+		return false
+	}
+	a.mood = m
 	a.emitStatus()
 	return true
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
@@ -23,9 +24,23 @@ type Scene struct {
 	runtime *animalRuntime
 }
 
+// animalNPC is the shared runtime view of a map-spawned animal actor.
+type animalNPC interface {
+	actors.ActorEntity
+	body.Collidable
+	Animal() *animals.Animal
+	Interaction() *animals.Interaction
+	CallPrompt(player body.Collidable) string
+	Hint(player body.Collidable) string
+	SetOnApproach(fn func())
+	SetOnCapture(fn func())
+	SetOnFrame(fn func(body.Collidable))
+}
+
 type mapAnimalEntry struct {
 	id     string
-	npc    *gamenpcs.WildDogNPC
+	npc    animalNPC
+	cow    bool
 	cancel func()
 }
 
@@ -38,6 +53,11 @@ const (
 	tutorialDogCaptureLabel  = "Capture the dog [E]"
 	tutorialDogActivateLabel = "Use it as companion [C]"
 	tutorialDogReturnLabel   = "Return home to the farm"
+
+	cowCaptureFeedback     = "Great job! Cow captured!"
+	cowTutorialMoodTask    = "Watch the cow's mood"
+	cowTutorialCaptureTask = "Capture the cow [E]"
+	cowTutorialCallTask    = "Call the cow [F]"
 )
 
 type animalRuntime struct {
@@ -49,6 +69,8 @@ type animalRuntime struct {
 	entries              []*mapAnimalEntry
 	dogTutorial          bool
 	tutorialApproachDone bool
+	cowTutorial          bool
+	cowApproachDone      bool
 	feedbackText         string
 	feedbackFrames       int
 }
@@ -99,21 +121,47 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 				continue
 			}
 		}
-		npc, err := gamenpcs.NewWildDogNPC(r.ctx, r.cfg, gamenpcs.WildDogConfig{
-			ID:           spec.ID,
-			Location:     spec.Location,
-			Behaviour:    spec.Behaviour,
-			Use:          spec.Use,
-			Rule:         spec.Rule,
-			WanderRadius: spec.WanderRadius,
-			X:            spec.X,
-			Y:            spec.Y,
-		}, r.session)
-		if err != nil {
-			log.Printf("create map animal %q: %v", spec.ID, err)
-			continue
+		var npc animalNPC
+		switch spec.Kind {
+		case "cow":
+			cow, err := gamenpcs.NewWildCowNPC(r.ctx, r.cfg, gamenpcs.WildCowConfig{
+				ID:              spec.ID,
+				Location:        spec.Location,
+				Name:            spec.Name,
+				Behaviour:       spec.Behaviour,
+				Use:             spec.Use,
+				Rule:            spec.Rule,
+				InteractRadius:  spec.InteractRadius,
+				AwarenessRadius: spec.AwarenessRadius,
+				SpookRadius:     spec.SpookRadius,
+				ResetX:          spec.ResetX,
+				ResetY:          spec.ResetY,
+				X:               spec.X,
+				Y:               spec.Y,
+			}, r.session)
+			if err != nil {
+				log.Printf("create map animal %q: %v", spec.ID, err)
+				continue
+			}
+			npc = cow
+		default:
+			dog, err := gamenpcs.NewWildDogNPC(r.ctx, r.cfg, gamenpcs.WildDogConfig{
+				ID:           spec.ID,
+				Location:     spec.Location,
+				Behaviour:    spec.Behaviour,
+				Use:          spec.Use,
+				Rule:         spec.Rule,
+				WanderRadius: spec.WanderRadius,
+				X:            spec.X,
+				Y:            spec.Y,
+			}, r.session)
+			if err != nil {
+				log.Printf("create map animal %q: %v", spec.ID, err)
+				continue
+			}
+			npc = dog
 		}
-		entry := &mapAnimalEntry{id: spec.ID, npc: npc}
+		entry := &mapAnimalEntry{id: spec.ID, npc: npc, cow: spec.Kind == "cow"}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
 		r.entries = append(r.entries, entry)
 		if spec.ID == world.DogCompanionID {
@@ -122,20 +170,60 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		npc.SetOnFrame(func(player body.Collidable) {
 			r.overlay.Update(player)
 		})
-		npc.SetOnApproach(func() {
-			r.onDogApproach(entry)
-		})
-		npc.SetOnCapture(func() {
-			r.onDogCapture()
-		})
-		npc.SetOnActivated(func() {
-			r.activate(entry, ts, iso)
-		})
+		if entry.cow {
+			npc.SetOnApproach(func() {
+				r.onCowApproach()
+			})
+			npc.SetOnCapture(func() {
+				r.onCowCapture()
+			})
+		} else {
+			npc.SetOnApproach(func() {
+				r.onDogApproach(entry)
+			})
+			npc.SetOnCapture(func() {
+				r.onDogCapture()
+			})
+			if dog, ok := npc.(*gamenpcs.WildDogNPC); ok {
+				dog.SetOnActivated(func() {
+					r.activate(entry, ts, iso)
+				})
+			}
+		}
 		ts.PhysicsSpace().AddBody(npc)
 		if r.ctx != nil && r.ctx.ActorManager != nil {
 			r.ctx.ActorManager.Register(npc)
 		}
 	}
+}
+
+// onCowApproach shows the cow tutorial dialogue the first time Noah enters the
+// cow's awareness radius.
+func (r *animalRuntime) onCowApproach() {
+	if r == nil {
+		return
+	}
+	r.cowTutorial = true
+	r.cowApproachDone = true
+	if r.ctx == nil || r.ctx.DialogueManager == nil {
+		return
+	}
+	r.ctx.DialogueManager.ShowMessages([]string{
+		"A skittish cow. It stays calm while you are far.",
+		"Walk in slowly and press F to call it calm.",
+		"Press G to shout. Fast moves or getting too close scare it.",
+		"When it is tame, walk up and press E to capture it.",
+	}, "bottom", 0)
+}
+
+// onCowCapture shows the capture reward banner and hides cow tutorial rows.
+func (r *animalRuntime) onCowCapture() {
+	if r == nil {
+		return
+	}
+	r.cowTutorial = false
+	r.feedbackText = cowCaptureFeedback
+	r.feedbackFrames = tutorialFeedbackFrames
 }
 
 // onDogApproach shows the tutorial speech when Noah first gets close to the
@@ -197,23 +285,48 @@ func (r *animalRuntime) tutorialTasks() []gamehud.TutorialTask {
 	if r == nil || r.session == nil {
 		return nil
 	}
+	var tasks []gamehud.TutorialTask
 	captured := r.session.AnimalCaptured(world.DogCompanionID)
 	active := r.session.AnimalActive(world.DogCompanionID)
-	if !r.dogTutorial && !captured && !active {
+	if r.dogTutorial || captured || active {
+		record, _ := r.session.AnimalRecord(world.DogCompanionID)
+		returned := active && record.Location == world.LocationHub
+		approach := r.tutorialApproachDone || captured || active
+		if !approach || !captured || !active || !returned {
+			tasks = []gamehud.TutorialTask{
+				{Label: tutorialDogApproachDone, Done: approach},
+				{Label: tutorialDogCaptureLabel, Done: captured},
+				{Label: tutorialDogActivateLabel, Done: active},
+				{Label: tutorialDogReturnLabel, Done: returned},
+			}
+		}
+	}
+	tasks = append(tasks, r.cowTutorialTasks()...)
+	return tasks
+}
+
+// cowTutorialTasks returns the cow tutorial rows while the cow tutorial is
+// active and the cow is still wild.
+func (r *animalRuntime) cowTutorialTasks() []gamehud.TutorialTask {
+	if r == nil || !r.cowTutorial {
 		return nil
 	}
-	record, _ := r.session.AnimalRecord(world.DogCompanionID)
-	returned := active && record.Location == world.LocationHub
-	approach := r.tutorialApproachDone || captured || active
-	if approach && captured && active && returned {
-		return nil
+	for _, entry := range r.entries {
+		if entry == nil || !entry.cow || entry.npc == nil {
+			continue
+		}
+		animal := entry.npc.Animal()
+		if animal == nil || animal.Lifecycle() == animals.LifecycleCaptured {
+			return nil
+		}
+		report := animal.Progress()
+		return []gamehud.TutorialTask{
+			{Label: cowTutorialMoodTask, Done: r.cowApproachDone},
+			{Label: cowTutorialCallTask, Done: report.Complete},
+			{Label: cowTutorialCaptureTask, Done: false},
+		}
 	}
-	return []gamehud.TutorialTask{
-		{Label: tutorialDogApproachDone, Done: approach},
-		{Label: tutorialDogCaptureLabel, Done: captured},
-		{Label: tutorialDogActivateLabel, Done: active},
-		{Label: tutorialDogReturnLabel, Done: returned},
-	}
+	return nil
 }
 
 // tutorialBanner returns the active reward banner text.
@@ -290,6 +403,38 @@ func (r *animalRuntime) capturePrompt() (string, bool) {
 		}
 		if prompt := entry.npc.Interaction().CapturePrompt(player); prompt != "" {
 			return prompt, true
+		}
+	}
+	return "", false
+}
+
+func (r *animalRuntime) callPrompt() (string, bool) {
+	if r == nil {
+		return "", false
+	}
+	player := r.playerCollidable()
+	for _, entry := range r.entries {
+		if entry == nil || entry.npc == nil {
+			continue
+		}
+		if prompt := entry.npc.CallPrompt(player); prompt != "" {
+			return prompt, true
+		}
+	}
+	return "", false
+}
+
+func (r *animalRuntime) hint() (string, bool) {
+	if r == nil {
+		return "", false
+	}
+	player := r.playerCollidable()
+	for _, entry := range r.entries {
+		if entry == nil || entry.npc == nil {
+			continue
+		}
+		if hint := entry.npc.Hint(player); hint != "" {
+			return hint, true
 		}
 	}
 	return "", false

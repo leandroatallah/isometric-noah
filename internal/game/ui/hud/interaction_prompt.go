@@ -28,6 +28,7 @@ type InteractionPromptHUD struct {
 	source    InteractionPromptSource
 	font      *font.FontText
 	actionKey string
+	keyless   bool
 }
 
 // NewInteractionPromptHUD builds the action prompt HUD.
@@ -49,6 +50,24 @@ func NewCompanionPromptHUD(source InteractionPromptSource, fontText *font.FontTe
 	}
 }
 
+// NewKeyedPromptHUD builds an action prompt HUD with an explicit key hint.
+func NewKeyedPromptHUD(actionKey string, source InteractionPromptSource, fontText *font.FontText) *InteractionPromptHUD {
+	return &InteractionPromptHUD{
+		source:    source,
+		font:      fontText,
+		actionKey: actionKey,
+	}
+}
+
+// NewAnimalHintHUD builds a hint HUD that draws plain text without a key prefix.
+func NewAnimalHintHUD(source InteractionPromptSource, fontText *font.FontText) *InteractionPromptHUD {
+	return &InteractionPromptHUD{
+		source:  source,
+		font:    fontText,
+		keyless: true,
+	}
+}
+
 // Draw renders the prompt when the source reports an eligible target.
 func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 	if h == nil || screen == nil || h.source == nil || h.font == nil {
@@ -59,11 +78,14 @@ func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	actionKey := h.actionKey
-	if actionKey == "" {
-		actionKey = interactionPromptActionKey
+	textLabel := label
+	if !h.keyless {
+		actionKey := h.actionKey
+		if actionKey == "" {
+			actionKey = interactionPromptActionKey
+		}
+		textLabel = interactionPromptKeyText(actionKey, label)
 	}
-	textLabel := interactionPromptKeyText(actionKey, label)
 	bounds := screen.Bounds()
 	textW, textH := text.Measure(textLabel, h.font.NewFace(interactionPromptSize), 0)
 	boxW := float32(textW) + 2*interactionPromptPadX

@@ -71,11 +71,12 @@ type Session struct {
 	Materials *gameitems.Materials
 	Ark       *ark.Progress
 
-	location      Location
-	pendingSpawn  string
-	companion     CompanionSlot
-	animalRecords map[string]*AnimalRecord
-	activeAnimal  string
+	location       Location
+	pendingSpawn   string
+	companion      CompanionSlot
+	animalRecords  map[string]*AnimalRecord
+	animalProgress map[string]int
+	activeAnimal   string
 }
 
 // NewSession returns a fresh session at the hub with no active companion, no
@@ -86,11 +87,12 @@ func NewSession() *Session {
 	progress := ark.NewProgress(ark.DefaultRequirement())
 	progress.SyncLimits(materials)
 	return &Session{
-		Materials:     materials,
-		Ark:           progress,
-		location:      LocationHub,
-		companion:     CompanionSlot{},
-		animalRecords: make(map[string]*AnimalRecord),
+		Materials:      materials,
+		Ark:            progress,
+		location:       LocationHub,
+		companion:      CompanionSlot{},
+		animalRecords:  make(map[string]*AnimalRecord),
+		animalProgress: make(map[string]int),
 	}
 }
 
@@ -212,7 +214,37 @@ func (s *Session) CaptureAnimal(id string, use animals.UseKind, location string)
 		Use:      use,
 		Captured: true,
 	}
+	delete(s.animalProgress, id)
 	return true
+}
+
+// AnimalProgress returns the saved taming rule progress for the animal, or 0.
+func (s *Session) AnimalProgress(id string) int {
+	if s == nil || id == "" {
+		return 0
+	}
+	return s.animalProgress[id]
+}
+
+// SetAnimalProgress saves the taming rule progress for the animal. It rejects
+// nil sessions, empty IDs, and negative values without mutating state.
+func (s *Session) SetAnimalProgress(id string, progress int) bool {
+	if s == nil || id == "" || progress < 0 {
+		return false
+	}
+	if s.animalProgress == nil {
+		s.animalProgress = make(map[string]int)
+	}
+	s.animalProgress[id] = progress
+	return true
+}
+
+// ClearAnimalProgress removes the saved taming progress for the animal.
+func (s *Session) ClearAnimalProgress(id string) {
+	if s == nil || id == "" {
+		return
+	}
+	delete(s.animalProgress, id)
 }
 
 // ActivateAnimal activates a captured usable animal at the current location.
