@@ -65,6 +65,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm
 	session := world.NewSession()
+	completeDogTutorialForTest(t, session)
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
@@ -95,16 +96,15 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if got, want := a.StatusLabel(), "Calm"; got != want {
 		t.Errorf("initial cow label = %q; want %q", got, want)
 	}
-	if got := len(bodiesOf[*gamenpcs.WildDogNPC](ctx)); got != 1 {
-		t.Fatalf("forest wild dogs = %d; want 1", got)
+	if got := len(bodiesOf[*gamenpcs.WildDogNPC](ctx)); got != 0 {
+		t.Fatalf("forest wild dogs = %d; want 0 (dog tutorial complete)", got)
 	}
-	dogs := bodiesOf[*gamenpcs.WildDogNPC](ctx)
 	player := scene.Player()
 	if player == nil {
 		t.Fatal("scene player is nil")
 	}
-	if tasks := scene.runtime.tutorialTasks(); len(tasks) != 4 {
-		t.Fatalf("initial tasks = %+v; want 4 dog rows before cow approach", tasks)
+	if tasks := scene.runtime.tutorialTasks(); len(tasks) != 0 {
+		t.Fatalf("initial tasks = %+v; want 0 after completed dog tutorial", tasks)
 	}
 
 	// Entering awareness shows the cow tutorial once and the call prompt.
@@ -135,13 +135,13 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 		t.Errorf("callPrompt = (%q,%v); want Call cow,true", prompt, ok)
 	}
 	tasks := scene.runtime.tutorialTasks()
-	if len(tasks) != 7 {
-		t.Fatalf("tasks after cow approach = %+v; want 4 dog + 3 cow rows", tasks)
+	if len(tasks) != 3 {
+		t.Fatalf("tasks after cow approach = %+v; want 3 cow rows", tasks)
 	}
-	if tasks[4].Label != "Watch the cow's mood" || !tasks[4].Done ||
-		tasks[5].Label != "Call the cow [F]" || tasks[5].Done ||
-		tasks[6].Label != "Capture the cow [E]" || tasks[6].Done {
-		t.Errorf("cow tutorial rows = %+v; want mood done, call, capture pending", tasks[4:])
+	if tasks[0].Label != "Watch the cow's mood" || !tasks[0].Done ||
+		tasks[1].Label != "Call the cow [F]" || tasks[1].Done ||
+		tasks[2].Label != "Capture the cow [E]" || tasks[2].Done {
+		t.Errorf("cow tutorial rows = %+v; want mood done, call, capture pending", tasks)
 	}
 
 	// Three calm calls: each call roots Noah briefly, the cow walks away and
@@ -250,10 +250,9 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if dm.ShowMessagesCalls != 1 {
 		t.Errorf("ShowMessagesCalls after capture = %d; want still 1", dm.ShowMessagesCalls)
 	}
-	if tasks := scene.runtime.tutorialTasks(); len(tasks) != 4 {
-		t.Errorf("tasks after cow capture = %+v; want 4 dog rows only", tasks)
+	if tasks := scene.runtime.tutorialTasks(); len(tasks) != 0 {
+		t.Errorf("tasks after cow capture = %+v; want no rows", tasks)
 	}
-	_ = dogs
 	scene.DrawOver(ebiten.NewImage(320, 224))
 
 	// Re-entering the forest restores the captured cow calm and complete.
@@ -281,6 +280,7 @@ func TestForestCowPartialProgressPersistsAcrossScenes(t *testing.T) {
 		t.Fatalf("SetCurrentPhase(forest): %v", err)
 	}
 	session := world.NewSession()
+	completeDogTutorialForTest(t, session)
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
@@ -295,8 +295,8 @@ func TestForestCowPartialProgressPersistsAcrossScenes(t *testing.T) {
 	if player == nil {
 		t.Fatal("first scene player is nil")
 	}
-	if tasks := first.runtime.tutorialTasks(); len(tasks) != 4 {
-		t.Fatalf("first tasks = %+v; want 4 dog rows", tasks)
+	if tasks := first.runtime.tutorialTasks(); len(tasks) != 0 {
+		t.Fatalf("first tasks = %+v; want 0 after completed dog tutorial", tasks)
 	}
 	placePlayerNearCow(player, cow)
 	if err := first.Update(); err != nil {

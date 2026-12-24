@@ -1,8 +1,10 @@
 package gamesetup
 
 import (
+	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
@@ -346,7 +348,14 @@ func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 			t.Errorf("phase %d map has no Exits", phaseID)
 			continue
 		}
+		seenExitIDs := map[string]bool{}
 		for _, ex := range exits {
+			if ex.ID == "" {
+				t.Errorf("phase %d has exit with empty ID", phaseID)
+			} else if seenExitIDs[ex.ID] {
+				t.Errorf("phase %d has duplicate exit ID %q", phaseID, ex.ID)
+			}
+			seenExitIDs[ex.ID] = true
 			targetLoc := world.Location(ex.TargetLocation)
 			targetPhaseID, ok := world.PhaseIDForLocation(targetLoc)
 			if !ok {
@@ -363,5 +372,260 @@ func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 					phaseID, ex.ID, ex.TargetSpawn, targetPhaseID)
 			}
 		}
+	}
+}
+
+func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
+	type anchor struct {
+		label string
+		x, y  int
+	}
+	obstacleRects := func(tm *tilemap.Tilemap) []image.Rectangle {
+		t.Helper()
+		var rects []image.Rectangle
+		for _, layer := range tm.Layers {
+			if layer == nil || layer.Type != "objectgroup" ||
+				!strings.Contains(strings.ToLower(layer.Name), "obstacle") {
+				continue
+			}
+			for _, obj := range layer.Objects {
+				if obj == nil {
+					continue
+				}
+				obstacle := tm.NewObstacleRect(obj, "OBSTACLE", true)
+				rects = append(rects, obstacle.CollisionPosition()...)
+			}
+		}
+		return rects
+	}
+	checkAnchors := func(t *testing.T, mapName string, tm *tilemap.Tilemap, anchors []anchor) {
+		t.Helper()
+		obstacles := obstacleRects(tm)
+		worldW := tm.Width * tm.Tilewidth
+		worldH := tm.Height * tm.Tileheight
+		for _, a := range anchors {
+			if a.x < 0 || a.x >= worldW || a.y < 0 || a.y >= worldH {
+				t.Errorf("%s %s anchor (%d,%d) outside bounds %dx%d",
+					mapName, a.label, a.x, a.y, worldW, worldH)
+			}
+			pt := image.Pt(a.x, a.y)
+			for _, rect := range obstacles {
+				if pt.In(rect) {
+					t.Errorf("%s %s anchor (%d,%d) inside obstacle rect %v",
+						mapName, a.label, a.x, a.y, rect)
+				}
+			}
+		}
+	}
+	checkUnique := func(t *testing.T, mapName, kind string, ids []string) {
+		t.Helper()
+		seen := map[string]bool{}
+		for _, id := range ids {
+			if id == "" {
+				t.Errorf("%s has %s with empty ID", mapName, kind)
+				continue
+			}
+			if seen[id] {
+				t.Errorf("%s has duplicate %s ID %q", mapName, kind, id)
+			}
+			seen[id] = true
+		}
+	}
+
+	hub := loadWorldMap(t, hubMapPath)
+	{
+		var anchors []anchor
+		if x, y, ok := hub.GetPlayerStartPosition(); !ok {
+			t.Error("hub has no PlayerStart")
+		} else {
+			anchors = append(anchors, anchor{"PlayerStart", x, y})
+		}
+		spawns := hub.GetSpawnPoints()
+		spawnNames := make([]string, 0, len(spawns))
+		spawnBy := map[string]tilemap.SpawnPoint{}
+		for _, sp := range spawns {
+			spawnNames = append(spawnNames, sp.Name)
+			spawnBy[sp.Name] = sp
+			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
+		}
+		checkUnique(t, "hub", "spawn", spawnNames)
+		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow"} {
+			if _, ok := spawnBy[want]; !ok {
+				t.Errorf("hub missing required spawn %q", want)
+			}
+		}
+
+		exits := hub.GetExits()
+		exitIDs := make([]string, 0, len(exits))
+		exitsByTarget := map[world.Location]tilemap.ExitPoint{}
+		for _, ex := range exits {
+			exitIDs = append(exitIDs, ex.ID)
+			exitsByTarget[world.Location(ex.TargetLocation)] = ex
+			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
+		}
+		checkUnique(t, "hub", "exit", exitIDs)
+		forestExit, ok := exitsByTarget[world.LocationForest]
+		if !ok {
+			t.Error("hub missing forest exit")
+		} else {
+			if forestExit.TargetSpawn != "from_hub" ||
+				!forestExit.RequiresArkComplete ||
+				forestExit.LockedPrompt != "Complete the Ark first" {
+				t.Errorf("hub forest exit = %+v; want from_hub, Ark-gated, prompt Complete the Ark first", forestExit)
+			}
+		}
+		arkExit, ok := exitsByTarget[world.LocationArkSite]
+		if !ok {
+			t.Error("hub missing Ark-site exit")
+		} else if arkExit.TargetSpawn != "from_hub" || arkExit.RequiresArkComplete {
+			t.Errorf("hub Ark-site exit = %+v; want open from_hub exit", arkExit)
+		}
+
+		landmarks := hub.GetLandmarks()
+		landmarkIDs := make([]string, 0, len(landmarks))
+		houseFound := false
+		for _, lm := range landmarks {
+			landmarkIDs = append(landmarkIDs, lm.ID)
+			anchors = append(anchors, anchor{"landmark " + lm.ID, lm.X, lm.Y})
+			if lm.ID == "house" && lm.Type == "house" {
+				houseFound = true
+			}
+		}
+		checkUnique(t, "hub", "landmark", landmarkIDs)
+		if !houseFound {
+			t.Errorf("hub landmarks = %+v; want house landmark", landmarks)
+		}
+
+		counts := map[string]int{}
+		for _, item := range hub.GetItemsPositionID() {
+			counts[item.ItemType]++
+		}
+		if counts["TREE"] != 8 || counts["ROCK"] != 5 {
+			t.Errorf("hub harvestable items = %v; want 8 TREE + 5 ROCK", counts)
+		}
+		checkAnchors(t, "hub", hub, anchors)
+	}
+
+	forest := loadWorldMap(t, forestMapPath)
+	{
+		var anchors []anchor
+		if x, y, ok := forest.GetPlayerStartPosition(); !ok {
+			t.Error("forest has no PlayerStart")
+		} else {
+			anchors = append(anchors, anchor{"PlayerStart", x, y})
+		}
+		spawns := forest.GetSpawnPoints()
+		spawnNames := make([]string, 0, len(spawns))
+		spawnBy := map[string]tilemap.SpawnPoint{}
+		for _, sp := range spawns {
+			spawnNames = append(spawnNames, sp.Name)
+			spawnBy[sp.Name] = sp
+			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
+		}
+		checkUnique(t, "forest", "spawn", spawnNames)
+		if _, ok := spawnBy["from_hub"]; !ok {
+			t.Error("forest missing required spawn from_hub")
+		}
+
+		exits := forest.GetExits()
+		exitIDs := make([]string, 0, len(exits))
+		hubExitFound := false
+		for _, ex := range exits {
+			exitIDs = append(exitIDs, ex.ID)
+			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
+			if world.Location(ex.TargetLocation) == world.LocationHub {
+				hubExitFound = true
+				if ex.TargetSpawn != "hub_from_forest" ||
+					ex.LockedPrompt != "Ride the cow home" {
+					t.Errorf("forest hub exit = %+v; want hub_from_forest and prompt Ride the cow home", ex)
+				}
+			}
+		}
+		checkUnique(t, "forest", "exit", exitIDs)
+		if !hubExitFound {
+			t.Error("forest missing return exit to hub")
+		}
+
+		animals := forest.GetAnimals()
+		animalIDs := make([]string, 0, len(animals))
+		animalByID := map[string]tilemap.MarkerPoint{}
+		for _, marker := range animals {
+			animalIDs = append(animalIDs, marker.ID)
+			animalByID[marker.ID] = marker
+			anchors = append(anchors, anchor{"animal " + marker.ID, marker.X, marker.Y})
+		}
+		checkUnique(t, "forest", "animal", animalIDs)
+		if dog, ok := animalByID[world.DogCompanionID]; !ok {
+			t.Error("forest missing dog_0 animal marker")
+		} else if dog.X != 6400 || dog.Y != 704 {
+			t.Errorf("forest dog_0 = (%d,%d); want (6400,704)", dog.X, dog.Y)
+		}
+		if cow, ok := animalByID[world.CowMountID]; !ok {
+			t.Error("forest missing cow_0 animal marker")
+		} else if cow.X != 3600 || cow.Y != 900 ||
+			cow.Properties["reset_x"] != "3600" || cow.Properties["reset_y"] != "900" {
+			t.Errorf("forest cow_0 = (%d,%d,%v); want (3600,900) with matching reset",
+				cow.X, cow.Y, cow.Properties)
+		}
+		checkAnchors(t, "forest", forest, anchors)
+	}
+
+	ark := loadWorldMap(t, arkMapPath)
+	{
+		var anchors []anchor
+		if x, y, ok := ark.GetPlayerStartPosition(); !ok {
+			t.Error("ark-site has no PlayerStart")
+		} else {
+			anchors = append(anchors, anchor{"PlayerStart", x, y})
+		}
+		spawns := ark.GetSpawnPoints()
+		spawnNames := make([]string, 0, len(spawns))
+		spawnBy := map[string]tilemap.SpawnPoint{}
+		for _, sp := range spawns {
+			spawnNames = append(spawnNames, sp.Name)
+			spawnBy[sp.Name] = sp
+			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
+		}
+		checkUnique(t, "ark-site", "spawn", spawnNames)
+		if _, ok := spawnBy["from_hub"]; !ok {
+			t.Error("ark-site missing required spawn from_hub")
+		}
+
+		exits := ark.GetExits()
+		exitIDs := make([]string, 0, len(exits))
+		hubExitFound := false
+		for _, ex := range exits {
+			exitIDs = append(exitIDs, ex.ID)
+			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
+			if world.Location(ex.TargetLocation) == world.LocationHub {
+				hubExitFound = true
+				if ex.TargetSpawn != "hub_from_ark_site" {
+					t.Errorf("ark-site hub exit = %+v; want hub_from_ark_site", ex)
+				}
+			}
+		}
+		checkUnique(t, "ark-site", "exit", exitIDs)
+		if !hubExitFound {
+			t.Error("ark-site missing return exit to hub")
+		}
+
+		landmarks := ark.GetLandmarks()
+		landmarkIDs := make([]string, 0, len(landmarks))
+		arkFound := false
+		for _, lm := range landmarks {
+			landmarkIDs = append(landmarkIDs, lm.ID)
+			anchors = append(anchors, anchor{"landmark " + lm.ID, lm.X, lm.Y})
+			if lm.ID == "ark" && lm.Type == "ark" {
+				arkFound = true
+			}
+		}
+		checkUnique(t, "ark-site", "landmark", landmarkIDs)
+		if !arkFound {
+			t.Errorf("ark-site landmarks = %+v; want ark landmark", landmarks)
+		}
+		if got := ark.GetAnimals(); len(got) != 0 {
+			t.Errorf("ark-site animals = %+v; want none", got)
+		}
+		checkAnchors(t, "ark-site", ark, anchors)
 	}
 }

@@ -125,6 +125,10 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 			log.Printf("skip malformed animal marker %q", marker.ID)
 			continue
 		}
+		if spec.Kind == "cow" && spec.Location == string(world.LocationForest) &&
+			(r.session == nil || !r.session.DogTutorialComplete()) {
+			continue
+		}
 		if r.session != nil {
 			if r.session.AnimalHomed(spec.ID) || r.session.AnimalActive(spec.ID) {
 				continue

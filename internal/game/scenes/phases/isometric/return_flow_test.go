@@ -49,6 +49,7 @@ func TestForestHubExitRequiresRidingCapturedCow(t *testing.T) {
 		t.Fatalf("SetCurrentPhase(forest): %v", err)
 	}
 	session := world.NewSession()
+	completeDogTutorialForTest(t, session)
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
@@ -171,6 +172,9 @@ func TestHubEntryAloneResetsUnmountedCowCaptureWithoutHomecoming(t *testing.T) {
 	}
 	if !session.CaptureAnimal(world.DogCompanionID, animals.UseCompanion, string(world.LocationForest)) {
 		t.Fatal("CaptureAnimal dog_0 = false")
+	}
+	if !session.ActivateAnimal(world.DogCompanionID, string(world.LocationForest)) {
+		t.Fatal("ActivateAnimal dog_0 = false")
 	}
 	if err := pm.SetCurrentPhase(world.PhaseHub); err != nil {
 		t.Fatalf("SetCurrentPhase(hub): %v", err)

@@ -68,6 +68,101 @@ func TestSessionAnimalsEmptyAndCaptureValidation(t *testing.T) {
 	}
 }
 
+func TestSessionDogTutorialCompleteRequiresCapturedActivatedHomed(t *testing.T) {
+	newSession := func(t *testing.T) *Session {
+		t.Helper()
+		s := NewSession()
+		s.SetCurrentLocation(LocationForest)
+		return s
+	}
+	tests := []struct {
+		name string
+		seed func(t *testing.T, s *Session)
+		want bool
+	}{
+		{
+			name: "fresh",
+			seed: func(*testing.T, *Session) {},
+			want: false,
+		},
+		{
+			name: "captured only",
+			seed: func(t *testing.T, s *Session) {
+				t.Helper()
+				if !s.CaptureAnimal(DogCompanionID, animals.UseCompanion, string(LocationForest)) {
+					t.Fatal("CaptureAnimal dog_0 = false")
+				}
+			},
+			want: false,
+		},
+		{
+			name: "activated not homed",
+			seed: func(t *testing.T, s *Session) {
+				t.Helper()
+				if !s.CaptureAnimal(DogCompanionID, animals.UseCompanion, string(LocationForest)) {
+					t.Fatal("CaptureAnimal dog_0 = false")
+				}
+				if !s.ActivateAnimal(DogCompanionID, string(LocationForest)) {
+					t.Fatal("ActivateAnimal dog_0 = false")
+				}
+			},
+			want: false,
+		},
+		{
+			name: "homed not activated",
+			seed: func(t *testing.T, s *Session) {
+				t.Helper()
+				if !s.CaptureAnimal(DogCompanionID, animals.UseCompanion, string(LocationForest)) {
+					t.Fatal("CaptureAnimal dog_0 = false")
+				}
+				s.HomeAtFarm()
+			},
+			want: false,
+		},
+		{
+			name: "captured activated homed",
+			seed: func(t *testing.T, s *Session) {
+				t.Helper()
+				if !s.CaptureAnimal(DogCompanionID, animals.UseCompanion, string(LocationForest)) {
+					t.Fatal("CaptureAnimal dog_0 = false")
+				}
+				if !s.ActivateAnimal(DogCompanionID, string(LocationForest)) {
+					t.Fatal("ActivateAnimal dog_0 = false")
+				}
+				s.HomeAtFarm()
+			},
+			want: true,
+		},
+		{
+			name: "other animal complete does not count",
+			seed: func(t *testing.T, s *Session) {
+				t.Helper()
+				if !s.CaptureAnimal("dog_1", animals.UseCompanion, string(LocationForest)) {
+					t.Fatal("CaptureAnimal dog_1 = false")
+				}
+				if !s.ActivateAnimal("dog_1", string(LocationForest)) {
+					t.Fatal("ActivateAnimal dog_1 = false")
+				}
+				s.HomeAtFarm()
+			},
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSession(t)
+			tt.seed(t, s)
+			if got := s.DogTutorialComplete(); got != tt.want {
+				t.Errorf("DogTutorialComplete() = %v; want %v", got, tt.want)
+			}
+		})
+	}
+	var nilSession *Session
+	if nilSession.DogTutorialComplete() {
+		t.Error("nil DogTutorialComplete() = true; want false")
+	}
+}
+
 func TestSessionTutorialDogActivationUsesDefaultDogCompanionSlot(t *testing.T) {
 	s := NewSession()
 	s.SetCurrentLocation(LocationForest)

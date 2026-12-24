@@ -297,6 +297,13 @@ func (s *Session) AnimalHomed(id string) bool {
 	return ok && record.Homed
 }
 
+// DogTutorialComplete reports whether the tutorial dog has been captured,
+// activated, and homed at the farm.
+func (s *Session) DogTutorialComplete() bool {
+	record, ok := s.AnimalRecord(DogCompanionID)
+	return ok && record.Captured && record.Activated && record.Homed
+}
+
 // CowReturnRequiresMount reports whether the cow was captured but has not
 // been brought home yet and is not currently being ridden. The forest exit to
 // the farm stays locked until Noah mounts the captured cow.

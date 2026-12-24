@@ -143,9 +143,10 @@ Return the animal to the farm
   `Ride the cow home` prompt; returning to the farm on foot resets the cow
   capture and taming progress, with no homecoming feedback and a fresh wild cow
   on the next forest visit.
-- **Sandbox cow visibility:** The current sandbox shows the cow before the dog
-  capture phase. In the final level the cow must not be visible until the dog
-  capture phase is complete.
+- **Cow visibility gate:** The forest cow is hidden until the dog tutorial is
+  complete (dog captured, activated, and homed at the farm); it then appears in
+  the existing forest encounter area on the next forest visit. Before that gate,
+  no cow actor, status label, prompt, or tutorial row is visible.
 
 ### 5.3 Animal Behaviour, Mood, Taming Rules, and Puzzles
 
@@ -244,8 +245,9 @@ Return the animal to the farm
    approach, capture, activation, and return home; returning to the farm hub
    clears the active selection, places the dog in the farm roster, and
    completes the list.
-3. **Forest cow tutorial (behaviour and mood):** The forest holds a wild cow
-   as the first tameable animal. It is calm while Noah is far (wandering near
+3. **Forest cow tutorial (behaviour and mood):** After the dog tutorial is
+   complete, the existing forest encounter area holds a wild cow as the first
+   tameable animal. It is calm while Noah is far (wandering near
    its reset point) and becomes stressed when he approaches calmly (staying
    still). Noah presses call (`F`) inside its interaction radius to calm it.
    Noah is rooted briefly while the cow walks away and returns to its reset
