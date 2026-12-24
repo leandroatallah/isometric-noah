@@ -73,6 +73,7 @@ animal or none); `096` assembles and playtests the full first level.
 | `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress |
 | `095-mount-return-flow` | done | Slow one-purpose cow mount, persisted mounted routing, farm-entry active clearing, one-shot cow homecoming dialogue/feedback, wandering dog/cow farm roster, single active animal selection, unmounted-return reset, forest cow exit gating; no Ark delivery |
 | `096-mvp-level-assembly` | done | Full first-level assembly, cow gated behind completed dog tutorial, existing forest cow encounter, mounted farm homecoming, map/route validation, playtest script; no Ark delivery |
+| `097-speakable-npcs` | done | Generic unnamed human NPCs, 0-2 random at hub/Ark site from data file, placeholder shared sprite, non-blocking wander, `[E] Talk` in touch range, repeat data lines via dialogue box, speaker-only dialogue freeze, exits win over NPCs, session talked state |
 
 Story folders `090`, `091`, `094`, `095`, `096` exist. `093` was completed out of
 order; future high IDs continue after it (`094` onward). `085`–`088` have no
@@ -85,8 +86,8 @@ story folders and are recorded here and in the epic instead.
 The MVP first-level loop through `096-mvp-level-assembly` is complete: hub
 start, Ark construction gate, forest dog tutorial, dog-gated forest cow,
 mounted cow homecoming, farm roster selection, and construction-only Ark site.
-New blank backlog stories are ready for human review:
-`097-speakable-npcs` and `098-define-animal-species-and-roles`.
+`097-speakable-npcs` is done. The blank backlog story
+`098-define-animal-species-and-roles` is ready for human review.
 
 `096` was assembled around Option A: the existing forest cow area is used (no
 new map/phase); the cow is hidden until the dog tutorial is complete (dog

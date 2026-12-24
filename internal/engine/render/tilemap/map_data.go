@@ -235,6 +235,13 @@ func (t *Tilemap) GetPuzzles() []MarkerPoint {
 	return t.getMarkerPoints("Puzzles")
 }
 
+// GetNpcSpawnPoints parses the NpcSpawns object layer into allowed random NPC
+// spawn markers. Maps without the layer return nil, so they spawn no random
+// NPCs.
+func (t *Tilemap) GetNpcSpawnPoints() []MarkerPoint {
+	return t.getMarkerPoints("NpcSpawns")
+}
+
 func (t *Tilemap) getMarkerPoints(layerName string) []MarkerPoint {
 	layer, ok := t.objectLayer(layerName)
 	if !ok {

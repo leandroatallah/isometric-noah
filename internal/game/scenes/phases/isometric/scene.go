@@ -275,6 +275,7 @@ func initSceneActors(
 		scene.runtime.initAnimals(ts, isoScene)
 		scene.runtime.spawnFarmRoster(ts, isoScene, newlyHomed)
 	}
+	spawnVillagers(ctx, ts, session)
 	syncMountedPlayer(session, isoScene)
 	spawnCompanion(ctx, ts, session, isoScene)
 }

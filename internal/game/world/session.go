@@ -82,6 +82,7 @@ type Session struct {
 	animalRecords  map[string]*AnimalRecord
 	animalProgress map[string]int
 	activeAnimal   string
+	talkedNPCs     map[string]bool
 }
 
 // NewSession returns a fresh session at the hub with no active companion, no
@@ -98,6 +99,7 @@ func NewSession() *Session {
 		companion:      CompanionSlot{},
 		animalRecords:  make(map[string]*AnimalRecord),
 		animalProgress: make(map[string]int),
+		talkedNPCs:     make(map[string]bool),
 	}
 }
 
@@ -429,6 +431,27 @@ func (s *Session) CapturedAnimals() []AnimalRecord {
 		return records[i].ID < records[j].ID
 	})
 	return records
+}
+
+// MarkNPCTalked records that Noah talked to the NPC. It rejects nil sessions
+// and empty IDs without mutating state.
+func (s *Session) MarkNPCTalked(id string) bool {
+	if s == nil || id == "" {
+		return false
+	}
+	if s.talkedNPCs == nil {
+		s.talkedNPCs = make(map[string]bool)
+	}
+	s.talkedNPCs[id] = true
+	return true
+}
+
+// NPCTalked reports whether Noah has talked to the NPC in this session.
+func (s *Session) NPCTalked(id string) bool {
+	if s == nil || id == "" {
+		return false
+	}
+	return s.talkedNPCs[id]
 }
 
 // PhaseIDForLocation maps a location to its phase ID.

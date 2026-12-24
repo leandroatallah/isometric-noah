@@ -24,6 +24,14 @@ type Interactable interface {
 	Interact(player body.Collidable)
 }
 
+// InteractionPriority is an optional interface for interactables that must be
+// chosen before another eligible target regardless of distance. Lower values
+// win; interactables without it use 0, so an NPC returning a positive value
+// defers to exits, harvest nodes, and other default interactables.
+type InteractionPriority interface {
+	InteractionPriority() int
+}
+
 // OutlineRect is an optional interface for interactables whose highlight
 // should trace a world-space rectangle instead of the default tile diamond
 // drawn under the body's foot anchor.
@@ -62,18 +70,23 @@ func (s *IsoPhaseScene) handleInteraction() {
 	}
 
 	target := s.interactTarget
+	if speaker, ok := target.(dialogueFreezable); ok {
+		s.dialogueSpeaker = speaker
+	}
 	target.Interact(s.player)
 	if !target.CanInteract(s.player) {
 		s.interactTarget = s.nearestInteractable()
 	}
 }
 
-// nearestInteractable returns the eligible interactable closest to the player,
-// measured between collision-rectangle centers. Ties keep the first body in
-// the space's deterministic order.
+// nearestInteractable returns the eligible interactable with the lowest
+// interaction priority, then closest to the player, measured between
+// collision-rectangle centers. Ties keep the first body in the space's
+// deterministic order.
 func (s *IsoPhaseScene) nearestInteractable() Interactable {
 	px, py := playerCenter(s.player)
 	bestDist := math.MaxFloat64
+	bestPriority := math.MaxInt
 	var best Interactable
 
 	for _, b := range s.space.Bodies() {
@@ -81,10 +94,18 @@ func (s *IsoPhaseScene) nearestInteractable() Interactable {
 		if !ok || !it.CanInteract(s.player) {
 			continue
 		}
+		priority := 0
+		if p, hasPriority := it.(InteractionPriority); hasPriority {
+			priority = p.InteractionPriority()
+		}
+		if priority > bestPriority {
+			continue
+		}
 		ix, iy := bodyCenter(it)
 		dx, dy := ix-px, iy-py
 		dist := dx*dx + dy*dy
-		if dist < bestDist {
+		if priority < bestPriority || dist < bestDist {
+			bestPriority = priority
 			bestDist = dist
 			best = it
 		}

@@ -119,6 +119,7 @@ type IsoPhaseScene struct {
 	// dialogueWasSpeaking remembers the previous frame's dialogue state so the
 	// closing frame also stays frozen (no movement, no pause on confirm).
 	dialogueWasSpeaking  bool
+	dialogueSpeaker      dialogueFreezable
 	dialogueFrozenBodies []dialogueFreezable
 
 	// flashCount tracks screen-flash frames.
@@ -195,6 +196,7 @@ func (s *IsoPhaseScene) OnStart() {
 	s.interactHeld = input.CommandsReader().Interact
 	s.interactTarget = nil
 	s.dialogueWasSpeaking = false
+	s.dialogueSpeaker = nil
 	s.dialogueFrozenBodies = nil
 
 	if s.appCtx != nil {
@@ -541,7 +543,9 @@ func (s *IsoPhaseScene) dialogueSpeaking() bool {
 }
 
 // setDialogueMovementFrozen locks movement on actors without stopping their
-// updates, so animations and rendering keep running during dialogue.
+// updates, so animations and rendering keep running during dialogue. When an
+// interactable speaker started the dialogue, only that speaker and the player
+// freeze; otherwise every freezable body freezes, as before.
 func (s *IsoPhaseScene) setDialogueMovementFrozen(frozen bool) {
 	if !frozen {
 		for _, b := range s.dialogueFrozenBodies {
@@ -555,19 +559,32 @@ func (s *IsoPhaseScene) setDialogueMovementFrozen(frozen bool) {
 	if s.space == nil {
 		return
 	}
+	if s.dialogueSpeaker != nil {
+		s.freezeDialogueBody(s.dialogueSpeaker)
+		if p, ok := s.player.(dialogueFreezable); ok && p != s.dialogueSpeaker {
+			s.freezeDialogueBody(p)
+		}
+		return
+	}
 	for _, raw := range s.space.Bodies() {
 		b, ok := raw.(dialogueFreezable)
-		if !ok || b.Immobile() {
+		if !ok {
 			continue
 		}
-		if s.hasDialogueFrozenBody(b) {
-			continue
-		}
-		b.SetImmobile(true)
-		b.SetVelocity(0, 0)
-		b.SetAcceleration(0, 0)
-		s.dialogueFrozenBodies = append(s.dialogueFrozenBodies, b)
+		s.freezeDialogueBody(b)
 	}
+}
+
+// freezeDialogueBody immobiles b once and records it for release when the
+// dialogue ends.
+func (s *IsoPhaseScene) freezeDialogueBody(b dialogueFreezable) {
+	if b == nil || b.Immobile() || s.hasDialogueFrozenBody(b) {
+		return
+	}
+	b.SetImmobile(true)
+	b.SetVelocity(0, 0)
+	b.SetAcceleration(0, 0)
+	s.dialogueFrozenBodies = append(s.dialogueFrozenBodies, b)
 }
 
 func (s *IsoPhaseScene) hasDialogueFrozenBody(target dialogueFreezable) bool {
@@ -584,6 +601,9 @@ func (s *IsoPhaseScene) fullUpdate() error {
 	frozen := speaking || s.dialogueWasSpeaking
 	s.dialogueWasSpeaking = speaking
 	s.setDialogueMovementFrozen(frozen)
+	if !frozen {
+		s.dialogueSpeaker = nil
+	}
 
 	if s.pauseScreen != nil && s.canPause() && !frozen {
 		s.pauseScreen.Update()

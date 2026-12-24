@@ -981,9 +981,64 @@
          "visible":true,
          "x":0,
          "y":0
+        }, 
+        {
+         "draworder":"topdown",
+         "id":10,
+         "name":"NpcSpawns",
+         "objects":[
+                {
+                 "height":0,
+                 "id":857,
+                 "name":"npc_ark_0",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":850,
+                 "y":1150
+                }, 
+                {
+                 "height":0,
+                 "id":858,
+                 "name":"npc_ark_1",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":1075,
+                 "y":1350
+                }, 
+                {
+                 "height":0,
+                 "id":859,
+                 "name":"npc_ark_2",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":675,
+                 "y":1400
+                }, 
+                {
+                 "height":0,
+                 "id":860,
+                 "name":"npc_ark_3",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":450,
+                 "y":1350
+                }],
+         "opacity":1,
+         "type":"objectgroup",
+         "visible":true,
+         "x":0,
+         "y":0
         }],
- "nextlayerid":10,
- "nextobjectid":857,
+ "nextlayerid":11,
+ "nextobjectid":861,
  "orientation":"isometric",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

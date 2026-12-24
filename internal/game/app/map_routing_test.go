@@ -417,6 +417,24 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			}
 		}
 	}
+	checkFloorPoint := func(t *testing.T, mapName string, tm *tilemap.Tilemap, label string, x, y int) {
+		t.Helper()
+		floor, ok := tm.FindLayerByName("Floor")
+		if !ok || floor == nil || floor.Type != "tilelayer" {
+			t.Errorf("%s has no Floor tile layer for %s", mapName, label)
+			return
+		}
+		col := x / tm.Tilewidth
+		row := y / tm.Tileheight
+		if col < 0 || row < 0 || col >= floor.Width || row >= floor.Height {
+			t.Errorf("%s %s (%d,%d) outside Floor tiles", mapName, label, x, y)
+			return
+		}
+		idx := row*floor.Width + col
+		if idx < 0 || idx >= len(floor.Data) || floor.Data[idx] == 0 {
+			t.Errorf("%s %s (%d,%d) is not on a Floor tile", mapName, label, x, y)
+		}
+	}
 	checkUnique := func(t *testing.T, mapName, kind string, ids []string) {
 		t.Helper()
 		seen := map[string]bool{}
@@ -449,6 +467,14 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
 		}
 		checkUnique(t, "hub", "spawn", spawnNames)
+		npcSpawns := hub.GetNpcSpawnPoints()
+		if len(npcSpawns) < 2 {
+			t.Errorf("hub NpcSpawns markers = %d; want at least 2", len(npcSpawns))
+		}
+		for _, m := range npcSpawns {
+			anchors = append(anchors, anchor{"npc spawn " + m.ID, m.X, m.Y})
+			checkFloorPoint(t, "hub", hub, "npc spawn "+m.ID, m.X, m.Y)
+		}
 		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow"} {
 			if _, ok := spawnBy[want]; !ok {
 				t.Errorf("hub missing required spawn %q", want)
@@ -523,6 +549,9 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
 		}
 		checkUnique(t, "forest", "spawn", spawnNames)
+		if got := forest.GetNpcSpawnPoints(); len(got) != 0 {
+			t.Errorf("forest NpcSpawns markers = %d; want none", len(got))
+		}
 		if _, ok := spawnBy["from_hub"]; !ok {
 			t.Error("forest missing required spawn from_hub")
 		}
@@ -587,6 +616,14 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
 		}
 		checkUnique(t, "ark-site", "spawn", spawnNames)
+		npcSpawns := ark.GetNpcSpawnPoints()
+		if len(npcSpawns) < 2 {
+			t.Errorf("ark-site NpcSpawns markers = %d; want at least 2", len(npcSpawns))
+		}
+		for _, m := range npcSpawns {
+			anchors = append(anchors, anchor{"npc spawn " + m.ID, m.X, m.Y})
+			checkFloorPoint(t, "ark-site", ark, "npc spawn "+m.ID, m.X, m.Y)
+		}
 		if _, ok := spawnBy["from_hub"]; !ok {
 			t.Error("ark-site missing required spawn from_hub")
 		}

@@ -144,6 +144,35 @@ func TestGetExitsSpawnPointsAndLandmarksFromHiddenLayers(t *testing.T) {
 	}
 }
 
+func TestGetNpcSpawnPointsParsesAllowedMarkers(t *testing.T) {
+	tm := &Tilemap{
+		Orientation: "isometric",
+		Tilewidth:   256,
+		Tileheight:  128,
+		Layers: []*Layer{{
+			Name: "NpcSpawns", Type: "objectgroup", Visible: true,
+			Objects: []*Obstacle{
+				{Id: 1, Name: "npc_0", X: 3760, Y: 1620},
+				{Id: 2, Name: "npc_1", X: 3825, Y: 1750},
+			},
+		}},
+	}
+	got := tm.GetNpcSpawnPoints()
+	if len(got) != 2 {
+		t.Fatalf("GetNpcSpawnPoints len = %d; want 2", len(got))
+	}
+	if got[0].ID != "npc_0" || got[0].X != 7520 || got[0].Y != 1620 {
+		t.Errorf("npc_0 = %+v; want id npc_0 at (7520,1620)", got[0])
+	}
+	if got[1].ID != "npc_1" || got[1].X != 7650 || got[1].Y != 1750 {
+		t.Errorf("npc_1 = %+v; want id npc_1 at (7650,1750)", got[1])
+	}
+	var nilMap *Tilemap
+	if got := nilMap.GetNpcSpawnPoints(); len(got) != 0 {
+		t.Errorf("nil map NpcSpawns = %+v; want none", got)
+	}
+}
+
 func TestGetExitsUsesRectCenterAndDimensions(t *testing.T) {
 	tm := &Tilemap{
 		Orientation: "isometric",

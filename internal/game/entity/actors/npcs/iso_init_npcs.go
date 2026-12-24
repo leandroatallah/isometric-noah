@@ -17,6 +17,8 @@ const (
 	DogNpcType npcs.NpcType = "DOG"
 	// CowNpcType is the Tiled npc_type value for the wandering farm cow.
 	CowNpcType npcs.NpcType = "COW"
+	// VillagerNpcType is the Tiled npc_type value for a generic human NPC.
+	VillagerNpcType npcs.NpcType = "VILLAGER"
 	// dogSprite is the placeholder dog sprite definition.
 	dogSprite = "assets/entities/npcs/dog.json"
 	// cowSprite is the placeholder cow sprite definition.
@@ -106,6 +108,25 @@ func InitIsometricNpcMap(
 				log.Fatalf("create COW npc: %v", err)
 			}
 			return cow
+		},
+		VillagerNpcType: func(x, y int, id string) actors.ActorEntity {
+			lines := []string{"Hello."}
+			if data, err := LoadVillagerData(ctx.Assets, VillagerDataPath); err == nil {
+				lines = data.Lines
+			} else {
+				log.Printf("villager data: %v", err)
+			}
+			villager, err := NewVillagerNPC(ctx, cfg, VillagerConfig{
+				ID:    id,
+				X:     x,
+				Y:     y,
+				Lines: lines,
+			})
+			if err != nil {
+				log.Printf("skip VILLAGER npc %q: %v", id, err)
+				return nil
+			}
+			return villager
 		},
 	}
 }

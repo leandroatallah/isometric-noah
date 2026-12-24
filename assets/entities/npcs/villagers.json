@@ -1,0 +1,17 @@
+{
+  "lines": [
+    "Hello.",
+    "The Ark is a big job.",
+    "Keep going."
+  ],
+  "locations": {
+    "hub": {
+      "min": 0,
+      "max": 2
+    },
+    "ark_site": {
+      "min": 0,
+      "max": 2
+    }
+  }
+}

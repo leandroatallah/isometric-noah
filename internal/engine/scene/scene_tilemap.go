@@ -151,12 +151,15 @@ func InitNPCs[T actors.ActorEntity](s *TilemapScene, factory *npcs.NpcFactory[T]
 
 	for _, n := range npcsPos {
 		npc, err := factory.Create(npcs.NpcType(n.NpcType), n.X, n.Y, n.ID)
-		pos := npc.Position()
-		// Adjust Y so npc's base aligns with obstacle top
-		npc.SetPosition(pos.Min.X, pos.Min.Y-(pos.Dy()-s.tilemap.Tileheight))
 		if err != nil {
 			return err
 		}
+		if any(npc) == nil {
+			continue
+		}
+		pos := npc.Position()
+		// Adjust Y so npc's base aligns with obstacle top
+		npc.SetPosition(pos.Min.X, pos.Min.Y-(pos.Dy()-s.tilemap.Tileheight))
 
 		s.PhysicsSpace().AddBody(npc)
 		if s.TypedAppContext().ActorManager != nil {
