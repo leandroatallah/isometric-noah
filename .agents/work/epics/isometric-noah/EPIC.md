@@ -83,10 +83,8 @@ rules, behaviour-status feedback, and level assembly.
 
 ## Child Stories
 
-IDs are provisional until the story folder is created. All remaining stories
-have backlog folders with `USER_STORY.md` and `PROGRESS.md` only. Do not write
-`SPEC.md` or `NOTES.md` until a story is approved and moved to `active/` for
-implementation.
+All child stories through `096` are complete. No open stories remain in this
+epic.
 
 `085`–`088` landed directly on `main` before their story folders were opened, so
 their implementation is recorded here and in the roadmap rather than under
@@ -104,8 +102,8 @@ below.
 | `090-animal-capture-taming-core` | done | Animal behaviour profiles, event-driven taming-rule interface (`AutomaticRule` + puzzle step rule), reusable puzzle progress/completion/reset, capture/use activation lifecycle, session records, Tiled `Animals`/`Puzzles` generic markers, world-anchored status overlay/HUD, and `KeyC` companion input. No dog map content yet |
 | `091-dog-tutorial-capture` | done | Dog fixed at forest end; on-screen status label; far approach dialogue with movement freeze; `E` capture with automatic taming, feedback, and companion dialogue; companion activation makes dog default companion/follows; tutorial mission list with return-home farm transfer; boot-time dog companion removed |
 | `094-tameable-animal-puzzle` | done | Forest cow tutorial for behaviour and mood; call (`F`) and shout (`G`) actions; docile/stressed/hostile mood; three-call rule; failure knockback/reset; session progress; captured cow marked for `095` |
-| `095-mount-return-flow` | backlog | Slow one-purpose cow mount, persisted mounted routing, farm clearing, one-shot homecoming, wandering dog/cow farm roster, single active farm selection, no Ark delivery |
-| `096-mvp-level-assembly` | backlog | Assemble full first level in Tiled, gate cow behind dog capture phase, and run a playtest pass |
+| `095-mount-return-flow` | done | Slow one-purpose cow mount, persisted mounted routing, farm-entry active clearing, one-shot cow homecoming dialogue/feedback, wandering dog/cow farm roster, single active animal selection, unmounted-return reset, forest cow exit gating; no Ark delivery |
+| `096-mvp-level-assembly` | done | Assemble and validate full first level on existing hub/Ark-site/forest maps; gate forest cow behind completed dog tutorial; documented playtest script and deterministic route/map/flow coverage; no Ark delivery |
 
 ## Landed Ahead of Plan
 
