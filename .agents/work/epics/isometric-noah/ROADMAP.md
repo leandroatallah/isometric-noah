@@ -85,7 +85,8 @@ story folders and are recorded here and in the epic instead.
 The MVP first-level loop through `096-mvp-level-assembly` is complete: hub
 start, Ark construction gate, forest dog tutorial, dog-gated forest cow,
 mounted cow homecoming, farm roster selection, and construction-only Ark site.
-No stories are currently in `backlog/` or `active/`.
+New blank backlog stories are ready for human review:
+`097-speakable-npcs` and `098-define-animal-species-and-roles`.
 
 `096` was assembled around Option A: the existing forest cow area is used (no
 new map/phase); the cow is hidden until the dog tutorial is complete (dog

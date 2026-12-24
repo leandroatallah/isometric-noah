@@ -12,7 +12,7 @@
 - **Production model:** Solo development with LLM assistance for sprite and
   animation specs, palettes, Tiled production instructions, and implementation.
 - **Tech stack:** Go + Ebitengine, built on this repository's `engine` / `kit`
-  framework. Physics, movement, jumping, scenes, sequences, audio, and input
+  framework. Physics, movement, scenes, sequences, audio, and input
   already exist.
 - **Core technical task:** Adapt the existing engine to isometric projection
   and world-space collision.
@@ -34,11 +34,8 @@
 - **Movement:** Real-time free movement in isometric world space. World
   coordinates are converted to screen coordinates only for rendering and
   pointer hit-testing.
-- **Jumping:** Reuse the existing altitude/jump mechanics to clear height
-  differences, low obstacles, and small gaps.
 - **Core actions:**
   - Move / run
-  - Jump
   - Interact / use tool (chop wood, mine stone, trigger mechanisms)
   - Call animal (`F`) / shout (`G`) for taming rules
   - Companion ability / active skill
