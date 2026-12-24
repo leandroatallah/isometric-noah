@@ -142,8 +142,11 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 	}
 
 	cows := bodiesOf[*gamenpcs.CowNPC](ctx)
-	if len(cows) != 1 {
-		t.Errorf("cows = %d; want 1", len(cows))
+	if len(cows) != 0 {
+		t.Errorf("fresh hub map cows = %d; want 0 (owned farm roster is session-spawned)", len(cows))
+	}
+	if farm := bodiesOf[*gamenpcs.FarmAnimalNPC](ctx); len(farm) != 0 {
+		t.Errorf("fresh hub farm animals = %d; want 0", len(farm))
 	}
 	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
 		t.Errorf("hub companion dogs = %d; want 0 (no boot dog)", len(dogs))

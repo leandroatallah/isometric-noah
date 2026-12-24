@@ -361,15 +361,18 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 	}
 	cmds = input.PlayerCommands{}
 
-	// After activation the wild marker is suppressed and every location spawns
-	// exactly one companion dog near Noah.
+	// After activation the wild marker is suppressed and the active companion
+	// follows outside the hub. Returning to the hub clears active and puts the
+	// dog on the farm roster.
 	locations := []struct {
-		phase int
-		loc   world.Location
+		phase     int
+		loc       world.Location
+		roster    int
+		companion int
 	}{
-		{phase: world.PhaseHub, loc: world.LocationHub},
-		{phase: world.PhaseForest, loc: world.LocationForest},
-		{phase: world.PhaseArkSite, loc: world.LocationArkSite},
+		{phase: world.PhaseForest, loc: world.LocationForest, companion: 1},
+		{phase: world.PhaseArkSite, loc: world.LocationArkSite, companion: 1},
+		{phase: world.PhaseHub, loc: world.LocationHub, roster: 1},
 	}
 	for _, tc := range locations {
 		if err := pm.SetCurrentPhase(tc.phase); err != nil {
@@ -384,8 +387,28 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 			t.Errorf("location %v wild map dogs = %d; want 0 after activation", tc.loc, len(got))
 		}
 		companions := bodiesOf[*gamenpcs.DogCompanion](ctx)
-		if len(companions) != 1 {
-			t.Fatalf("location %v companion dogs = %d; want 1", tc.loc, len(companions))
+		if len(companions) != tc.companion {
+			t.Fatalf("location %v companion dogs = %d; want %d", tc.loc, len(companions), tc.companion)
+		}
+		roster := bodiesOf[*gamenpcs.FarmAnimalNPC](ctx)
+		if len(roster) != tc.roster {
+			t.Fatalf("location %v farm roster = %d; want %d", tc.loc, len(roster), tc.roster)
+		}
+		if tc.loc == world.LocationHub {
+			if roster[0].ID() != world.DogCompanionID {
+				t.Errorf("hub roster ID = %q; want %q", roster[0].ID(), world.DogCompanionID)
+			}
+			if !session.AnimalHomed(world.DogCompanionID) ||
+				session.AnimalActive(world.DogCompanionID) {
+				t.Errorf("hub dog homed=%v active=%v; want true/false",
+					session.AnimalHomed(world.DogCompanionID),
+					session.AnimalActive(world.DogCompanionID))
+			}
+			if actor, found := ctx.ActorManager.Find(world.DogCompanionID); !found || actor != roster[0] {
+				t.Errorf("location %v ActorManager dog = %v found=%v; want farm roster", tc.loc, actor, found)
+			}
+			locationScene.DrawOver(ebiten.NewImage(320, 224))
+			continue
 		}
 		if companions[0].ID() != world.DogCompanionID {
 			t.Errorf("location %v companion ID = %q; want %q", tc.loc, companions[0].ID(), world.DogCompanionID)
@@ -650,8 +673,12 @@ func TestForestDogDialogueFeedbackAndTutorialTasks(t *testing.T) {
 	if !ok || record.Location != world.LocationHub {
 		t.Errorf("dog record after returning home = %+v ok=%v; want hub", record, ok)
 	}
-	if companions := bodiesOf[*gamenpcs.DogCompanion](ctx); len(companions) != 1 {
-		t.Errorf("hub companion dogs after return = %d; want 1", len(companions))
+	if companions := bodiesOf[*gamenpcs.DogCompanion](ctx); len(companions) != 0 {
+		t.Errorf("hub companion dogs after return = %d; want 0 (active cleared)", len(companions))
+	}
+	roster := bodiesOf[*gamenpcs.FarmAnimalNPC](ctx)
+	if len(roster) != 1 || roster[0].ID() != world.DogCompanionID {
+		t.Errorf("hub farm roster after return = %+v; want one dog_0", roster)
 	}
 }
 

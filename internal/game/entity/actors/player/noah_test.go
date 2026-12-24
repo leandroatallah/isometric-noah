@@ -21,6 +21,178 @@ import (
 // NoahPlayer must satisfy the kit isometric actor contract the scene registers.
 var _ isoactor.IsoActorEntity = (*NoahPlayer)(nil)
 
+func TestNoahPlayer_SetMountedCompositeAndNilSafety(t *testing.T) {
+	ctx := newNoahTestContext()
+	p, err := NewNoahPlayer(ctx, isometrickit.DefaultIsoConfig())
+	if err != nil {
+		t.Fatalf("NewNoahPlayer: %v", err)
+	}
+	p.SetPosition(120, 140)
+	bodiesBefore := len(ctx.Space.Bodies())
+	shapesBefore := len(p.CollisionShapes())
+
+	var nilPlayer *NoahPlayer
+	nilPlayer.SetMounted(true)
+	if nilPlayer.Mounted() {
+		t.Error("nil player Mounted() = true; want false")
+	}
+	if err := nilPlayer.Update(ctx.Space); err != nil {
+		t.Errorf("nil player Update: %v", err)
+	}
+	if nilPlayer.Image() != nil {
+		t.Error("nil player Image() != nil")
+	}
+	nilPlayer.UpdateImageOptions()
+
+	empty := &NoahPlayer{}
+	empty.SetMounted(true)
+	if empty.Mounted() {
+		t.Error("empty player without IsoCharacter Mounted() = true; want false")
+	}
+	if err := empty.Update(ctx.Space); err != nil {
+		t.Errorf("empty player Update: %v", err)
+	}
+	if empty.Image() != nil {
+		t.Error("empty player Image() != nil")
+	}
+	empty.UpdateImageOptions()
+
+	if p.Mounted() {
+		t.Fatal("fresh NoahPlayer Mounted() = true; want false")
+	}
+	p.SetMounted(false)
+	if p.Mounted() {
+		t.Error("SetMounted(false) on unmounted player changed state")
+	}
+	p.SetMounted(true)
+	if !p.Mounted() {
+		t.Fatal("SetMounted(true) did not mount")
+	}
+	p.SetMounted(true)
+	if !p.Mounted() {
+		t.Error("idempotent SetMounted(true) unmounted player")
+	}
+
+	mountedImage := p.Image()
+	if mountedImage == nil {
+		t.Fatal("mounted Image() = nil")
+	}
+	bounds := mountedImage.Bounds()
+	if bounds.Dx() != mountFrameSize || bounds.Dy() != mountCompositeHeight {
+		t.Errorf("mounted Image bounds = %dx%d; want %dx%d",
+			bounds.Dx(), bounds.Dy(), mountFrameSize, mountCompositeHeight)
+	}
+	if cached := p.Image(); cached != mountedImage {
+		t.Error("mounted Image() did not reuse the cached composite")
+	}
+
+	p.UpdateImageOptions()
+	opts := p.ImageOptions()
+	if opts == nil {
+		t.Fatal("ImageOptions() = nil")
+	}
+	ax, ay := opts.GeoM.Apply(mountFrameSize/2, mountCompositeHeight)
+	x, y := p.GetPositionMin()
+	shape := p.GetShape()
+	wantX := float64(x + shape.Width()/2)
+	wantY := float64(y + shape.Height())
+	if diff := ax - wantX; diff < -0.01 || diff > 0.01 {
+		t.Errorf("mounted composite anchor X = %v; want %v", ax, wantX)
+	}
+	if diff := ay - wantY; diff < -0.01 || diff > 0.01 {
+		t.Errorf("mounted composite anchor Y = %v; want %v", ay, wantY)
+	}
+
+	if len(ctx.Space.Bodies()) != bodiesBefore {
+		t.Errorf("mounted bodies = %d; want %d (no extra body)",
+			len(ctx.Space.Bodies()), bodiesBefore)
+	}
+	if len(p.CollisionShapes()) != shapesBefore {
+		t.Errorf("mounted collision shapes = %d; want %d",
+			len(p.CollisionShapes()), shapesBefore)
+	}
+	if actor, found := ctx.ActorManager.Find("player"); found || actor != nil {
+		t.Errorf("mount created ActorManager entry %v; want none", actor)
+	}
+
+	p.SetMounted(false)
+	if p.Mounted() {
+		t.Fatal("SetMounted(false) did not unmount")
+	}
+	normal := p.Image()
+	if normal == nil {
+		t.Fatal("unmounted Image() = nil")
+	}
+	if b := normal.Bounds(); b.Dx() != 32 || b.Dy() != 32 {
+		t.Errorf("unmounted Image bounds = %dx%d; want 32x32", b.Dx(), b.Dy())
+	}
+	p.UpdateImageOptions()
+	nax, nay := p.ImageOptions().GeoM.Apply(16, 32)
+	shape = p.GetShape()
+	if diff := nax - float64(x+shape.Width()/2); diff < -0.01 || diff > 0.01 {
+		t.Errorf("unmounted anchor X = %v; want %v", nax, float64(x+shape.Width()/2))
+	}
+	if diff := nay - float64(y+shape.Height()); diff < -0.01 || diff > 0.01 {
+		t.Errorf("unmounted anchor Y = %v; want %v", nay, float64(y+shape.Height()))
+	}
+}
+
+func TestNoahPlayer_MountedSlowSpeedAndRestore(t *testing.T) {
+	prevTPS := ebiten.TPS()
+	ebiten.SetTPS(60)
+	t.Cleanup(func() {
+		if prevTPS > 0 {
+			ebiten.SetTPS(prevTPS)
+		} else {
+			ebiten.SetTPS(ebiten.DefaultTPS)
+		}
+	})
+	cmds := input.PlayerCommands{Right: true}
+	restore := input.CommandsReader
+	t.Cleanup(func() { input.CommandsReader = restore })
+	input.CommandsReader = func() input.PlayerCommands { return cmds }
+
+	walk := func(t *testing.T, mount, thenUnmount bool) int {
+		t.Helper()
+		ctx := newNoahTestContext()
+		p, err := NewNoahPlayer(ctx, isometrickit.DefaultIsoConfig())
+		if err != nil {
+			t.Fatalf("NewNoahPlayer: %v", err)
+		}
+		p.SetPosition(200, 200)
+		if mount {
+			p.SetMounted(true)
+		}
+		if thenUnmount {
+			p.SetMounted(false)
+		}
+		startX, _ := p.GetPosition16()
+		for frame := range 12 {
+			if err := p.Update(ctx.Space); err != nil {
+				t.Fatalf("Update frame %d: %v", frame, err)
+			}
+		}
+		endX, _ := p.GetPosition16()
+		return endX - startX
+	}
+
+	onFoot := walk(t, false, false)
+	mounted := walk(t, true, false)
+	restored := walk(t, true, true)
+	if onFoot <= 0 {
+		t.Fatalf("on-foot displacement = %d; want positive", onFoot)
+	}
+	if mounted <= 0 {
+		t.Fatalf("mounted displacement = %d; want positive", mounted)
+	}
+	if mounted >= onFoot {
+		t.Errorf("mounted displacement = %d; want slower than on-foot %d", mounted, onFoot)
+	}
+	if restored != onFoot {
+		t.Errorf("restored displacement = %d; want on-foot %d", restored, onFoot)
+	}
+}
+
 func newNoahTestContext() *app.AppContext {
 	return &app.AppContext{
 		Assets:       os.DirFS("."),

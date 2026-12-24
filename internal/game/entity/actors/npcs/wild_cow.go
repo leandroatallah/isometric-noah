@@ -114,7 +114,9 @@ type WildCowNPC struct {
 	rootDY          float64
 	onApproach      func()
 	onCapture       func()
+	onActivate      func()
 	onFrame         func(body.Collidable)
+	activated       bool
 }
 
 // NewWildCowNPC builds a tameable cow from a Tiled marker spec. Captured
@@ -254,6 +256,14 @@ func (c *WildCowNPC) SetOnCapture(fn func()) {
 	c.onCapture = fn
 }
 
+// SetOnActivated installs the callback run once when mount activation succeeds.
+func (c *WildCowNPC) SetOnActivated(fn func()) {
+	if c == nil {
+		return
+	}
+	c.onActivate = fn
+}
+
 // SetOnFrame installs a per-update callback used by the scene to refresh the
 // shared status overlay.
 func (c *WildCowNPC) SetOnFrame(fn func(body.Collidable)) {
@@ -341,6 +351,16 @@ func (c *WildCowNPC) Update(space body.BodiesSpace) error {
 			c.advanceRetreat(player, space)
 		} else {
 			c.updateNormal(player, space, cmds, callEdge, shoutEdge)
+		}
+	} else if !wild && player != nil && !c.Immobile() && c.interaction != nil {
+		res := c.interaction.HandleInput(player, cmds)
+		if res.Activated && !c.activated {
+			c.activated = true
+			c.halt()
+			if c.onActivate != nil {
+				c.onActivate()
+			}
+			return nil
 		}
 	}
 

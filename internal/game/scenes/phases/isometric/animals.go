@@ -34,6 +34,7 @@ type animalNPC interface {
 	Hint(player body.Collidable) string
 	SetOnApproach(fn func())
 	SetOnCapture(fn func())
+	SetOnActivated(fn func())
 	SetOnFrame(fn func(body.Collidable))
 }
 
@@ -58,6 +59,18 @@ const (
 	cowTutorialMoodTask    = "Watch the cow's mood"
 	cowTutorialCaptureTask = "Capture the cow [E]"
 	cowTutorialCallTask    = "Call the cow [F]"
+
+	cowHomecomingDialogueTitle = "The cow is home!"
+	cowHomecomingDialogueBody  = "It will stay on the farm now."
+	cowHomecomingBanner        = "Cow joined the farm!"
+
+	farmDogID  = world.DogCompanionID
+	farmCowID  = world.CowMountID
+	farmDogKey = "farm_dog"
+	farmCowKey = "farm_cow"
+
+	farmFallbackDogOffsetX = -72
+	farmFallbackCowOffsetX = 72
 )
 
 type animalRuntime struct {
@@ -113,7 +126,7 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 			continue
 		}
 		if r.session != nil {
-			if r.session.AnimalActive(spec.ID) {
+			if r.session.AnimalHomed(spec.ID) || r.session.AnimalActive(spec.ID) {
 				continue
 			}
 			if spec.ID == world.DogCompanionID &&
@@ -184,15 +197,178 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 			npc.SetOnCapture(func() {
 				r.onDogCapture()
 			})
-			if dog, ok := npc.(*gamenpcs.WildDogNPC); ok {
-				dog.SetOnActivated(func() {
-					r.activate(entry, ts, iso)
-				})
-			}
 		}
+		npc.SetOnActivated(func() {
+			r.activate(entry, ts, iso)
+		})
 		ts.PhysicsSpace().AddBody(npc)
 		if r.ctx != nil && r.ctx.ActorManager != nil {
 			r.ctx.ActorManager.Register(npc)
+		}
+	}
+}
+
+// spawnFarmRoster creates one wandering owned animal per homed session record
+// on the hub farm. It runs only in the hub; duplicate IDs already registered
+// by the scene are skipped, and missing spawn markers use deterministic
+// offsets near the player start.
+func (r *animalRuntime) spawnFarmRoster(
+	ts *scene.TilemapScene,
+	iso *isometricphasescene.IsoPhaseScene,
+	newlyHomed []world.AnimalRecord,
+) {
+	if r == nil || r.session == nil || r.session.CurrentLocation() != world.LocationHub {
+		return
+	}
+	if r.ctx == nil || ts == nil || ts.Tilemap() == nil {
+		return
+	}
+	tm := ts.Tilemap()
+	for _, record := range r.session.HomedAnimals() {
+		kind, ok := farmKindForRecord(record)
+		if !ok {
+			log.Printf("skip unknown farm animal %q", record.ID)
+			continue
+		}
+		if r.session.AnimalActive(record.ID) {
+			continue
+		}
+		if r.ctx.ActorManager != nil {
+			if _, exists := r.ctx.ActorManager.Find(record.ID); exists {
+				continue
+			}
+		}
+		if r.hasEntry(record.ID) {
+			continue
+		}
+
+		marker := farmDogKey
+		offsetX := farmFallbackDogOffsetX
+		if kind == "cow" {
+			marker = farmCowKey
+			offsetX = farmFallbackCowOffsetX
+		}
+		sx, sy, found := tm.GetSpawnPointPosition(marker)
+		if !found {
+			baseX, baseY := farmFallbackAnchor(tm, iso)
+			sx, sy = baseX+offsetX, baseY
+		}
+
+		npc, err := gamenpcs.NewFarmAnimalNPC(r.ctx, r.cfg, gamenpcs.FarmAnimalConfig{
+			ID:       record.ID,
+			Name:     kind,
+			Kind:     kind,
+			Use:      record.Use,
+			Location: string(record.Location),
+			X:        sx,
+			Y:        sy,
+		}, r.session)
+		if err != nil {
+			log.Printf("create farm animal %q: %v", record.ID, err)
+			continue
+		}
+		entry := &mapAnimalEntry{id: record.ID, npc: npc}
+		entry.cancel = r.overlay.Track(npc.Animal(), npc)
+		r.entries = append(r.entries, entry)
+		npc.SetOnFrame(func(player body.Collidable) {
+			r.overlay.Update(player)
+		})
+		npc.SetOnActivated(func() {
+			r.activate(entry, ts, iso)
+		})
+		ts.PhysicsSpace().AddBody(npc)
+		if r.ctx.ActorManager != nil {
+			r.ctx.ActorManager.Register(npc)
+		}
+	}
+	r.onFarmHomecoming(newlyHomed)
+}
+
+func farmKindForRecord(record world.AnimalRecord) (string, bool) {
+	switch record.ID {
+	case farmDogID:
+		return "dog", true
+	case farmCowID:
+		return "cow", true
+	default:
+		return "", false
+	}
+}
+
+func farmFallbackAnchor(tm interface{ GetPlayerStartPosition() (int, int, bool) }, iso *isometricphasescene.IsoPhaseScene) (int, int) {
+	if iso != nil && iso.Player() != nil {
+		return iso.Player().GetPositionMin()
+	}
+	if tm != nil {
+		if x, y, ok := tm.GetPlayerStartPosition(); ok {
+			return x, y
+		}
+	}
+	return 0, 0
+}
+
+func (r *animalRuntime) hasEntry(id string) bool {
+	for _, entry := range r.entries {
+		if entry != nil && entry.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *animalRuntime) onFarmHomecoming(newlyHomed []world.AnimalRecord) {
+	homecoming := false
+	for _, record := range newlyHomed {
+		kind, ok := farmKindForRecord(record)
+		if ok && kind != "dog" {
+			homecoming = true
+			break
+		}
+	}
+	if !homecoming {
+		return
+	}
+	if r.ctx != nil && r.ctx.DialogueManager != nil {
+		r.ctx.DialogueManager.ShowMessages([]string{
+			cowHomecomingDialogueTitle,
+			cowHomecomingDialogueBody,
+		}, "bottom", 0)
+	}
+	r.feedbackText = cowHomecomingBanner
+	r.feedbackFrames = tutorialFeedbackFrames
+}
+
+// removeCompanionDog clears the previously active dog follower when a mount
+// takes the single active slot. It never touches the hub farm roster dog or a
+// wild map dog that merely shares the stable dog_0 ID.
+func (r *animalRuntime) removeCompanionDog(ts *scene.TilemapScene) {
+	if r == nil {
+		return
+	}
+	var space body.BodiesSpace
+	if ts != nil {
+		space = ts.PhysicsSpace()
+	}
+	if space == nil && r.ctx != nil {
+		space = r.ctx.Space
+	}
+	if space != nil {
+		var dogs []body.Collidable
+		for _, b := range space.Bodies() {
+			dog, ok := b.(*gamenpcs.DogCompanion)
+			if ok && dog.ID() == world.DogCompanionID {
+				dogs = append(dogs, b)
+			}
+		}
+		for _, dog := range dogs {
+			space.RemoveBody(dog)
+		}
+	}
+	if r.ctx != nil && r.ctx.ActorManager != nil {
+		if actor, found := r.ctx.ActorManager.Find(world.DogCompanionID); found {
+			if _, isCompanion := actor.(*gamenpcs.DogCompanion); isCompanion {
+				r.ctx.ActorManager.Unregister(actor)
+			}
 		}
 	}
 }
@@ -280,23 +456,26 @@ func (r *animalRuntime) update() {
 }
 
 // tutorialTasks returns the current tutorial mission rows. Once all missions
-// complete, the list disappears.
+// complete, the list disappears. Activation is tracked separately from the
+// current active slot so homing the dog and clearing active at the farm does
+// not reopen a completed mission.
 func (r *animalRuntime) tutorialTasks() []gamehud.TutorialTask {
 	if r == nil || r.session == nil {
 		return nil
 	}
 	var tasks []gamehud.TutorialTask
 	captured := r.session.AnimalCaptured(world.DogCompanionID)
-	active := r.session.AnimalActive(world.DogCompanionID)
-	if r.dogTutorial || captured || active {
+	activated := r.session.AnimalActivated(world.DogCompanionID)
+	homed := r.session.AnimalHomed(world.DogCompanionID)
+	if r.dogTutorial || captured || activated || homed {
 		record, _ := r.session.AnimalRecord(world.DogCompanionID)
-		returned := active && record.Location == world.LocationHub
-		approach := r.tutorialApproachDone || captured || active
-		if !approach || !captured || !active || !returned {
+		returned := homed && record.Location == world.LocationHub
+		approach := r.tutorialApproachDone || captured || activated || homed
+		if !approach || !captured || !activated || !returned {
 			tasks = []gamehud.TutorialTask{
 				{Label: tutorialDogApproachDone, Done: approach},
 				{Label: tutorialDogCaptureLabel, Done: captured},
-				{Label: tutorialDogActivateLabel, Done: active},
+				{Label: tutorialDogActivateLabel, Done: activated},
 				{Label: tutorialDogReturnLabel, Done: returned},
 			}
 		}
@@ -376,8 +555,32 @@ func (r *animalRuntime) activate(
 			r.ctx.ActorManager.Unregister(npc)
 		}
 	}
-	if ts != nil && iso != nil {
-		spawnCompanion(r.ctx, ts, r.session, iso)
+
+	use := animals.UseNone
+	if r.session != nil {
+		if record, ok := r.session.AnimalRecord(entry.id); ok {
+			use = record.Use
+		}
+	}
+	if use == animals.UseMount {
+		r.removeCompanionDog(ts)
+		syncMountedPlayer(r.session, iso)
+		if r.session != nil && r.session.CurrentLocation() == world.LocationHub {
+			// The farm roster keeps every inactive owned animal visible:
+			// replacing a companion dog with the mount (or another active
+			// choice) restores the now-inactive animal to the farm.
+			r.spawnFarmRoster(ts, iso, nil)
+		}
+		return
+	}
+	if entry.id == world.DogCompanionID {
+		if ts != nil && iso != nil {
+			spawnCompanion(r.ctx, ts, r.session, iso)
+		}
+		syncMountedPlayer(r.session, iso)
+		if r.session != nil && r.session.CurrentLocation() == world.LocationHub {
+			r.spawnFarmRoster(ts, iso, nil)
+		}
 	}
 }
 

@@ -55,27 +55,20 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetNpcsPositionID()
-	if len(positions) != 1 {
-		t.Fatalf("NPCs = %d; want 1 (cow only; dog is session-spawned)", len(positions))
+	if len(positions) != 0 {
+		t.Fatalf("NPCs = %d (%+v); want 0 (owned farm animals are session-spawned)", len(positions), positions)
 	}
-
-	byType := map[string]*tilemap.NpcPosition{}
-	for _, n := range positions {
-		byType[n.NpcType] = n
-	}
-	if _, ok := byType["DOG"]; ok {
-		t.Fatal("hub map still has a DOG npc; dog must be session-spawned only")
-	}
-
-	cow, ok := byType["COW"]
-	if !ok {
-		t.Fatal("no COW npc in the map")
-	}
-	if cow.ID != "cow_0" {
-		t.Errorf("cow body_id = %q; want cow_0", cow.ID)
-	}
-	if cow.X != 8440 || cow.Y != 1664 {
-		t.Errorf("cow spawn = (%d,%d); want (8440,1664)", cow.X, cow.Y)
+	for _, want := range []struct {
+		name string
+		x, y int
+	}{
+		{name: "farm_dog", x: 8117, y: 2000},
+		{name: "farm_cow", x: 8440, y: 1664},
+	} {
+		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
+			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",
+				want.name, x, y, ok, want.x, want.y)
+		}
 	}
 }
 

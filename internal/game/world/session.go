@@ -44,6 +44,9 @@ const (
 // DogCompanionID is the stable actor ID of the session-spawned dog.
 const DogCompanionID = "dog_0"
 
+// CowMountID is the stable actor ID of the cow mount.
+const CowMountID = "cow_0"
+
 // CompanionSlot describes which companion accompanies Noah.
 type CompanionSlot struct {
 	Kind     CompanionKind
@@ -53,11 +56,13 @@ type CompanionSlot struct {
 // AnimalRecord is the session-persistent capture/activation state for one
 // authored animal.
 type AnimalRecord struct {
-	ID       string
-	Location Location
-	Use      animals.UseKind
-	Captured bool
-	Active   bool
+	ID        string
+	Location  Location
+	Use       animals.UseKind
+	Captured  bool
+	Active    bool
+	Activated bool
+	Homed     bool
 }
 
 // DefaultCompanionSlot returns the default dog companion slot used once the
@@ -270,6 +275,7 @@ func (s *Session) ActivateAnimal(id, location string) bool {
 		}
 	}
 	record.Active = true
+	record.Activated = true
 	s.activeAnimal = id
 	if id == DogCompanionID {
 		s.companion = DefaultCompanionSlot()
@@ -279,21 +285,117 @@ func (s *Session) ActivateAnimal(id, location string) bool {
 	return true
 }
 
-// TransferActiveAnimalsToFarm moves every active animal record to the farm
-// hub. It returns how many records changed location.
-func (s *Session) TransferActiveAnimalsToFarm() int {
-	if s == nil {
-		return 0
+// AnimalActivated reports whether the animal has ever been activated.
+func (s *Session) AnimalActivated(id string) bool {
+	record, ok := s.AnimalRecord(id)
+	return ok && record.Activated
+}
+
+// AnimalHomed reports whether the animal belongs to the farm roster.
+func (s *Session) AnimalHomed(id string) bool {
+	record, ok := s.AnimalRecord(id)
+	return ok && record.Homed
+}
+
+// CowReturnRequiresMount reports whether the cow was captured but has not
+// been brought home yet and is not currently being ridden. The forest exit to
+// the farm stays locked until Noah mounts the captured cow.
+func (s *Session) CowReturnRequiresMount() bool {
+	record, ok := s.AnimalRecord(CowMountID)
+	return ok && record.Captured && record.Use == animals.UseMount && !record.Active && !record.Homed
+}
+
+// ResetAnimalCapture removes one captured animal record and its saved taming
+// progress so the animal reverts to wild on the next scene load. If the
+// animal was active, the active selection is cleared.
+func (s *Session) ResetAnimalCapture(id string) bool {
+	if s == nil || id == "" {
+		return false
 	}
-	moved := 0
+	record, ok := s.animalRecords[id]
+	if !ok || record == nil {
+		return false
+	}
+	if s.activeAnimal == id || record.Active ||
+		(s.companion.Kind == CompanionAnimal && s.companion.AnimalID == id) {
+		s.ClearActiveAnimal()
+	}
+	delete(s.animalRecords, id)
+	delete(s.animalProgress, id)
+	return true
+}
+
+// ClearActiveAnimal clears every active flag, the active animal ID, and the
+// companion slot. It returns the previous active animal ID and whether one was
+// active.
+func (s *Session) ClearActiveAnimal() (string, bool) {
+	if s == nil {
+		return "", false
+	}
+	id := s.activeAnimal
 	for _, record := range s.animalRecords {
-		if record == nil || !record.Active || record.Location == LocationHub {
+		if record != nil {
+			record.Active = false
+		}
+	}
+	s.activeAnimal = ""
+	s.companion = CompanionSlot{}
+	return id, id != ""
+}
+
+// HomeAtFarm clears the active selection and moves every captured animal to
+// the farm hub roster. It returns copies of records that transitioned from
+// un-homed to homed, sorted by ID.
+func (s *Session) HomeAtFarm() []AnimalRecord {
+	if s == nil {
+		return nil
+	}
+	cowReturnedMounted := false
+	if record, ok := s.AnimalRecord(CowMountID); ok && record.Captured &&
+		record.Use == animals.UseMount && record.Active && !record.Homed {
+		cowReturnedMounted = true
+	}
+	s.ClearActiveAnimal()
+	var newlyHomed []AnimalRecord
+	for _, record := range s.animalRecords {
+		if record == nil || !record.Captured {
+			continue
+		}
+		if record.ID == CowMountID && !record.Homed && !cowReturnedMounted {
+			// Returning from the forest on foot resets an unreturned cow
+			// capture instead of homing it.
+			s.ResetAnimalCapture(record.ID)
 			continue
 		}
 		record.Location = LocationHub
-		moved++
+		if record.Homed {
+			continue
+		}
+		record.Homed = true
+		newlyHomed = append(newlyHomed, *record)
 	}
-	return moved
+	sort.Slice(newlyHomed, func(i, j int) bool {
+		return newlyHomed[i].ID < newlyHomed[j].ID
+	})
+	return newlyHomed
+}
+
+// HomedAnimals returns defensive, ID-sorted copies of captured animals that
+// belong to the farm roster.
+func (s *Session) HomedAnimals() []AnimalRecord {
+	if s == nil || len(s.animalRecords) == 0 {
+		return nil
+	}
+	records := make([]AnimalRecord, 0, len(s.animalRecords))
+	for _, record := range s.animalRecords {
+		if record != nil && record.Captured && record.Homed {
+			records = append(records, *record)
+		}
+	}
+	sort.Slice(records, func(i, j int) bool {
+		return records[i].ID < records[j].ID
+	})
+	return records
 }
 
 // ActiveAnimalID returns the active animal ID, or "" when none is active.

@@ -669,6 +669,119 @@ func TestWildCowNPCMovementByStatus(t *testing.T) {
 	}
 }
 
+func TestWildCowNPCCapturedActivationEdgeAndCallbackOnce(t *testing.T) {
+	store := newCowTestStore()
+	store.captured["cow_0"] = true
+
+	// Hold C before construction: SyncInputState must latch the held key.
+	held := input.PlayerCommands{CompanionAction: true}
+	oldReader := input.CommandsReader
+	input.CommandsReader = func() input.PlayerCommands { return held }
+	t.Cleanup(func() { input.CommandsReader = oldReader })
+
+	cow, player, world, cmds := newCowTestEnv(t, store)
+	activated := 0
+	cow.SetOnActivated(func() { activated++ })
+	if cow.Animal().Lifecycle() != animals.LifecycleCaptured {
+		t.Fatalf("lifecycle = %q; want captured", cow.Animal().Lifecycle())
+	}
+	if got := cow.Animal().Use(); got != animals.UseMount {
+		t.Fatalf("use = %q; want mount", got)
+	}
+
+	placeCowPlayer(cow, player, 0)
+	cmds.CompanionAction = true
+	if err := cow.Update(world); err != nil {
+		t.Fatalf("Update held C: %v", err)
+	}
+	if cow.activated || activated != 0 || store.active["cow_0"] {
+		t.Fatalf("held C activated captured cow: activated=%v callback=%d active=%v",
+			cow.activated, activated, store.active["cow_0"])
+	}
+	if cow.Immobile() {
+		t.Error("captured cow became Immobile at spawn")
+	}
+
+	// Release, then press C: activation fires once and the cow halts.
+	cmds.CompanionAction = false
+	if err := cow.Update(world); err != nil {
+		t.Fatalf("Update release C: %v", err)
+	}
+	startX, startY := cow.GetPosition16()
+	cmds.CompanionAction = true
+	if err := cow.Update(world); err != nil {
+		t.Fatalf("Update press C: %v", err)
+	}
+	if !cow.activated || activated != 1 || !store.active["cow_0"] {
+		t.Fatalf("press C activation: activated=%v callback=%d active=%v; want all true/1",
+			cow.activated, activated, store.active["cow_0"])
+	}
+	if vx, vy := cow.Velocity(); vx != 0 || vy != 0 {
+		t.Errorf("activated cow velocity = (%d,%d); want zero", vx, vy)
+	}
+	if x, y := cow.GetPosition16(); x != startX || y != startY {
+		t.Errorf("activated cow moved from (%d,%d) to (%d,%d); want halted", startX, startY, x, y)
+	}
+
+	// Held and repeated presses do not fire the callback again.
+	for range 3 {
+		if err := cow.Update(world); err != nil {
+			t.Fatalf("Update after activation: %v", err)
+		}
+	}
+	if activated != 1 {
+		t.Errorf("activation callback count = %d; want 1", activated)
+	}
+}
+
+func TestWildCowNPCCapturedUseNoneNeverActivates(t *testing.T) {
+	store := newCowTestStore()
+	store.captured["cow_0"] = true
+	root := repoRoot(t)
+	ctx := &app.AppContext{
+		Assets:       os.DirFS(root),
+		ActorManager: actors.NewManager(),
+		Space:        space.NewSpace(),
+	}
+	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
+	cow, err := NewWildCowNPC(ctx, cfg, WildCowConfig{
+		ID:        "cow_0",
+		Location:  "forest",
+		Name:      "cow",
+		Behaviour: animals.BehaviourSkittish,
+		Use:       animals.UseNone,
+		Rule:      puzzles.NewStepRule("call", "call_1", "call_2", "call_3"),
+		ResetX:    400,
+		ResetY:    400,
+		X:         400,
+		Y:         400,
+	}, store)
+	if err != nil {
+		t.Fatalf("NewWildCowNPC: %v", err)
+	}
+	player := &cowDashPlayer{WildDogNPC: newTestWildDog(t, WildDogConfig{
+		ID: "player", Location: "forest", X: 900, Y: 400,
+	}, nil)}
+	ctx.ActorManager.RegisterPrimary(player)
+	installWildDogCommands(t, &input.PlayerCommands{CompanionAction: true})
+
+	placeCowPlayer(cow, player, 0)
+	activated := 0
+	cow.SetOnActivated(func() { activated++ })
+	if err := cow.Update(newTestWorld()); err != nil {
+		t.Fatalf("Update UseNone: %v", err)
+	}
+	cmds := input.PlayerCommands{CompanionAction: true}
+	input.CommandsReader = func() input.PlayerCommands { return cmds }
+	if err := cow.Update(newTestWorld()); err != nil {
+		t.Fatalf("Update UseNone C: %v", err)
+	}
+	if cow.activated || activated != 0 || store.active["cow_0"] {
+		t.Errorf("UseNone captured cow activated: activated=%v callback=%d active=%v",
+			cow.activated, activated, store.active["cow_0"])
+	}
+}
+
 func TestWildCowNPCNilSafety(t *testing.T) {
 	var cow *WildCowNPC
 	cow.SetOnApproach(func() {})

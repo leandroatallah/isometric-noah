@@ -52,6 +52,9 @@ func TestSessionAnimalsEmptyAndCaptureValidation(t *testing.T) {
 	if !s.AnimalCaptured("dog_1") || s.AnimalActive("dog_1") {
 		t.Error("captured/active flags inconsistent after capture")
 	}
+	if s.AnimalActivated("dog_1") || s.AnimalHomed("dog_1") {
+		t.Error("fresh capture should not be activated or homed")
+	}
 
 	// Capture-only animal is valid and remains inactive.
 	if !s.CaptureAnimal("rabbit_1", animals.UseNone, string(LocationForest)) {
@@ -87,32 +90,175 @@ func TestSessionTutorialDogActivationUsesDefaultDogCompanionSlot(t *testing.T) {
 	}
 }
 
-func TestSessionTransferActiveAnimalsToFarm(t *testing.T) {
+func TestSessionHomeAtFarmAndRosterQueries(t *testing.T) {
 	s := NewSession()
 	s.SetCurrentLocation(LocationForest)
-	s.CaptureAnimal("dog_1", animals.UseCompanion, string(LocationForest))
-	s.CaptureAnimal("rabbit_1", animals.UseNone, string(LocationForest))
-	if got := s.TransferActiveAnimalsToFarm(); got != 0 {
-		t.Errorf("transfer with no active animal = %d; want 0", got)
+	if !s.CaptureAnimal("dog_1", animals.UseCompanion, string(LocationForest)) {
+		t.Fatal("CaptureAnimal dog_1 = false")
 	}
-	if !s.ActivateAnimal("dog_1", string(LocationForest)) {
-		t.Fatal("ActivateAnimal dog_1 = false; want true")
+	if !s.CaptureAnimal("cow_1", animals.UseMount, string(LocationForest)) {
+		t.Fatal("CaptureAnimal cow_1 = false")
 	}
-	if got := s.TransferActiveAnimalsToFarm(); got != 1 {
-		t.Fatalf("transfer active animal = %d; want 1", got)
+	if s.AnimalHomed("dog_1") || s.AnimalHomed("cow_1") {
+		t.Error("fresh captures should not be homed")
 	}
-	record, ok := s.AnimalRecord("dog_1")
-	if !ok || record.Location != LocationHub {
-		t.Errorf("active dog record after transfer = %+v ok=%v; want hub", record, ok)
+	// Homing with no active animal homes captured records sorted by ID.
+	newly := s.HomeAtFarm()
+	if len(newly) != 2 || newly[0].ID != "cow_1" || newly[1].ID != "dog_1" {
+		t.Fatalf("first HomeAtFarm = %+v; want sorted cow_1,dog_1", newly)
 	}
-	if rabbit, ok := s.AnimalRecord("rabbit_1"); !ok || rabbit.Location != LocationForest {
-		t.Errorf("inactive rabbit record after transfer = %+v ok=%v; want forest", rabbit, ok)
+	for _, id := range []string{"cow_1", "dog_1"} {
+		rec, ok := s.AnimalRecord(id)
+		if !ok || !rec.Homed || rec.Location != LocationHub {
+			t.Errorf("record %s after homing = %+v ok=%v; want homed at hub", id, rec, ok)
+		}
+		if !s.AnimalHomed(id) {
+			t.Errorf("AnimalHomed(%s) = false; want true", id)
+		}
 	}
-	if got := s.TransferActiveAnimalsToFarm(); got != 0 {
-		t.Errorf("repeat transfer = %d; want 0", got)
+	if got := s.HomedAnimals(); len(got) != 2 || got[0].ID != "cow_1" || got[1].ID != "dog_1" {
+		t.Errorf("HomedAnimals = %+v; want sorted cow_1,dog_1", got)
 	}
-	if got := (*Session)(nil).TransferActiveAnimalsToFarm(); got != 0 {
-		t.Errorf("nil session transfer = %d; want 0", got)
+	// Defensive copy.
+	homed := s.HomedAnimals()
+	homed[0].Homed = false
+	if !s.AnimalHomed("cow_1") {
+		t.Error("mutating HomedAnimals copy changed session")
+	}
+	// Repeat homing returns nothing and keeps roster stable.
+	if got := s.HomeAtFarm(); len(got) != 0 {
+		t.Errorf("repeat HomeAtFarm = %+v; want empty", got)
+	}
+
+	// Already homed records remain homed; a newly captured animal homes once.
+	s.SetCurrentLocation(LocationForest)
+	if !s.CaptureAnimal("deer_1", animals.UseMount, string(LocationForest)) {
+		t.Fatal("CaptureAnimal deer_1 at forest = false")
+	}
+	if !s.ActivateAnimal("deer_1", string(LocationForest)) {
+		t.Fatal("ActivateAnimal deer_1 = false")
+	}
+	if !s.AnimalActivated("deer_1") {
+		t.Error("AnimalActivated(deer_1) = false after activation")
+	}
+	if _, ok := s.ClearActiveAnimal(); !ok {
+		t.Error("ClearActiveAnimal with active deer = false")
+	}
+	if s.AnimalActive("deer_1") || s.ActiveAnimalID() != "" || s.Companion().Kind != CompanionNone {
+		t.Errorf("clear active left active=%v id=%q companion=%+v",
+			s.AnimalActive("deer_1"), s.ActiveAnimalID(), s.Companion())
+	}
+	if !s.AnimalActivated("deer_1") || !s.AnimalCaptured("deer_1") {
+		t.Error("ClearActiveAnimal cleared Activated/Captured flags")
+	}
+	if _, ok := s.ClearActiveAnimal(); ok {
+		t.Error("ClearActiveAnimal with no active animal = true; want false")
+	}
+	if !s.ActivateAnimal("deer_1", string(LocationForest)) {
+		t.Fatal("re-activate deer_1 = false")
+	}
+	if _, ok := s.ClearActiveAnimal(); !ok {
+		t.Error("ClearActiveAnimal = false; want true")
+	}
+
+	// HomeAtFarm clears active and returns only newly homed records.
+	newly = s.HomeAtFarm()
+	if len(newly) != 1 || newly[0].ID != "deer_1" {
+		t.Fatalf("HomeAtFarm new = %+v; want only deer_1", newly)
+	}
+	if s.AnimalActive("deer_1") || s.AnimalActive("dog_1") || s.ActiveAnimalID() != "" || s.Companion().Kind != CompanionNone {
+		t.Error("HomeAtFarm did not clear active selection")
+	}
+	if !s.AnimalHomed("deer_1") || !s.AnimalActivated("deer_1") {
+		t.Error("deer_1 lost homed/activated after HomeAtFarm")
+	}
+	if got := s.HomedAnimals(); len(got) != 3 {
+		t.Errorf("HomedAnimals len = %d; want 3", len(got))
+	}
+
+	var nilSession *Session
+	if got := nilSession.HomeAtFarm(); len(got) != 0 {
+		t.Errorf("nil HomeAtFarm = %d; want 0", len(got))
+	}
+	if got := nilSession.HomedAnimals(); len(got) != 0 {
+		t.Errorf("nil HomedAnimals = %d; want 0", len(got))
+	}
+	if id, ok := nilSession.ClearActiveAnimal(); id != "" || ok {
+		t.Errorf("nil ClearActiveAnimal = (%q,%v); want empty,false", id, ok)
+	}
+	if nilSession.AnimalActivated("x") || nilSession.AnimalHomed("x") {
+		t.Error("nil activated/homed queries should be false")
+	}
+}
+
+func TestSessionHomeAtFarmRequiresMountedCowAndResetsUnmountedCapture(t *testing.T) {
+	s := NewSession()
+	s.SetCurrentLocation(LocationForest)
+	if !s.CaptureAnimal(CowMountID, animals.UseMount, string(LocationForest)) {
+		t.Fatal("CaptureAnimal cow_0 = false")
+	}
+	if !s.CowReturnRequiresMount() {
+		t.Fatal("CowReturnRequiresMount after unmounted capture = false; want true")
+	}
+	if !s.SetAnimalProgress(CowMountID, 2) {
+		t.Fatal("SetAnimalProgress cow_0 = false")
+	}
+	if got := s.HomeAtFarm(); len(got) != 0 {
+		t.Fatalf("HomeAtFarm with unmounted captured cow = %+v; want empty", got)
+	}
+	if _, ok := s.AnimalRecord(CowMountID); ok || s.AnimalCaptured(CowMountID) {
+		t.Fatal("unmounted captured cow was retained after hub return; want capture reset")
+	}
+	if got := s.AnimalProgress(CowMountID); got != 0 {
+		t.Errorf("cow progress after reset = %d; want 0", got)
+	}
+	if s.CowReturnRequiresMount() {
+		t.Error("CowReturnRequiresMount after reset = true; want false")
+	}
+
+	// Mounted cow still homes normally on hub return.
+	if !s.CaptureAnimal(CowMountID, animals.UseMount, string(LocationForest)) {
+		t.Fatal("recapture cow_0 = false")
+	}
+	if !s.ActivateAnimal(CowMountID, string(LocationForest)) {
+		t.Fatal("ActivateAnimal cow_0 = false")
+	}
+	if s.CowReturnRequiresMount() {
+		t.Error("CowReturnRequiresMount while cow active = true; want false")
+	}
+	newly := s.HomeAtFarm()
+	if len(newly) != 1 || newly[0].ID != CowMountID || !newly[0].Homed {
+		t.Fatalf("HomeAtFarm with mounted cow = %+v; want newly homed cow_0", newly)
+	}
+	record, ok := s.AnimalRecord(CowMountID)
+	if !ok || !record.Homed || record.Location != LocationHub || record.Active || !record.Activated {
+		t.Errorf("homed cow record = %+v ok=%v; want homed/inactive/activated at hub", record, ok)
+	}
+
+	// ResetAnimalCapture clears active state and progress and is idempotent.
+	s.SetCurrentLocation(LocationForest)
+	if !s.CaptureAnimal("dog_0", animals.UseCompanion, string(LocationForest)) {
+		t.Fatal("CaptureAnimal dog_0 = false")
+	}
+	if !s.ActivateAnimal("dog_0", string(LocationForest)) {
+		t.Fatal("ActivateAnimal dog_0 = false")
+	}
+	if !s.SetAnimalProgress("dog_0", 1) {
+		t.Fatal("SetAnimalProgress dog_0 = false")
+	}
+	if !s.ResetAnimalCapture("dog_0") {
+		t.Fatal("ResetAnimalCapture dog_0 = false; want true")
+	}
+	if s.AnimalCaptured("dog_0") || s.AnimalActive("dog_0") || s.AnimalProgress("dog_0") != 0 ||
+		s.ActiveAnimalID() != "" || s.Companion().Kind != CompanionNone {
+		t.Error("ResetAnimalCapture left dog state behind")
+	}
+	if s.ResetAnimalCapture("dog_0") {
+		t.Error("repeat ResetAnimalCapture = true; want false")
+	}
+	var nilSession *Session
+	if nilSession.ResetAnimalCapture("dog_0") || nilSession.CowReturnRequiresMount() {
+		t.Error("nil session reset/awkward cow queries should be false")
 	}
 }
 
@@ -137,6 +283,9 @@ func TestSessionAnimalActivationAndPersistence(t *testing.T) {
 	if !s.AnimalActive("dog_1") || s.ActiveAnimalID() != "dog_1" {
 		t.Errorf("active state after dog = %v id=%q; want true dog_1", s.AnimalActive("dog_1"), s.ActiveAnimalID())
 	}
+	if !s.AnimalActivated("dog_1") {
+		t.Error("activation did not mark dog_1 Activated")
+	}
 	if got := s.Companion(); got.Kind != CompanionAnimal || got.AnimalID != "dog_1" {
 		t.Errorf("companion after activation = %+v; want animal dog_1", got)
 	}
@@ -151,6 +300,9 @@ func TestSessionAnimalActivationAndPersistence(t *testing.T) {
 	if s.AnimalActive("dog_1") || !s.AnimalActive("deer_1") || s.ActiveAnimalID() != "deer_1" {
 		t.Errorf("active switch dog=%v deer=%v id=%q; want false/true/deer_1",
 			s.AnimalActive("dog_1"), s.AnimalActive("deer_1"), s.ActiveAnimalID())
+	}
+	if !s.AnimalActive("deer_1") || !s.AnimalActivated("deer_1") {
+		t.Error("switching active animal cleared Activated flag")
 	}
 	if got := s.Companion(); got.AnimalID != "deer_1" {
 		t.Errorf("companion after switch = %+v; want deer_1", got)

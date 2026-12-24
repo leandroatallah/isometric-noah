@@ -24,23 +24,32 @@ each trip, so the taming loop closes and the farm grows.
 - AC-3: The active mount persists across location/scene swaps (for example
   forest → hub, or hub → forest/Ark site) and spawns with Noah in the next
   scene. Scene swaps clear old actors and never duplicate the mount or its wild
-  map marker. Active selection is cleared automatically on every farm arrival;
-  a mounted cow cannot remain active inside the farm.
+  map marker. On every farm arrival the active selection clears before the
+  farm roster spawns, so no active mount persists into a farm scene load;
+  selecting an owned animal at the farm afterward activates it for that trip.
+  A captured-but-unmounted cow does not persist through farm entry: capture
+  and saved taming progress reset, and the forest → farm exit stays gated until
+  Noah rides the cow home.
 - AC-4: Mount-capable and non-usable captured animals stay distinguishable:
   owned capture-only/non-usable animals wander the farm and expose no
   companion/mount activation prompt.
-- AC-5: On the first farm arrival after capturing the cow, a one-shot
-  homecoming dialogue and positive feedback play, `world.Session` records the
-  cow as home/farm-owned, and the cow spawns wandering the farm using
-  placeholder art. Re-entering or reloading the farm does not repeat that
-  dialogue/feedback or duplicate the cow. The tutorial dog keeps its existing
-  tutorial completion feedback instead of generic homecoming.
+- AC-5: On the first farm arrival after riding the captured cow home, a
+  one-shot homecoming dialogue and positive feedback play, `world.Session`
+  records the cow as home/farm-owned, and the cow spawns wandering the farm
+  using placeholder art. Re-entering or reloading the farm does not repeat that
+  dialogue/feedback or duplicate the cow. Returning to the farm without riding
+  the captured cow does not home it or show cow homecoming feedback; the cow
+  capture and saved taming progress reset so the next forest visit starts with
+  a wild cow. The tutorial dog keeps its existing tutorial completion feedback
+  instead of generic homecoming.
 - AC-6: All captured/owned animals live visibly on the farm (dog and cow
   wandering with placeholder art) and persist across farm, forest, and
   Ark-site scene reloads. Wild forest cow markers are suppressed once owned.
-  Leaving or abandoning the cow outside the farm persists no world copy:
-  returning to the farm shows exactly one cow there. The Ark site remains
-  construction/plot-event only; no Ark animal delivery or housing is added.
+  Once the cow is ridden home, no world copy persists and returning to the
+  farm shows exactly one cow there; an unmounted captured cow is reset instead
+  of homed, so there is no stranded owned cow and no farm cow duplicate. The
+  Ark site remains construction/plot-event only; no Ark animal delivery or
+  housing is added.
 - AC-7: At the farm, approaching an owned dog or cow and pressing `C` selects it
   as the sole active companion/mount for the next trip; leaving with no
   selection keeps no active companion. Dog uses existing follow steering; cow
@@ -56,9 +65,10 @@ each trip, so the taming loop closes and the farm grows.
 - AC-9: Deterministic tests cover mount activation and one-slot replacement,
   slow mounted steering/collision/depth/presentation, persisted mounted routing
   and farm clearing, farm animal selection/follow, one-shot homecoming, farm
-  roster reload persistence, forest marker suppression, abandonment return,
-  dog retention/no duplicates, non-usable animals, and existing
-  dog/cow tutorials, Ark, platformer, and beat-em-up regressions.
+  roster reload persistence, forest marker suppression, gated forest exit and
+  unmounted-return reset, mounted return, dog retention/no duplicates,
+  non-usable animals, and existing dog/cow tutorials, Ark, platformer, and
+  beat-em-up regressions.
 
 ## Behavioral Edge Cases
 
@@ -78,8 +88,15 @@ each trip, so the taming loop closes and the farm grows.
   dog tutorial later adds the dog to the farm roster without duplicating
   feedback or animals.
 - Leaving the cow in the forest or at the Ark site does not create a stranded
-  world animal; the next farm load shows exactly one cow, and subsequent
-  routes do not resurrect the forest wild marker.
+  world animal when it was ridden home: the next farm load shows exactly one
+  cow, and subsequent routes do not resurrect the forest wild marker.
+- While the cow is captured but unmounted, the forest → farm exit is locked
+  with a ride-home prompt; attempting it does not route or reset capture.
+  Mounting the cow unlocks the exit. Any farm entry without the mounted cow
+  (including direct session routing) resets the cow record and taming
+  progress, does not home it, and plays no cow homecoming feedback.
+- After an unmounted return reset, the next forest load restores one wild cow
+  at its reset point with zero saved progress and no owned cow on the farm.
 - Homecoming is one-shot per animal: repeated farm entries, reloads, and
   forest round trips do not replay the dialogue/banner or spawn duplicates.
 - Missing or malformed farm/cow map data skips safely without breaking the

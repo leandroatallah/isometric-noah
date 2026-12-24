@@ -144,6 +144,11 @@
                          "value":"Return to Hub"
                         }, 
                         {
+                         "name":"locked_prompt",
+                         "type":"string",
+                         "value":"Ride the cow home"
+                        }, 
+                        {
                          "name":"target_location",
                          "type":"string",
                          "value":"hub"
@@ -420,8 +425,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":2432,
-                 "y":896
+                 "x":1800,
+                 "y":900
                 }],
          "opacity":1,
          "type":"objectgroup",

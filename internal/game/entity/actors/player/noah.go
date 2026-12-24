@@ -1,25 +1,45 @@
 package gameplayer
 
 import (
+	"image"
+	"image/color"
+
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/jsonutil"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/schemas"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors/builder"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/sprites"
 	kitactors "github.com/boilerplate/ebiten-template/internal/kit/actors"
 	isoactor "github.com/boilerplate/ebiten-template/internal/kit/actors/isometric"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 	kitskills "github.com/boilerplate/ebiten-template/internal/kit/skills"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 const (
 	// NoahSpritePath is the Noah sprite/stats definition shared by all genres.
 	NoahSpritePath = "assets/entities/player/noah.json"
 
+	// NoahMountSpritePath is the cow mount sprite definition.
+	NoahMountSpritePath = "assets/entities/npcs/cow.json"
+
 	// NoahScreenSpeed is the tuned pace on the horizontal screen axis, in
 	// pixels per frame. Diagonal and vertical movement are scaled from it.
 	NoahScreenSpeed = 1.45
+
+	// MountScreenSpeed is the slower horizontal-screen pace while riding the
+	// cow mount.
+	MountScreenSpeed = 0.9
+
+	// Mount composite layout: 32x32 cow and rider frames stacked into a taller
+	// canvas so the rider sits above the cow without clipping.
+	mountFrameSize       = 32
+	mountCompositeHeight = 40
+	mountCowOffsetY      = 8
+	mountRiderOffsetY    = 0
 
 	// NoahVerticalSpeedFactor keeps vertical movement a little slower than
 	// horizontal. 1 makes both equal; TileH/TileW (0.5 for the demo map) would
@@ -35,10 +55,15 @@ const (
 // Combat wiring is intentionally omitted for now; the taming stories add it.
 type NoahPlayer struct {
 	*isoactor.IsoCharacter
-	baseSpeed  int
-	spriteData *schemas.SpriteData
-	inventory  interface{}
-	throwSkill *kitskills.IsoThrowSkill
+	baseSpeed    int
+	spriteData   *schemas.SpriteData
+	inventory    interface{}
+	throwSkill   *kitskills.IsoThrowSkill
+	mounted      bool
+	mountSprites sprites.SpriteEntity
+	mountRate    int
+	mountFrames  int
+	composite    *ebiten.Image
 
 	*kitactors.PlayerDeathBehavior
 }
@@ -102,13 +127,184 @@ func NewNoahPlayer(ctx *app.AppContext, cfg isometrickit.IsoConfig) (*NoahPlayer
 	player.PlayerDeathBehavior = kitactors.NewPlayerDeathBehavior(player)
 	player.spriteData = &spriteData
 
+	if err = player.loadMountSprites(ctx); err != nil {
+		return nil, err
+	}
+
 	return player, nil
+}
+
+// loadMountSprites loads the cow mount sprite sheets once at construction.
+func (p *NoahPlayer) loadMountSprites(ctx *app.AppContext) error {
+	mountData, _, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, NoahMountSpritePath)
+	if err != nil {
+		return err
+	}
+	stateMap, err := builder.BuildStateMap(mountData)
+	if err != nil {
+		return err
+	}
+	sheets, err := sprites.GetSpritesFromAssets(ctx.Assets, mountData.Assets, stateMap)
+	if err != nil {
+		return err
+	}
+	p.mountSprites = sprites.NewSpriteEntity(sheets)
+	p.mountRate = mountData.FrameRate
+	if p.mountRate <= 0 {
+		p.mountRate = 1
+	}
+	return nil
+}
+
+// SetMounted toggles the cow-mount composite and slower mounted speed. It is
+// idempotent and nil-safe.
+func (p *NoahPlayer) SetMounted(mounted bool) {
+	if p == nil || p.IsoCharacter == nil {
+		return
+	}
+	if p.mounted == mounted {
+		return
+	}
+	p.mounted = mounted
+	if mounted {
+		p.SetScreenSpeed(MountScreenSpeed)
+	} else {
+		p.SetScreenSpeed(NoahScreenSpeed)
+	}
+}
+
+// Mounted reports whether Noah is currently riding the cow mount.
+func (p *NoahPlayer) Mounted() bool {
+	if p == nil {
+		return false
+	}
+	return p.mounted
+}
+
+// Image returns the composite cow+rider frame while mounted, else the normal
+// Noah frame.
+func (p *NoahPlayer) Image() *ebiten.Image {
+	if p == nil || p.IsoCharacter == nil {
+		return nil
+	}
+	if !p.mounted {
+		return p.Character.Image()
+	}
+	cow := p.mountImage()
+	rider := p.Character.Image()
+	if cow == nil && rider == nil {
+		return nil
+	}
+	if p.composite == nil {
+		p.composite = ebiten.NewImage(mountFrameSize, mountCompositeHeight)
+	}
+	p.composite.Fill(color.RGBA{})
+	if cow != nil {
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Translate(0, mountCowOffsetY)
+		p.composite.DrawImage(cow, op)
+	}
+	if rider != nil {
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Translate(0, mountRiderOffsetY)
+		p.composite.DrawImage(rider, op)
+	}
+	return p.composite
+}
+
+// mountImage returns the current cow frame matching Noah's movement state and
+// facing.
+func (p *NoahPlayer) mountImage() *ebiten.Image {
+	if p == nil {
+		return nil
+	}
+	state := actors.Idle
+	if p.State() == actors.Walking || p.State() == actors.WalkingShooting {
+		state = actors.Walking
+	}
+	base := p.mountSprites.GetSpriteByState(state)
+	if base == nil {
+		base = p.mountSprites.GetSpriteByState(actors.Idle)
+	}
+	if base == nil {
+		return nil
+	}
+	sprite := base
+	if dir, ok := p.Direction(); ok {
+		chosen, _, _ := base.Directional(dir)
+		if chosen != nil {
+			sprite = chosen
+		}
+	}
+	rect := image.Rect(0, 0, mountFrameSize, mountFrameSize)
+	return p.mountSprites.AnimatedSpriteImage(sprite, rect, p.mountFrames, p.mountRate)
+}
+
+// UpdateImageOptions mirrors Character.UpdateImageOptions but anchors the
+// taller mounted composite's bottom-center to Noah's body foot.
+func (p *NoahPlayer) UpdateImageOptions() {
+	if p == nil || p.IsoCharacter == nil {
+		return
+	}
+	if !p.mounted {
+		p.Character.UpdateImageOptions()
+		return
+	}
+	opts := p.ImageOptions()
+	if opts == nil {
+		return
+	}
+	opts.GeoM.Reset()
+
+	_, mirrored, directional := p.SpriteForState(p.State())
+	fDirection := p.FaceDirection()
+	if directional {
+		fDirection = animation.FaceDirectionRight
+		if mirrored {
+			fDirection = animation.FaceDirectionLeft
+		}
+	} else if mirrored {
+		fDirection = animation.FaceDirectionLeft
+	} else if accX, _ := p.Acceleration(); accX > 0 {
+		fDirection = animation.FaceDirectionRight
+	} else if accX < 0 {
+		fDirection = animation.FaceDirectionLeft
+	}
+	p.SetFaceDirection(fDirection)
+
+	if fDirection == animation.FaceDirectionLeft {
+		opts.GeoM.Scale(-1, 1)
+		opts.GeoM.Translate(mountFrameSize, 0)
+	}
+
+	pos := p.Position()
+	bodyWidth := float64(pos.Dx())
+	bodyHeight := float64(pos.Dy())
+	scale := p.Scale()
+	if scale == 0 {
+		scale = 1
+	}
+	rawOffsetX := (float64(mountFrameSize) - bodyWidth/scale) / 2
+	rawOffsetY := float64(mountCompositeHeight) - bodyHeight/scale
+	opts.GeoM.Translate(-rawOffsetX, -rawOffsetY)
+	if scale != 1 {
+		opts.GeoM.Scale(scale, scale)
+	}
+	x, y := p.GetPositionMin()
+	opts.GeoM.Translate(float64(x), float64(y))
 }
 
 // Update advances Noah by one frame. Movement input is consumed by the
 // IsoMovementSkill inside Character.Update.
 func (p *NoahPlayer) Update(space body.BodiesSpace) error {
-	return p.Character.Update(space)
+	if p == nil || p.IsoCharacter == nil {
+		return nil
+	}
+	err := p.Character.Update(space)
+	if p.mounted {
+		p.mountFrames++
+	}
+	return err
 }
 
 // GetCharacter exposes the engine character for the scene and state machine.

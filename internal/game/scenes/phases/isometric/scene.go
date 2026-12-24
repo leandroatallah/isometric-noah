@@ -13,6 +13,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	enginescene "github.com/boilerplate/ebiten-template/internal/engine/scene"
 	gameark "github.com/boilerplate/ebiten-template/internal/game/ark"
+	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
 	gameitems "github.com/boilerplate/ebiten-template/internal/game/entity/items"
 	scenestypes "github.com/boilerplate/ebiten-template/internal/game/scenes/types"
@@ -207,9 +208,11 @@ func initSceneActors(
 	router *world.Router,
 	scene *Scene,
 ) {
-	// Returning to the farm hub brings active animals home with Noah.
+	// Returning to the farm hub clears the active selection and homes every
+	// captured animal before the scene spawns the hub roster.
+	var newlyHomed []world.AnimalRecord
 	if session != nil && session.CurrentLocation() == world.LocationHub {
-		session.TransferActiveAnimalsToFarm()
+		newlyHomed = session.HomeAtFarm()
 	}
 	// NPCs come from the Tiled NPCs layer (the cow in the hub).
 	if err := enginescene.InitNPCs(ts, npcs.NewNpcFactory(gamenpcs.InitIsometricNpcMap(ctx, IsoConfig))); err != nil {
@@ -236,6 +239,15 @@ func initSceneActors(
 				ts.PhysicsSpace().AddBody(exit)
 				continue
 			}
+			if session != nil &&
+				spec.TargetLocation == string(world.LocationHub) &&
+				session.CurrentLocation() == world.LocationForest {
+				exit := world.NewGatedExit(spec, IsoConfig, router.Travel, func() bool {
+					return !session.CowReturnRequiresMount()
+				})
+				ts.PhysicsSpace().AddBody(exit)
+				continue
+			}
 			exit := world.NewExit(spec, IsoConfig, router.Travel)
 			ts.PhysicsSpace().AddBody(exit)
 		}
@@ -255,14 +267,35 @@ func initSceneActors(
 		}
 	}
 
-	if scene != nil && scene.runtime != nil {
-		scene.runtime.initAnimals(ts, scene.IsoPhaseScene)
-	}
 	var isoScene *isometricphasescene.IsoPhaseScene
 	if scene != nil {
 		isoScene = scene.IsoPhaseScene
 	}
+	if scene != nil && scene.runtime != nil {
+		scene.runtime.initAnimals(ts, isoScene)
+		scene.runtime.spawnFarmRoster(ts, isoScene, newlyHomed)
+	}
+	syncMountedPlayer(session, isoScene)
 	spawnCompanion(ctx, ts, session, isoScene)
+}
+
+// syncMountedPlayer applies the session's active mount selection to the
+// scene player. Called on every scene start so the mounted composite and
+// speed match the active animal after scene and location swaps.
+func syncMountedPlayer(session *world.Session, isoScene *isometricphasescene.IsoPhaseScene) {
+	mounted := false
+	if session != nil {
+		if record, ok := session.AnimalRecord(session.ActiveAnimalID()); ok &&
+			record.Active && record.Use == animals.UseMount {
+			mounted = true
+		}
+	}
+	if isoScene == nil || isoScene.Player() == nil {
+		return
+	}
+	if setter, ok := any(isoScene.Player()).(interface{ SetMounted(bool) }); ok {
+		setter.SetMounted(mounted)
+	}
 }
 
 func spawnCompanion(
@@ -271,10 +304,11 @@ func spawnCompanion(
 	session *world.Session,
 	isoScene *isometricphasescene.IsoPhaseScene,
 ) {
-	if session == nil || session.Companion().Kind != world.CompanionDog {
+	if ctx == nil || ts == nil || ts.PhysicsSpace() == nil || session == nil ||
+		session.Companion().Kind != world.CompanionDog {
 		return
 	}
-	if ctx != nil && ctx.ActorManager != nil {
+	if ctx.ActorManager != nil {
 		if _, exists := ctx.ActorManager.Find(world.DogCompanionID); exists {
 			return
 		}

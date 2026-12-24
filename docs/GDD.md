@@ -94,13 +94,17 @@ Return the animal to the farm
 - **Farm animal roster:** Captured animals belong to the farm hub and wander
   there visibly. Outside the farm, only the currently selected animal travels
   with Noah. Animal placement outside the farm is not persisted: if Noah leaves
-  an animal in the forest or at the Ark site, it is present at the farm when he
-  returns.
+  a dog or other owned animal in the forest or at the Ark site, it is present
+  at the farm when he returns. The captured cow is the exception: it must be
+  ridden home; entering the farm without riding an unmounted captured cow
+  resets its capture and saved taming progress instead of homing it.
 - **Arriving at the farm:** Entering the farm clears the active companion/mount
   selection and restores the full owned roster wandering at the farm. A newly
-  captured animal triggers a one-shot homecoming dialogue and positive
-  feedback on its first farm arrival (the tutorial dog keeps its existing
-  tutorial completion feedback).
+  captured animal delivered home (the mounted cow or the homed dog) triggers a
+  one-shot homecoming dialogue and positive feedback on its first farm arrival
+  (the tutorial dog keeps its existing tutorial completion feedback). The cow
+  does not home or play cow homecoming feedback when Noah returns without
+  riding it.
 - **Choosing an active animal:** Before leaving the farm for the forest or the
   Ark site, Noah approaches one owned animal and presses the companion-action
   input to select it, or leaves with no companion. There is one active
@@ -134,7 +138,11 @@ Return the animal to the farm
   speed, while some have no companion or mount use at all.
 - **Tutorial cow mount:** The cow is slow while ridden and exists as a
   one-purpose return mount: Noah rides it home to the farm after capture. It is
-  not intended as a useful traversal upgrade in later phases.
+  not intended as a useful traversal upgrade in later phases. While the cow is
+  captured but unmounted, the forest → farm exit stays locked with a
+  `Ride the cow home` prompt; returning to the farm on foot resets the cow
+  capture and taming progress, with no homecoming feedback and a fresh wild cow
+  on the next forest visit.
 - **Sandbox cow visibility:** The current sandbox shows the cow before the dog
   capture phase. In the final level the cow must not be visible until the dog
   capture phase is complete.
@@ -247,13 +255,15 @@ Return the animal to the farm
    moves out of range and tries again. After three calm calls the cow shows
    `Tame`; Noah touches it and presses `E` to capture it. After capture, the
    cow is a slow, one-purpose mount used only to bring it home to the farm; it
-   is not a useful traversal upgrade for later phases.
+   is not a useful traversal upgrade for later phases. Until Noah mounts it,
+   the forest → farm exit is locked with a ride-home prompt; entering the farm
+   without riding resets the cow capture/progress to wild with no homecoming.
 4. **Completion:** Noah rides the captured cow slowly home to the farm. On
-   first arrival with the cow, a homecoming dialogue and positive feedback
-   play, the cow joins the wandering farm roster, and the active selection
-   clears so Noah chooses one animal or none before the next trip. The dog
-   remains part of the farm roster. The completed Ark stays as the construction
-   and plot-event site.
+   first mounted arrival with the cow, a homecoming dialogue and positive
+   feedback play, the cow joins the wandering farm roster, and the active
+   selection clears so Noah chooses one animal or none before the next trip.
+   The dog remains part of the farm roster. The completed Ark stays as the
+   construction and plot-event site.
 
 ## 7. Technical Guidelines for Ebitengine (Go)
 

@@ -104,8 +104,20 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	}
 
 	npcs := tm.GetNpcsPositionID()
-	if len(npcs) != 1 || npcs[0].NpcType != "COW" {
-		t.Errorf("NPCs = %+v; want only COW", npcs)
+	if len(npcs) != 0 {
+		t.Errorf("NPCs = %+v; want none (owned farm roster is session-spawned)", npcs)
+	}
+	for _, want := range []struct {
+		name string
+		x, y int
+	}{
+		{name: "farm_dog", x: 8117, y: 2000},
+		{name: "farm_cow", x: 8440, y: 1664},
+	} {
+		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
+			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",
+				want.name, x, y, ok, want.x, want.y)
+		}
 	}
 	items := tm.GetItemsPositionID()
 	counts := map[string]int{}
@@ -290,11 +302,29 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 
 	hub := loadWorldMap(t, hubMapPath)
 	if got := hub.GetAnimals(); len(got) != 0 {
-		t.Errorf("hub Animals = %+v; want none (cow stays in NPCs)", got)
+		t.Errorf("hub Animals = %+v; want none (owned animals are session-spawned)", got)
+	}
+	var forestHubExit *tilemap.ExitPoint
+	for i := range forest.GetExits() {
+		ex := forest.GetExits()[i]
+		if world.Location(ex.TargetLocation) == world.LocationHub {
+			forestHubExit = &ex
+			break
+		}
+	}
+	if forestHubExit == nil {
+		t.Fatal("forest has no exit to hub")
+	}
+	if forestHubExit.LockedPrompt != "Ride the cow home" {
+		t.Errorf("forest hub exit locked_prompt = %q; want Ride the cow home", forestHubExit.LockedPrompt)
 	}
 	npcs := hub.GetNpcsPositionID()
-	if len(npcs) != 1 || npcs[0].NpcType != "COW" {
-		t.Errorf("hub NPCs = %+v; want only COW", npcs)
+	if len(npcs) != 0 {
+		t.Errorf("hub NPCs = %+v; want none (decorative COW removed)", npcs)
+	}
+	if !hub.HasSpawnPoint("farm_dog") || !hub.HasSpawnPoint("farm_cow") {
+		t.Errorf("hub farm spawn points missing: dog=%v cow=%v",
+			hub.HasSpawnPoint("farm_dog"), hub.HasSpawnPoint("farm_cow"))
 	}
 }
 
