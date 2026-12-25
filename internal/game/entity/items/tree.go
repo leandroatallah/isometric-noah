@@ -3,6 +3,7 @@ package gameitems
 import (
 	"fmt"
 	"image"
+	"log"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
@@ -60,9 +61,12 @@ func init() {
 type TreeItem struct {
 	items.BaseItem
 
-	materials *Materials
-	chops     int
-	cooldown  int
+	materials        *Materials
+	chops            int
+	cooldown         int
+	healthShowFrames int
+	drops            []*CollectibleItem
+	pendingDrops     []*CollectibleItem
 }
 
 // NewTreeItem builds a tree from a Tiled Items layer spawn point. materials may
@@ -120,6 +124,15 @@ func (t *TreeItem) Update(space body.BodiesSpace) error {
 	if t.cooldown > 0 {
 		t.cooldown--
 	}
+	if t.healthShowFrames > 0 {
+		t.healthShowFrames--
+	}
+	if len(t.pendingDrops) > 0 && space != nil {
+		for _, drop := range t.pendingDrops {
+			space.AddBody(drop)
+		}
+		t.pendingDrops = nil
+	}
 
 	switch t.State() {
 	case Chopping:
@@ -150,7 +163,7 @@ func (t *TreeItem) Interact(player body.Collidable) {
 	if !t.CanInteract(player) || t.cooldown > 0 {
 		return
 	}
-	t.chop()
+	t.chop(player)
 }
 
 // InteractionPrompt returns the action label shown while the tree is in range.
@@ -168,14 +181,20 @@ func (t *TreeItem) Materials() *Materials {
 	return t.materials
 }
 
+// Drops returns the collectibles this tree dropped when it was felled.
+func (t *TreeItem) Drops() []*CollectibleItem {
+	return append([]*CollectibleItem(nil), t.drops...)
+}
+
 // chop lands one hit: it starts the shake and fells the tree on the last hit.
-func (t *TreeItem) chop() {
+func (t *TreeItem) chop(player body.Collidable) {
 	t.chops++
 	t.cooldown = TreeChopCooldownFrames
+	t.healthShowFrames = ResourceHealthVisibleFrames
 	t.playChopSound()
 
 	if t.chops >= TreeChopsNeeded {
-		t.fell()
+		t.fell(player)
 		return
 	}
 
@@ -184,10 +203,34 @@ func (t *TreeItem) chop() {
 	}
 }
 
-// fell grants the wood and starts the fall animation.
-func (t *TreeItem) fell() {
-	t.materials.AddWood(TreeWoodPerLog)
+// fell drops a wood collectible and starts the fall animation.
+func (t *TreeItem) fell(player body.Collidable) {
+	t.spawnWoodDrop(player)
 	t.setState(Felled)
+	t.healthShowFrames = 0
+}
+
+func (t *TreeItem) spawnWoodDrop(player body.Collidable) {
+	ctx := t.TypedAppContext()
+	if ctx == nil {
+		return
+	}
+	seed := ResourceDropSeed(t)
+	positions := ResourceDropPositions(t, ResourceDropCount(seed), seed)
+	for i, pos := range positions {
+		drop, err := NewWoodCollectible(ctx, pos.X, pos.Y, fmt.Sprintf("%s_wood_drop_%d", t.ID(), i), t.materials)
+		if err != nil {
+			log.Printf("tree %q: create wood drop: %v", t.ID(), err)
+			continue
+		}
+		drop.SetPlayerStart(player)
+		t.drops = append(t.drops, drop)
+		if ctx.Space != nil {
+			ctx.Space.AddBody(drop)
+			continue
+		}
+		t.pendingDrops = append(t.pendingDrops, drop)
+	}
 }
 
 func (t *TreeItem) setState(state items.ItemStateEnum) {

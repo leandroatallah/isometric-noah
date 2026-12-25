@@ -110,8 +110,20 @@ func TestTreeItemInteractChopsFallsAndGrantsWood(t *testing.T) {
 	if tree.State() != Felled {
 		t.Errorf("state = %v; want felled", tree.State())
 	}
-	if materials.Wood() != TreeWoodPerLog {
-		t.Errorf("wood = %d; want %d", materials.Wood(), TreeWoodPerLog)
+	if materials.Wood() != 0 {
+		t.Errorf("wood = %d before pickup; want 0", materials.Wood())
+	}
+	drops := tree.Drops()
+	if len(drops) < 1 || len(drops) > 2 {
+		t.Fatalf("drops = %d; want 1 or 2 wood collectibles", len(drops))
+	}
+	for _, drop := range drops {
+		if drop.Kind() != CollectibleWood {
+			t.Errorf("drop kind = %v; want wood", drop.Kind())
+		}
+		if drop.Materials() != materials {
+			t.Error("drop must grant to the shared materials counter")
+		}
 	}
 }
 

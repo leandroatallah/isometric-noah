@@ -1,0 +1,27 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 24
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/pickup/stone.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 24,
+            "height": 24
+          }
+        ]
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 1
+  },
+  "stats": {}
+}

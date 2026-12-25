@@ -57,10 +57,15 @@ func NewIsometricPhaseSceneWithSession(
 	materials := session.Materials
 	resourceHUD := gamehud.NewResourcesHUD(materials, ctx.Font)
 	arkHUD := gamehud.NewArkHUD(session.Ark, ctx.Font)
-
 	runtime := newAnimalRuntime(ctx, session, IsoConfig)
 	var scene *Scene
 	var isoScene *isometricphasescene.IsoPhaseScene
+	resourceHealthHUD := gamehud.NewResourceHealthHUD(func() []gamehud.ResourceHealthBar {
+		if isoScene == nil {
+			return nil
+		}
+		return resourceHealthBars(isoScene)
+	})
 	// One bottom-center slot shows only the highest-priority active prompt.
 	promptHUD := gamehud.NewPriorityPromptHUD([]gamehud.PromptCandidate{
 		{
@@ -176,6 +181,7 @@ func NewIsometricPhaseSceneWithSession(
 		DrawOverlay: func(screen *ebiten.Image) {
 			resourceHUD.Draw(screen)
 			arkHUD.Draw(screen)
+			resourceHealthHUD.Draw(screen)
 			promptHUD.Draw(screen)
 			throwChargeHUD.Draw(screen)
 			animalStatusHUD.Draw(screen)

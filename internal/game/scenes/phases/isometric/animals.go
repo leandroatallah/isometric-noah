@@ -7,6 +7,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
+	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
@@ -71,6 +72,10 @@ const (
 
 	farmFallbackDogOffsetX = -72
 	farmFallbackCowOffsetX = 72
+
+	// F (call) and G (shout) play a short voice bleep on each fresh press.
+	callSound  = "assets/audio/bleeps/bleep006.ogg"
+	shoutSound = "assets/audio/bleeps/bleep019.ogg"
 )
 
 type animalRuntime struct {
@@ -86,6 +91,8 @@ type animalRuntime struct {
 	cowApproachDone      bool
 	feedbackText         string
 	feedbackFrames       int
+	callHeld             bool
+	shoutHeld            bool
 }
 
 func newAnimalRuntime(
@@ -95,12 +102,18 @@ func newAnimalRuntime(
 ) *animalRuntime {
 	overlay := animals.NewStatusOverlay(cfg, 0)
 	overlay.SetAlwaysVisible(true)
-	return &animalRuntime{
+	runtime := &animalRuntime{
 		ctx:     ctx,
 		session: session,
 		cfg:     cfg,
 		overlay: overlay,
 	}
+	if input.CommandsReader != nil {
+		cmds := input.CommandsReader()
+		runtime.callHeld = cmds.Call
+		runtime.shoutHeld = cmds.Shout
+	}
+	return runtime
 }
 
 // initAnimals parses the map's Animals layer and creates one actor per valid
@@ -448,15 +461,46 @@ func (r *animalRuntime) onDogCapture() {
 	}
 }
 
-// update advances timed tutorial feedback. Scenes call it once per frame.
+// update plays the call/shout voice sounds on fresh presses and advances timed
+// tutorial feedback. Scenes call it once per frame.
 func (r *animalRuntime) update() {
-	if r == nil || r.feedbackFrames <= 0 {
+	if r == nil {
+		return
+	}
+	r.updateVocalSounds()
+	if r.feedbackFrames <= 0 {
 		return
 	}
 	r.feedbackFrames--
 	if r.feedbackFrames == 0 {
 		r.feedbackText = ""
 	}
+}
+
+// updateVocalSounds plays the call sound on a fresh F press and the shout sound
+// on a fresh G press, so holding a key does not repeat the sound.
+func (r *animalRuntime) updateVocalSounds() {
+	if input.CommandsReader == nil {
+		return
+	}
+	cmds := input.CommandsReader()
+	callEdge := cmds.Call && !r.callHeld
+	shoutEdge := cmds.Shout && !r.shoutHeld
+	r.callHeld = cmds.Call
+	r.shoutHeld = cmds.Shout
+	if callEdge {
+		r.playSound(callSound)
+	}
+	if shoutEdge {
+		r.playSound(shoutSound)
+	}
+}
+
+func (r *animalRuntime) playSound(path string) {
+	if r == nil || r.ctx == nil || r.ctx.AudioManager == nil {
+		return
+	}
+	r.ctx.AudioManager.PlaySound(path)
 }
 
 // tutorialTasks returns the current tutorial mission rows. Once all missions
