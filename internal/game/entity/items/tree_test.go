@@ -232,7 +232,7 @@ func TestTreeChopShakeReturnsToIdle(t *testing.T) {
 	}
 }
 
-func TestTreeBlocksChoppingWhenWoodRequirementIsMet(t *testing.T) {
+func TestTreeCanStillBeFelledWhenWoodRequirementIsMet(t *testing.T) {
 	ctx := newTestCtx()
 	materials := NewMaterials()
 	materials.SetLimits(0, -1)
@@ -243,18 +243,24 @@ func TestTreeBlocksChoppingWhenWoodRequirementIsMet(t *testing.T) {
 	player := &mocks.MockActor{Id: "player"}
 	player.SetPosition(110, 110)
 
-	if got := tree.InteractionPrompt(); got != "Wood is enough for the Ark" {
-		t.Errorf("prompt = %q; want Wood is enough for the Ark", got)
+	if got := tree.InteractionPrompt(); got != "Chop tree" {
+		t.Errorf("prompt = %q; want Chop tree", got)
 	}
 	if !tree.CanInteract(player) {
-		t.Error("tree must stay interactable in range so the prompt can explain the cap")
+		t.Error("tree must stay interactable in range when wood is full")
 	}
-	tree.Interact(player)
-	if tree.Chops() != 0 {
-		t.Errorf("chops = %d when wood is full; want 0", tree.Chops())
+	for i := 0; i < TreeChopsNeeded; i++ {
+		tree.cooldown = 0
+		tree.Interact(player)
 	}
-	if tree.State() != items.Idle {
-		t.Errorf("state = %v when wood is full; want idle", tree.State())
+	if tree.Chops() != TreeChopsNeeded {
+		t.Errorf("chops = %d when wood is full; want %d", tree.Chops(), TreeChopsNeeded)
+	}
+	if tree.State() != Felled {
+		t.Errorf("state = %v when wood is full; want felled", tree.State())
+	}
+	if materials.Wood() != 0 {
+		t.Errorf("wood = %d when wood is full; want 0 (cap blocks the grant)", materials.Wood())
 	}
 }
 

@@ -23,8 +23,9 @@ Noah movement, companion follow, key-action harvesting, Ark construction, and
 the charged rock throw are wired: press `E` near a tree or rock to chop or mine
 it, and the top-left HUD tracks wood and stone. The target resource gets a
 highlight outline and a bottom-center action prompt. Rocks grant stone when they
-are removed. Harvesting stops once enough of a resource is held for the Ark, and
-the prompt explains why. Hold `X` to charge a rock throw and release it to fire;
+are removed. Rocks stop granting stone once enough is held for the Ark, and the
+prompt explains why. Trees stay choppable to clear the path, but grant no wood
+past the cap. Hold `X` to charge a rock throw and release it to fire;
 a small bar above Noah shows the charge. Travel between the hub, forest, and Ark
 site through Tiled exits: deposit partial loads at the Ark site toward its flat
 `6 wood, 3 stone` requirement, then return after the construction transition to

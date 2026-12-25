@@ -143,21 +143,18 @@ func (t *TreeItem) CanInteract(player body.Collidable) bool {
 	return inInteractRange(t, player)
 }
 
-// Interact lands one chop when the player is in range, the cooldown is over,
-// and the Ark still needs wood.
+// Interact lands one chop when the player is in range and the cooldown is
+// over. A tree stays choppable when the Ark already has enough wood so the
+// player can clear it out of the way; the materials cap then grants no wood.
 func (t *TreeItem) Interact(player body.Collidable) {
-	if !t.CanInteract(player) || t.cooldown > 0 || !t.materials.CanCollectWood() {
+	if !t.CanInteract(player) || t.cooldown > 0 {
 		return
 	}
 	t.chop()
 }
 
 // InteractionPrompt returns the action label shown while the tree is in range.
-// Once the wood requirement is met it explains why chopping is blocked.
 func (t *TreeItem) InteractionPrompt() string {
-	if !t.materials.CanCollectWood() {
-		return "Wood is enough for the Ark"
-	}
 	return "Chop tree"
 }
 
