@@ -151,39 +151,19 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
 		t.Errorf("hub companion dogs = %d; want 0 (no boot dog)", len(dogs))
 	}
-	if dogs := bodiesOf[*gamenpcs.WildDogNPC](ctx); len(dogs) != 0 {
-		t.Errorf("hub wild dogs = %d; want 0 (hub has no Animals layer)", len(dogs))
+	if dogs := bodiesOf[*gamenpcs.WildDogNPC](ctx); len(dogs) != 1 {
+		t.Errorf("hub wild dogs = %d; want 1 (combined map authors the forest dog)", len(dogs))
+	}
+	if cows := bodiesOf[*gamenpcs.WildCowNPC](ctx); len(cows) != 1 {
+		t.Errorf("hub wild cows = %d; want 1 (combined map authors the forest cow)", len(cows))
 	}
 	if scene.Player() == nil {
 		t.Fatal("scene player is nil")
 	}
 
-	exits := bodiesOf[*world.Exit](ctx)
-	if len(exits) != 2 {
-		t.Fatalf("hub exits = %d; want 2", len(exits))
-	}
-	targets := map[world.Location]bool{}
-	for _, exit := range exits {
-		targets[exit.TargetLocation()] = true
-		if exit.InteractionPrompt() == "" {
-			t.Errorf("exit %q has empty prompt", exit.ID())
-		}
-		switch exit.TargetLocation() {
-		case world.LocationForest:
-			if !exit.Locked() {
-				t.Error("hub forest exit must start locked until the Ark is complete")
-			}
-			if got := exit.InteractionPrompt(); got != "Complete the Ark first" {
-				t.Errorf("locked forest prompt = %q; want Complete the Ark first", got)
-			}
-		case world.LocationArkSite:
-			if exit.Locked() {
-				t.Error("hub Ark-site exit must stay open")
-			}
-		}
-	}
-	if !targets[world.LocationForest] || !targets[world.LocationArkSite] {
-		t.Errorf("hub exit targets = %v; want forest and ark_site", targets)
+	// The combined map links areas with walkable paths; no exit bodies spawn.
+	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 0 {
+		t.Errorf("hub exits = %d; want 0 on combined map", len(exits))
 	}
 
 	var houseFound bool
@@ -230,7 +210,7 @@ func TestSessionCompanionSlotReplacementDoesNotSpawnDog(t *testing.T) {
 	}
 }
 
-func TestSessionForestExitLockedUntilArkCompleteThenRoutes(t *testing.T) {
+func TestSessionHubCombinedMapHasNoExitsAndKeepsArkLandmark(t *testing.T) {
 	ctx, navigator, pm := newSessionTestContext(t)
 	session := world.NewSession()
 	session.Materials.AddWood(gameark.DefaultWoodRequired)
@@ -244,74 +224,31 @@ func TestSessionForestExitLockedUntilArkCompleteThenRoutes(t *testing.T) {
 
 	scene.OnStart()
 
-	var forestExit *world.Exit
-	for _, exit := range bodiesOf[*world.Exit](ctx) {
-		if exit.TargetLocation() == world.LocationForest {
-			forestExit = exit
-			break
-		}
+	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 0 {
+		t.Fatalf("hub exits = %d; want 0 on combined single-map scene", len(exits))
 	}
-	if forestExit == nil {
-		t.Fatal("no hub exit to forest")
+	if sites := bodiesOf[*gameark.Site](ctx); len(sites) != 1 {
+		t.Fatalf("hub Ark landmark bodies = %d; want 1", len(sites))
 	}
-	// Put the player's foot anchor on the exit marker.
-	ex := forestExit.Position()
-	cx := ex.Min.X + ex.Dx()/2
-	cy := ex.Min.Y + ex.Dy()/2
-	player := scene.Player()
-	shape := player.GetShape()
-	player.SetPosition(cx-shape.Width()/2, cy-shape.Height())
 
 	cmds = input.PlayerCommands{Interact: true}
 	if err := scene.Update(); err != nil {
-		t.Fatalf("Update locked exit: %v", err)
+		t.Fatalf("Update hub interact: %v", err)
 	}
 	if navigator.calls != 0 {
-		t.Fatalf("NavigateTo calls on locked exit = %d; want 0", navigator.calls)
+		t.Fatalf("NavigateTo calls = %d; want 0 without exits", navigator.calls)
 	}
 	if pm.CurrentPhase != world.PhaseHub {
-		t.Errorf("phase after locked press = %d; want hub (%d)", pm.CurrentPhase, world.PhaseHub)
+		t.Errorf("phase = %d; want hub (%d)", pm.CurrentPhase, world.PhaseHub)
 	}
 	if got := session.CurrentLocation(); got != world.LocationHub {
-		t.Errorf("session location after locked press = %q; want hub", got)
+		t.Errorf("session location = %q; want hub", got)
 	}
 	if got := session.PendingSpawn(); got != "" {
-		t.Errorf("pending spawn after locked press = %q; want empty", got)
-	}
-
-	cmds = input.PlayerCommands{}
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update release: %v", err)
+		t.Errorf("pending spawn = %q; want empty", got)
 	}
 	if _, ok := session.ArkProgress().Deposit(session.Materials); !ok {
 		t.Fatal("deposit failed; want Ark completion")
-	}
-
-	cmds = input.PlayerCommands{Interact: true}
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update unlocked exit: %v", err)
-	}
-
-	if navigator.calls != 1 {
-		t.Fatalf("NavigateTo calls = %d; want 1", navigator.calls)
-	}
-	if navigator.sceneType != scenestypes.SceneIsometricPhase {
-		t.Errorf("navigated scene type = %v; want isometric phase", navigator.sceneType)
-	}
-	if !navigator.fresh {
-		t.Error("freshInstance = false; want true")
-	}
-	if navigator.transition == nil {
-		t.Error("transition = nil; want fader")
-	}
-	if pm.CurrentPhase != world.PhaseForest {
-		t.Errorf("phase = %d; want forest (%d)", pm.CurrentPhase, world.PhaseForest)
-	}
-	if got := session.CurrentLocation(); got != world.LocationForest {
-		t.Errorf("session location = %q; want forest", got)
-	}
-	if got := session.PendingSpawn(); got != "from_hub" {
-		t.Errorf("pending spawn = %q; want from_hub", got)
 	}
 	if session.Materials.Wood() != 0 || session.Materials.Stone() != 0 {
 		t.Errorf("materials after deposits = wood %d stone %d; want 0/0",

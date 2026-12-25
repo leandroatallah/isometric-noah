@@ -101,8 +101,8 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	if tm.Tilewidth != 256 || tm.Tileheight != 128 {
 		t.Errorf("tile size = %dx%d; want 256x128", tm.Tilewidth, tm.Tileheight)
 	}
-	if x, y, ok := tm.GetPlayerStartPosition(); !ok || x != 8048 || y != 2112 {
-		t.Errorf("PlayerStart = (%d,%d,%v); want (8048,2112,true)", x, y, ok)
+	if x, y, ok := tm.GetPlayerStartPosition(); !ok || x != 8048 || y != 3648 {
+		t.Errorf("PlayerStart = (%d,%d,%v); want (8048,3648,true)", x, y, ok)
 	}
 
 	npcs := tm.GetNpcsPositionID()
@@ -113,8 +113,8 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 		name string
 		x, y int
 	}{
-		{name: "farm_dog", x: 8117, y: 2000},
-		{name: "farm_cow", x: 8440, y: 1664},
+		{name: "farm_dog", x: 8117, y: 3536},
+		{name: "farm_cow", x: 8440, y: 3200},
 	} {
 		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
 			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",
@@ -126,8 +126,8 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, it := range items {
 		counts[it.ItemType]++
 	}
-	if len(items) != 13 || counts["TREE"] != 8 || counts["ROCK"] != 5 {
-		t.Errorf("items = %d (%v); want 13 (8 TREE + 5 ROCK)", len(items), counts)
+	if len(items) != 62 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 {
+		t.Errorf("items = %d (%v); want 62 (44 TREE + 11 ROCK + 7 TREE_AREA)", len(items), counts)
 	}
 
 	spawns := tm.GetSpawnPoints()
@@ -135,49 +135,51 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, s := range spawns {
 		spawnNames[s.Name] = true
 	}
-	for _, want := range []string{"hub_from_forest", "hub_from_ark_site"} {
+	for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "forest_from_hub", "ark_from_hub"} {
 		if !spawnNames[want] {
 			t.Errorf("hub missing spawn point %q", want)
 		}
 	}
 
-	exits := map[world.Location]tilemap.ExitPoint{}
-	for _, ex := range tm.GetExits() {
-		exits[world.Location(ex.TargetLocation)] = ex
+	// The combined map connects areas by walkable paths, so the hub Exits layer
+	// carries no transition objects.
+	if exits := tm.GetExits(); len(exits) != 0 {
+		t.Errorf("hub exits = %+v; want none on combined map", exits)
 	}
-	forestExit, ok := exits[world.LocationForest]
-	if !ok {
-		t.Fatal("hub has no exit to forest")
+
+	areas := tm.GetCameraAreas()
+	if len(areas) != 3 {
+		t.Fatalf("hub camera areas = %+v; want farm, forest, ark_site", areas)
 	}
-	if forestExit.TargetSpawn != "from_hub" {
-		t.Errorf("forest exit target_spawn = %q; want from_hub", forestExit.TargetSpawn)
+	areaByID := map[string]tilemap.CameraArea{}
+	for _, area := range areas {
+		areaByID[area.ID] = area
 	}
-	if !forestExit.RequiresArkComplete {
-		t.Error("hub forest exit must require Ark completion")
+	if farm, ok := areaByID["farm"]; !ok || farm.X != 5632 || farm.Y != 2048 ||
+		farm.Width != 5120 || farm.Height != 2688 {
+		t.Errorf("farm camera area = %+v ok=%v; want (5632,2048,5120,2688)", farm, ok)
 	}
-	if forestExit.LockedPrompt != "Complete the Ark first" {
-		t.Errorf("forest exit locked_prompt = %q; want Complete the Ark first", forestExit.LockedPrompt)
+	if forest, ok := areaByID["forest"]; !ok || forest.X != 5888 || forest.Y != 0 ||
+		forest.Width != 7936 || forest.Height != 2048 {
+		t.Errorf("forest camera area = %+v ok=%v; want (5888,0,7936,2048)", forest, ok)
 	}
-	arkExit, ok := exits[world.LocationArkSite]
-	if !ok {
-		t.Fatal("hub has no exit to ark_site")
-	}
-	if arkExit.TargetSpawn != "from_hub" {
-		t.Errorf("ark exit target_spawn = %q; want from_hub", arkExit.TargetSpawn)
-	}
-	if arkExit.RequiresArkComplete {
-		t.Error("hub Ark-site exit must stay open")
+	if arkArea, ok := areaByID["ark_site"]; !ok || arkArea.X != 10752 || arkArea.Y != 2688 ||
+		arkArea.Width != 4096 || arkArea.Height != 2048 {
+		t.Errorf("ark camera area = %+v ok=%v; want (10752,2688,4096,2048)", arkArea, ok)
 	}
 
 	landmarks := tm.GetLandmarks()
-	var house bool
+	var house, arkSite bool
 	for _, lm := range landmarks {
 		if lm.Type == "house" && lm.ID == "house" {
 			house = true
 		}
+		if lm.Type == "ark" && lm.ID == "ark" {
+			arkSite = true
+		}
 	}
-	if !house {
-		t.Errorf("hub landmarks = %+v; want house landmark", landmarks)
+	if !house || !arkSite {
+		t.Errorf("hub landmarks = %+v; want house and ark landmarks", landmarks)
 	}
 }
 
@@ -303,8 +305,19 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 	}
 
 	hub := loadWorldMap(t, hubMapPath)
-	if got := hub.GetAnimals(); len(got) != 0 {
-		t.Errorf("hub Animals = %+v; want none (owned animals are session-spawned)", got)
+	hubAnimals := map[string]tilemap.MarkerPoint{}
+	for _, marker := range hub.GetAnimals() {
+		hubAnimals[marker.ID] = marker
+	}
+	if len(hubAnimals) != 2 {
+		t.Errorf("hub Animals = %+v; want combined forest dog and cow markers", hub.GetAnimals())
+	}
+	if hubDog, ok := hubAnimals["dog_0"]; !ok || hubDog.X != 12288 || hubDog.Y != 704 {
+		t.Errorf("hub dog_0 = %+v ok=%v; want (12288,704)", hubDog, ok)
+	}
+	if hubCow, ok := hubAnimals["cow_0"]; !ok || hubCow.X != 9488 || hubCow.Y != 900 ||
+		hubCow.Properties["reset_x"] != "9488" || hubCow.Properties["reset_y"] != "900" {
+		t.Errorf("hub cow_0 = %+v ok=%v; want (9488,900) with matching reset", hubCow, ok)
 	}
 	var forestHubExit *tilemap.ExitPoint
 	for i := range forest.GetExits() {
@@ -345,6 +358,9 @@ func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 		source := maps[phaseID]
 		exits := source.GetExits()
 		if len(exits) == 0 {
+			if phaseID == world.PhaseHub {
+				continue
+			}
 			t.Errorf("phase %d map has no Exits", phaseID)
 			continue
 		}
@@ -449,59 +465,41 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
 		}
 		checkUnique(t, "hub", "spawn", spawnNames)
-		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow"} {
+		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow", "forest_from_hub", "ark_from_hub"} {
 			if _, ok := spawnBy[want]; !ok {
 				t.Errorf("hub missing required spawn %q", want)
 			}
 		}
 
-		exits := hub.GetExits()
-		exitIDs := make([]string, 0, len(exits))
-		exitsByTarget := map[world.Location]tilemap.ExitPoint{}
-		for _, ex := range exits {
-			exitIDs = append(exitIDs, ex.ID)
-			exitsByTarget[world.Location(ex.TargetLocation)] = ex
-			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
-		}
-		checkUnique(t, "hub", "exit", exitIDs)
-		forestExit, ok := exitsByTarget[world.LocationForest]
-		if !ok {
-			t.Error("hub missing forest exit")
-		} else {
-			if forestExit.TargetSpawn != "from_hub" ||
-				!forestExit.RequiresArkComplete ||
-				forestExit.LockedPrompt != "Complete the Ark first" {
-				t.Errorf("hub forest exit = %+v; want from_hub, Ark-gated, prompt Complete the Ark first", forestExit)
-			}
-		}
-		arkExit, ok := exitsByTarget[world.LocationArkSite]
-		if !ok {
-			t.Error("hub missing Ark-site exit")
-		} else if arkExit.TargetSpawn != "from_hub" || arkExit.RequiresArkComplete {
-			t.Errorf("hub Ark-site exit = %+v; want open from_hub exit", arkExit)
+		// Combined map: areas connect by walking, so no exit objects are authored.
+		if exits := hub.GetExits(); len(exits) != 0 {
+			t.Errorf("hub exits = %+v; want none on combined map", exits)
 		}
 
 		landmarks := hub.GetLandmarks()
 		landmarkIDs := make([]string, 0, len(landmarks))
-		houseFound := false
+		houseFound, arkFound := false, false
 		for _, lm := range landmarks {
 			landmarkIDs = append(landmarkIDs, lm.ID)
 			anchors = append(anchors, anchor{"landmark " + lm.ID, lm.X, lm.Y})
 			if lm.ID == "house" && lm.Type == "house" {
 				houseFound = true
 			}
+			if lm.ID == "ark" && lm.Type == "ark" {
+				arkFound = true
+			}
 		}
 		checkUnique(t, "hub", "landmark", landmarkIDs)
-		if !houseFound {
-			t.Errorf("hub landmarks = %+v; want house landmark", landmarks)
+		if !houseFound || !arkFound {
+			t.Errorf("hub landmarks = %+v; want house and ark landmarks", landmarks)
 		}
 
 		counts := map[string]int{}
 		for _, item := range hub.GetItemsPositionID() {
 			counts[item.ItemType]++
 		}
-		if counts["TREE"] != 8 || counts["ROCK"] != 5 {
-			t.Errorf("hub harvestable items = %v; want 8 TREE + 5 ROCK", counts)
+		if counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 {
+			t.Errorf("hub harvestable items = %v; want 44 TREE + 11 ROCK + 7 TREE_AREA", counts)
 		}
 		checkAnchors(t, "hub", hub, anchors)
 	}

@@ -1,6 +1,7 @@
 package isometricphasescene_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
@@ -29,7 +30,7 @@ func (p *intScreenPlayer) State() actors.ActorStateEnum    { return actors.Idle 
 func (p *intScreenPlayer) SetImmobile(bool)                {}
 func (p *intScreenPlayer) GetCharacter() *actors.Character { return nil }
 func (p *intScreenPlayer) Update(_ body.BodiesSpace) error { return nil }
-func (p *intScreenPlayer) ScreenPosition() (int, int)      { return 42, 24 }
+func (p *intScreenPlayer) ScreenPosition() (int, int)      { return 200, 150 }
 
 func TestIsoPhaseScene_MinimalUpdateRemovesDeadActor(t *testing.T) {
 	scene := isometricphasescene.NewForTest(isometricphasescene.TestOptions{
@@ -91,9 +92,11 @@ func TestIsoPhaseScene_CameraUsesIntegerProjectionFallback(t *testing.T) {
 
 	scene.BeforeCameraUpdate()
 
+	// Screen (200,150) is past the circular dead zone of radius 40 centered on
+	// the camera (0,0); the camera moves so the player sits on the circle.
 	gotX, gotY := scene.CameraForTest().GetCenter()
-	if gotX != 42 || gotY != 24 {
-		t.Errorf("camera center = (%.1f,%.1f); want (42,24)", gotX, gotY)
+	if math.Abs(gotX-168) > 1e-9 || math.Abs(gotY-126) > 1e-9 {
+		t.Errorf("camera center = (%.1f,%.1f); want (168,126)", gotX, gotY)
 	}
 }
 

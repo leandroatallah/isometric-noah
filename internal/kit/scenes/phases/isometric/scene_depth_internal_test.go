@@ -104,7 +104,7 @@ func TestBuildIsoDrawItemsInterleavesWallDepthSlicesWithBody(t *testing.T) {
 
 	// Restrict the map to the single border wall tile from the demo house so
 	// the test isolates one wall's slices from every other map overhead.
-	const wallX, wallY = 27, 14
+	const wallX, wallY = 27, 26
 	var gid int
 	for _, layer := range tm.Layers {
 		if layer != nil && layer.Name == "Walls" {

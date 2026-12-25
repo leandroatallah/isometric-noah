@@ -20,6 +20,13 @@ type ExitPoint struct {
 	Width, Height       int
 }
 
+// CameraArea is one Tiled camera area rectangle in world space.
+type CameraArea struct {
+	ID            string
+	X, Y          int
+	Width, Height int
+}
+
 // SpawnPoint is one named Tiled SpawnPoints marker in world space.
 type SpawnPoint struct {
 	Name string
@@ -121,6 +128,38 @@ func (t *Tilemap) GetExits() []ExitPoint {
 			Width:               w,
 			Height:              h,
 		})
+	}
+	return res
+}
+
+// GetCameraAreas parses the CameraAreas object layer into world-space
+// rectangles. When the layer is absent it falls back to rectangular objects on
+// the legacy Camera layer. Point objects and degenerate rects are skipped.
+func (t *Tilemap) GetCameraAreas() []CameraArea {
+	layer, ok := t.objectLayer("CameraAreas")
+	if !ok {
+		layer, ok = t.objectLayer("Camera")
+	}
+	if !ok {
+		return nil
+	}
+	res := make([]CameraArea, 0, len(layer.Objects))
+	for i, obj := range layer.Objects {
+		if obj == nil || obj.Width <= 0 || obj.Height <= 0 {
+			continue
+		}
+		id := objectProperty(obj, "body_id")
+		if id == "" {
+			id = obj.Name
+		}
+		if id == "" {
+			id = fmt.Sprintf("camera_area_%d", i)
+		}
+		x, y, w, h := t.objectToWorldRect(obj.X, obj.Y, obj.Width, obj.Height)
+		if w <= 0 || h <= 0 {
+			continue
+		}
+		res = append(res, CameraArea{ID: id, X: x, Y: y, Width: w, Height: h})
 	}
 	return res
 }

@@ -5,7 +5,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
+	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
@@ -224,6 +226,168 @@ func TestScreenCollisionEdgesAppliesCameraTransform(t *testing.T) {
 // TestScreenCollisionEdgesScaleWithZoom proves the debug boxes are not pinned
 // to a fixed screen rectangle: an increased zoom must scale the edges about the
 // camera center.
+type cameraAreaTestPlayer struct {
+	*bodyphysics.CollidableBody
+	img  *ebiten.Image
+	opts *ebiten.DrawImageOptions
+}
+
+func (p *cameraAreaTestPlayer) Image() *ebiten.Image                   { return p.img }
+func (p *cameraAreaTestPlayer) ImageOptions() *ebiten.DrawImageOptions { return p.opts }
+func (p *cameraAreaTestPlayer) UpdateImageOptions()                    {}
+func (p *cameraAreaTestPlayer) State() actors.ActorStateEnum           { return actors.Idle }
+func (p *cameraAreaTestPlayer) SetImmobile(bool)                       {}
+func (p *cameraAreaTestPlayer) GetCharacter() *actors.Character        { return nil }
+func (p *cameraAreaTestPlayer) Update(body.BodiesSpace) error          { return nil }
+func (p *cameraAreaTestPlayer) ScreenPosition() (int, int) {
+	x, y := p.GetPositionMin()
+	shape := p.GetShape()
+	return isometrickit.DefaultIsoConfig().WorldToScreen(
+		x+shape.Width()/2, y+shape.Height()/2, 0,
+	)
+}
+
+func TestCameraAreasClampAndCenterActiveArea(t *testing.T) {
+	prev := *config.Get()
+	t.Cleanup(func() { config.Set(&prev) })
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 200})
+
+	cfg := isometrickit.IsoConfig{TileW: 64, TileH: 32}
+	scene := NewForTest(TestOptions{
+		ScreenWidth:            320,
+		ScreenHeight:           200,
+		HasPlayerStartPosition: true,
+		IsoConfig:              cfg,
+	})
+	player := &cameraAreaTestPlayer{
+		CollidableBody: bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, 10, 10)),
+		img:            ebiten.NewImage(10, 10),
+		opts:           &ebiten.DrawImageOptions{},
+	}
+	player.SetPosition(20, 20)
+	scene.SetPlayerForTest(player)
+
+	areaA := image.Rect(0, 0, 100, 100)
+	areaB := image.Rect(200, 0, 600, 200)
+	boundsA, ok := scene.projectWorldRect(areaA)
+	if !ok {
+		t.Fatal("projectWorldRect(areaA) failed")
+	}
+	boundsB, ok := scene.projectWorldRect(areaB)
+	if !ok {
+		t.Fatal("projectWorldRect(areaB) failed")
+	}
+	scene.cameraAreas = []cameraArea{
+		{world: areaA, bounds: boundsA},
+		{world: areaB, bounds: boundsB},
+	}
+	scene.cameraAreaIndex = -1
+
+	scene.followProjectedPlayer()
+	cam := scene.Camera()
+	if cam.Bounds() == nil || *cam.Bounds() != boundsA {
+		t.Fatalf("camera bounds = %v; want areaA %v", cam.Bounds(), boundsA)
+	}
+
+	// Area A is smaller than the viewport, so the camera centers on it.
+	wantCenterX := float64(boundsA.Min.X+boundsA.Max.X) / 2
+	wantCenterY := float64(boundsA.Min.Y+boundsA.Max.Y) / 2
+	gotX, gotY := cam.GetCenter()
+	if gotX != wantCenterX || gotY != wantCenterY {
+		t.Errorf("areaA center = (%.1f,%.1f); want centered (%.1f,%.1f)",
+			gotX, gotY, wantCenterX, wantCenterY)
+	}
+
+	// Moving into area B switches bounds and starts a smooth pan instead of a
+	// one-frame jump.
+	player.SetPosition(220, 20)
+	playerX, playerY := player.ScreenPosition()
+	wantX, wantY := cam.ClampCenterTo(&boundsB, float64(playerX), float64(playerY))
+	scene.followProjectedPlayer()
+	gotX, gotY = cam.GetCenter()
+	if gotX == wantX && gotY == wantY {
+		t.Fatalf("camera jumped to destination (%.1f,%.1f) on first area frame", gotX, gotY)
+	}
+	for i := 0; i < cameraAreaSmoothFrames; i++ {
+		scene.followProjectedPlayer()
+	}
+	if cam.Bounds() == nil || *cam.Bounds() != boundsB {
+		t.Fatalf("camera bounds after pan = %v; want areaB %v", cam.Bounds(), boundsB)
+	}
+	gotX, gotY = cam.GetCenter()
+	if gotX < float64(boundsB.Min.X+160) || gotX > float64(boundsB.Max.X-160) {
+		t.Errorf("camera X %.1f outside areaB clamp range [%d,%d]",
+			gotX, boundsB.Min.X+160, boundsB.Max.X-160)
+	}
+	if gotY != float64(boundsB.Min.Y+100) {
+		t.Errorf("camera Y = %.1f; want clamped to areaB top edge %d",
+			gotY, boundsB.Min.Y+100)
+	}
+	if gotX != wantX || gotY != wantY {
+		t.Errorf("camera after pan = (%.1f,%.1f); want (%.1f,%.1f)", gotX, gotY, wantX, wantY)
+	}
+}
+
+func TestCameraLookAheadLeadsPlayerAfterWalking(t *testing.T) {
+	prev := *config.Get()
+	t.Cleanup(func() { config.Set(&prev) })
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 200})
+
+	scene := NewForTest(TestOptions{
+		ScreenWidth:            320,
+		ScreenHeight:           200,
+		HasPlayerStartPosition: true,
+		IsoConfig:              isometrickit.IsoConfig{TileW: 64, TileH: 32},
+	})
+	player := &cameraAreaTestPlayer{
+		CollidableBody: bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, 10, 10)),
+		img:            ebiten.NewImage(10, 10),
+		opts:           &ebiten.DrawImageOptions{},
+	}
+	player.SetPosition(0, 0)
+	scene.SetPlayerForTest(player)
+	scene.OnStart()
+	cam := scene.Camera()
+	startX, startY := cam.GetCenter()
+
+	// A short walk stays inside the dead zone, so the camera does not move yet.
+	for frame := 1; frame <= 2; frame++ {
+		player.SetPosition(frame*8, 0)
+		scene.BeforeCameraUpdate()
+	}
+	gotX, gotY := cam.GetCenter()
+	if gotX != startX || gotY != startY {
+		t.Fatalf("camera moved during short walk = (%.1f,%.1f); want start (%.1f,%.1f)",
+			gotX, gotY, startX, startY)
+	}
+
+	// Keep walking in the same direction; the camera must settle ahead of the
+	// player along the screen-space movement direction.
+	for frame := 3; frame <= 80; frame++ {
+		player.SetPosition(frame*8, 0)
+		scene.BeforeCameraUpdate()
+	}
+	playerX, playerY := player.ScreenPosition()
+	dirX, dirY := 4.0/math.Hypot(4, 2), 2.0/math.Hypot(4, 2)
+	wantLeadX := float64(playerX) + cameraLookAheadDistance*dirX
+	wantLeadY := float64(playerY) + cameraLookAheadDistance*dirY
+	gotX, gotY = cam.GetCenter()
+	if math.Abs(gotX-wantLeadX) > 0.5 || math.Abs(gotY-wantLeadY) > 0.5 {
+		t.Errorf("camera center after walk = (%.1f,%.1f); want ahead of player (%.1f,%.1f)",
+			gotX, gotY, wantLeadX, wantLeadY)
+	}
+
+	// The lead must not snap away when the player stops.
+	for i := 0; i < 20; i++ {
+		scene.BeforeCameraUpdate()
+	}
+	afterX, afterY := cam.GetCenter()
+	if math.Abs(afterX-gotX) > 0.001 || math.Abs(afterY-gotY) > 0.001 {
+		t.Errorf("camera moved after stop = (%.1f,%.1f); want (%.1f,%.1f)",
+			afterX, afterY, gotX, gotY)
+	}
+}
+
 func TestScreenCollisionEdgesScaleWithZoom(t *testing.T) {
 	scene := NewForTest(TestOptions{
 		ScreenWidth:   320,

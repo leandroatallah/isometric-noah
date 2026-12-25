@@ -207,8 +207,8 @@ func TestHubEntryAloneResetsUnmountedCowCaptureWithoutHomecoming(t *testing.T) {
 	if len(roster) != 1 || roster[0].ID() != world.DogCompanionID {
 		t.Fatalf("hub roster after lone cow return = %+v; want only dog_0", roster)
 	}
-	if got := len(bodiesOf[*gamenpcs.WildCowNPC](ctx)); got != 0 {
-		t.Errorf("hub wild cows = %d; want 0", got)
+	if got := len(bodiesOf[*gamenpcs.WildCowNPC](ctx)); got != 1 {
+		t.Errorf("hub wild cows = %d; want 1 (combined map authors the forest cow)", got)
 	}
 
 	// The next forest visit has a fresh wild cow with taming progress reset.
@@ -280,8 +280,8 @@ func TestHubCowHomecomingDialogueBannerAndOneShot(t *testing.T) {
 		t.Fatalf("hub farm roster = %+v; want one cow_0", roster)
 	}
 	cow := roster[0]
-	if x, y := cow.GetPositionMin(); x != 8440 || y != 1664 {
-		t.Errorf("cow farm position = (%d,%d); want farm_cow (8440,1664)", x, y)
+	if x, y := cow.GetPositionMin(); x != 8440 || y != 3200 {
+		t.Errorf("cow farm position = (%d,%d); want farm_cow (8440,3200)", x, y)
 	}
 	if got := cow.Animal().Lifecycle(); got != animals.LifecycleCaptured {
 		t.Errorf("cow lifecycle = %q; want captured", got)
@@ -475,11 +475,11 @@ func TestFarmRosterSelectionReplacementAndForestReload(t *testing.T) {
 	if !okDog || !okCow {
 		t.Fatalf("hub roster IDs = %+v; want dog_0 and cow_0", byID)
 	}
-	if x, y := dog.GetPositionMin(); x != 8117 || y != 2000 {
-		t.Errorf("dog farm position = (%d,%d); want farm_dog (8117,2000)", x, y)
+	if x, y := dog.GetPositionMin(); x != 8117 || y != 3536 {
+		t.Errorf("dog farm position = (%d,%d); want farm_dog (8117,3536)", x, y)
 	}
-	if x, y := cow.GetPositionMin(); x != 8440 || y != 1664 {
-		t.Errorf("cow farm position = (%d,%d); want farm_cow (8440,1664)", x, y)
+	if x, y := cow.GetPositionMin(); x != 8440 || y != 3200 {
+		t.Errorf("cow farm position = (%d,%d); want farm_cow (8440,3200)", x, y)
 	}
 	if got := len(bodiesOf[*gamenpcs.DogCompanion](ctx)); got != 0 {
 		t.Errorf("hub DogCompanion = %d; want 0 (session roster only)", got)
@@ -567,8 +567,8 @@ func TestFarmRosterSelectionReplacementAndForestReload(t *testing.T) {
 	if len(roster) != 1 || roster[0].ID() != world.DogCompanionID {
 		t.Fatalf("roster after selecting cow = %+v; want dog only", roster)
 	}
-	if x, y := roster[0].GetPositionMin(); x != 8117 || y != 2000 {
-		t.Errorf("restored farm dog position = (%d,%d); want farm_dog", x, y)
+	if x, y := roster[0].GetPositionMin(); x != 8117 || y != 3536 {
+		t.Errorf("restored farm dog position = (%d,%d); want farm_dog (8117,3536)", x, y)
 	}
 	if record, ok := session.AnimalRecord(world.DogCompanionID); !ok || !record.Homed || !record.Captured || !record.Activated {
 		t.Errorf("dog record after replacement = %+v ok=%v; want retained homed/captured/activated", record, ok)

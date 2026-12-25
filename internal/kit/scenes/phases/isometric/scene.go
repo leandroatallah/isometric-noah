@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"math"
 	"sort"
 	"time"
 
@@ -52,6 +53,35 @@ type removableDrawable interface {
 type projectedProjectileDrawer interface {
 	DrawProjected(screen *ebiten.Image, cfg isometrickit.IsoConfig, camX, camY float64)
 }
+
+// cameraArea pairs a Tiled camera-area world rect with its projected
+// screen-space bounding box used for camera clamping.
+type cameraArea struct {
+	world  image.Rectangle
+	bounds image.Rectangle
+}
+
+const (
+	// cameraDeadZoneRadius is the fraction of half the shorter viewport side
+	// that the player may move from the screen center before the camera follows.
+	// The dead zone is a circle around the center, so the player stays away
+	// from every screen edge.
+	cameraDeadZoneRadius = 0.40
+	// cameraAreaSmoothFrames is the number of update frames used to pan the
+	// camera between two camera areas at 60 TPS (~0.3 s).
+	cameraAreaSmoothFrames = 18
+	// cameraLookAheadDistance is how far the camera leads the player ahead
+	// of the walking direction, in screen pixels.
+	cameraLookAheadDistance = 16.0
+	// cameraLookAheadWalkDistance is how far the player must walk in one
+	// direction before the look-ahead starts.
+	cameraLookAheadWalkDistance = 16.0
+	// cameraLookAheadMinFrames is the minimum number of moving frames before
+	// the look-ahead starts, so a single teleport does not trigger it.
+	cameraLookAheadMinFrames = 4
+	// cameraLookAheadSmooth is the per-frame easing factor for the look-ahead.
+	cameraLookAheadSmooth = 0.08
+)
 
 // statefulBody is an internal interface for bodies that expose an actor state.
 // Used by the minimal Update path so mock types in tests are still matched.
@@ -145,6 +175,24 @@ type IsoPhaseScene struct {
 	initActors        func(*scene.TilemapScene)
 	spawnPointName    func() string
 	count             int
+	cameraAreas       []cameraArea
+	cameraAreaIndex   int
+	cameraPanActive   bool
+	cameraPanFrame    int
+	cameraPanFromX    float64
+	cameraPanFromY    float64
+	cameraPanToBounds image.Rectangle
+
+	cameraLookActive       bool
+	cameraLookDirX         float64
+	cameraLookDirY         float64
+	cameraLookWalkDist     float64
+	cameraLookWalkFrames   int
+	cameraLookOffsetX      float64
+	cameraLookOffsetY      float64
+	cameraLastPlayerX      float64
+	cameraLastPlayerY      float64
+	cameraHasLastPlayerPos bool
 }
 
 // newScene creates a new IsoPhaseScene with the given camera and space.
@@ -154,10 +202,11 @@ func newScene(
 	sw, sh float64,
 ) *IsoPhaseScene {
 	return &IsoPhaseScene{
-		camera:       cam,
-		space:        space,
-		screenWidth:  sw,
-		screenHeight: sh,
+		camera:          cam,
+		space:           space,
+		screenWidth:     sw,
+		screenHeight:    sh,
+		cameraAreaIndex: -1,
 	}
 }
 
@@ -200,6 +249,7 @@ func (s *IsoPhaseScene) OnStart() {
 	if s.appCtx != nil {
 		s.fullOnStart()
 		s.installTilemapProjection()
+		s.initCameraAreas()
 		s.lockCameraToProjectedPlayer()
 		return
 	}
@@ -217,7 +267,7 @@ func (s *IsoPhaseScene) OnStart() {
 		// interpolates the camera center to fractional pixels, which makes the
 		// pre-rendered tilemap shimmer and the sprite jitter.
 		s.camera.DisableSmoothing()
-		s.followProjectedPlayer()
+		s.centerCameraOnProjectedPlayer()
 	} else {
 		s.cameraMode = scene.CameraModeFixed
 		s.camera.SetFollowing(false)
@@ -232,12 +282,9 @@ func (s *IsoPhaseScene) lockCameraToProjectedPlayer() {
 		return
 	}
 	cam.SetFollowing(false)
-	// Isometric camera bounds clamping to map extents is out of scope for the
-	// first version (see the epic parking lot), so world-space bounds set by
-	// the start path are cleared.
 	cam.SetBounds(nil)
 	cam.DisableSmoothing()
-	s.followProjectedPlayer()
+	s.centerCameraOnProjectedPlayer()
 }
 
 func (s *IsoPhaseScene) fullOnStart() {
@@ -744,9 +791,216 @@ type fractionalScreenPlayer interface {
 	ScreenPositionF() (sx, sy float64)
 }
 
-// followProjectedPlayer centers the camera on the player's projected screen
-// position. Called on start and once per frame before the camera advances.
+// initCameraAreas loads camera areas from the tilemap's CameraAreas layer and
+// projects their world rects into camera screen space.
+func (s *IsoPhaseScene) initCameraAreas() {
+	s.cameraAreas = nil
+	s.cameraAreaIndex = -1
+	ts := s.TilemapScene()
+	if ts == nil || ts.Tilemap() == nil {
+		return
+	}
+	for _, area := range ts.Tilemap().GetCameraAreas() {
+		world := image.Rect(area.X, area.Y, area.X+area.Width, area.Y+area.Height)
+		bounds, ok := s.projectWorldRect(world)
+		if !ok {
+			continue
+		}
+		s.cameraAreas = append(s.cameraAreas, cameraArea{world: world, bounds: bounds})
+	}
+}
+
+// projectWorldRect converts a world-space rectangle to the axis-aligned
+// bounding box of its four projected screen-space corners.
+func (s *IsoPhaseScene) projectWorldRect(r image.Rectangle) (image.Rectangle, bool) {
+	if r.Dx() <= 0 || r.Dy() <= 0 {
+		return image.Rectangle{}, false
+	}
+	corners := [4][2]float64{
+		{float64(r.Min.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Min.Y)},
+		{float64(r.Max.X), float64(r.Max.Y)},
+		{float64(r.Min.X), float64(r.Max.Y)},
+	}
+	minX, minY := math.Inf(1), math.Inf(1)
+	maxX, maxY := math.Inf(-1), math.Inf(-1)
+	for _, c := range corners {
+		sx, sy := s.cfg.WorldToScreenF(c[0], c[1], 0)
+		minX = math.Min(minX, sx)
+		maxX = math.Max(maxX, sx)
+		minY = math.Min(minY, sy)
+		maxY = math.Max(maxY, sy)
+	}
+	if maxX <= minX || maxY <= minY {
+		return image.Rectangle{}, false
+	}
+	return image.Rect(
+		int(math.Floor(minX)), int(math.Floor(minY)),
+		int(math.Ceil(maxX)), int(math.Ceil(maxY)),
+	), true
+}
+
+// projectedPlayerScreenPosition returns the player's projected screen position,
+// using the sub-pixel projection when the player exposes it.
+func (s *IsoPhaseScene) projectedPlayerScreenPosition() (float64, float64) {
+	if fp, ok := s.player.(fractionalScreenPlayer); ok {
+		return fp.ScreenPositionF()
+	}
+	sx, sy := s.player.ScreenPosition()
+	return float64(sx), float64(sy)
+}
+
+// centerCameraOnProjectedPlayer snaps the camera to the player's projected
+// screen position, clamped to the active camera area.
+func (s *IsoPhaseScene) centerCameraOnProjectedPlayer() {
+	cam := s.Camera()
+	if cam == nil || s.player == nil {
+		return
+	}
+	s.applyCameraAreaBounds()
+	sx, sy := s.projectedPlayerScreenPosition()
+	s.resetCameraLookAhead(sx, sy)
+	cam.SetCenterClamped(sx, sy)
+}
+
+// resetCameraLookAhead clears the look-ahead state and anchors it to the
+// player's current projected position.
+func (s *IsoPhaseScene) resetCameraLookAhead(px, py float64) {
+	s.cameraLookActive = false
+	s.cameraLookDirX = 0
+	s.cameraLookDirY = 0
+	s.cameraLookWalkDist = 0
+	s.cameraLookWalkFrames = 0
+	s.cameraLookOffsetX = 0
+	s.cameraLookOffsetY = 0
+	s.cameraLastPlayerX = px
+	s.cameraLastPlayerY = py
+	s.cameraHasLastPlayerPos = true
+}
+
+// deadZoneRadius returns the radius of the circular dead zone in screen pixels.
+func (s *IsoPhaseScene) deadZoneRadius() float64 {
+	return math.Min(s.screenWidth, s.screenHeight) / 2 * cameraDeadZoneRadius
+}
+
+// updateCameraLookAhead tracks the player's projected movement and eases the
+// look-ahead offset toward the walking direction. The offset is applied to the
+// dead-zone target point, so the camera moves ahead of the player.
+func (s *IsoPhaseScene) updateCameraLookAhead(px, py float64) {
+	if !s.cameraHasLastPlayerPos {
+		s.resetCameraLookAhead(px, py)
+		return
+	}
+	dx := px - s.cameraLastPlayerX
+	dy := py - s.cameraLastPlayerY
+	s.cameraLastPlayerX = px
+	s.cameraLastPlayerY = py
+
+	dist := math.Hypot(dx, dy)
+	if dist < 0.01 {
+		s.cameraLookWalkDist = 0
+		s.cameraLookWalkFrames = 0
+		return
+	}
+	dirX, dirY := dx/dist, dy/dist
+	if s.cameraLookWalkFrames > 0 && s.cameraLookDirX*dirX+s.cameraLookDirY*dirY < 0.98 {
+		s.cameraLookWalkDist = 0
+		s.cameraLookWalkFrames = 0
+	}
+	s.cameraLookDirX = dirX
+	s.cameraLookDirY = dirY
+	s.cameraLookWalkFrames++
+	s.cameraLookWalkDist += dist
+	if !s.cameraLookActive &&
+		s.cameraLookWalkFrames >= cameraLookAheadMinFrames &&
+		s.cameraLookWalkDist >= cameraLookAheadWalkDistance {
+		s.cameraLookActive = true
+	}
+	if !s.cameraLookActive {
+		return
+	}
+	magnitude := s.deadZoneRadius() + cameraLookAheadDistance
+	desiredX, desiredY := dirX*magnitude, dirY*magnitude
+	s.cameraLookOffsetX += (desiredX - s.cameraLookOffsetX) * cameraLookAheadSmooth
+	s.cameraLookOffsetY += (desiredY - s.cameraLookOffsetY) * cameraLookAheadSmooth
+}
+
+// applyCameraAreaBounds switches the camera bounds to the camera area that
+// contains the player's world center. Initial selection snaps; later changes
+// start a smooth pan toward the new area.
+func (s *IsoPhaseScene) applyCameraAreaBounds() {
+	cam := s.Camera()
+	if cam == nil || len(s.cameraAreas) == 0 || s.player == nil {
+		return
+	}
+	x, y := s.player.GetPositionMin()
+	shape := s.player.GetShape()
+	center := image.Pt(x+shape.Width()/2, y+shape.Height()/2)
+	idx := -1
+	for i := range s.cameraAreas {
+		if center.In(s.cameraAreas[i].world) {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 || idx == s.cameraAreaIndex {
+		return
+	}
+	previous := s.cameraAreaIndex
+	s.cameraAreaIndex = idx
+	bounds := s.cameraAreas[idx].bounds
+	if previous < 0 {
+		cam.SetBounds(&bounds)
+		s.cameraPanActive = false
+		return
+	}
+
+	fromX, fromY := cam.GetCenter()
+	union := bounds
+	if current := cam.Bounds(); current != nil {
+		union = unionRect(*current, bounds)
+	}
+	cam.SetBoundsWithoutSnap(&union)
+	s.cameraPanActive = true
+	s.cameraPanFrame = 0
+	s.cameraPanFromX = fromX
+	s.cameraPanFromY = fromY
+	s.cameraPanToBounds = bounds
+}
+
+func unionRect(a, b image.Rectangle) image.Rectangle {
+	return image.Rect(
+		min(a.Min.X, b.Min.X), min(a.Min.Y, b.Min.Y),
+		max(a.Max.X, b.Max.X), max(a.Max.Y, b.Max.Y),
+	)
+}
+
+// deadZoneTarget returns the camera center that keeps the player inside the
+// circular dead zone centered on the screen while allowing it to move away
+// from the center up to the dead-zone radius.
+func (s *IsoPhaseScene) deadZoneTarget(cx, cy, px, py float64) (float64, float64) {
+	radius := s.deadZoneRadius()
+	dx, dy := px-cx, py-cy
+	dist := math.Hypot(dx, dy)
+	if dist <= radius || dist == 0 {
+		return cx, cy
+	}
+	scale := (dist - radius) / dist
+	return cx + dx*scale, cy + dy*scale
+}
+
+// followProjectedPlayer moves the camera to keep the player within the screen
+// dead zone and clamps it to the active camera area. advance controls whether
+// an in-progress area pan consumes a frame.
 func (s *IsoPhaseScene) followProjectedPlayer() {
+	s.updateProjectedCamera(true)
+}
+
+func (s *IsoPhaseScene) syncProjectedPlayerCamera() {
+	s.updateProjectedCamera(false)
+}
+
+func (s *IsoPhaseScene) updateProjectedCamera(advance bool) {
 	if s.player == nil {
 		return
 	}
@@ -754,13 +1008,37 @@ func (s *IsoPhaseScene) followProjectedPlayer() {
 	if cam == nil {
 		return
 	}
-	if fp, ok := s.player.(fractionalScreenPlayer); ok {
-		sx, sy := fp.ScreenPositionF()
-		cam.SetCenter(sx, sy)
+	s.applyCameraAreaBounds()
+	sx, sy := s.projectedPlayerScreenPosition()
+	if advance {
+		s.updateCameraLookAhead(sx, sy)
+	}
+
+	if s.cameraPanActive {
+		targetX, targetY := cam.ClampCenterTo(&s.cameraPanToBounds, sx, sy)
+		if advance {
+			s.cameraPanFrame++
+		}
+		t := float64(s.cameraPanFrame) / float64(cameraAreaSmoothFrames)
+		if t > 1 {
+			t = 1
+		}
+		eased := t * t * (3 - 2*t)
+		cx := s.cameraPanFromX + (targetX-s.cameraPanFromX)*eased
+		cy := s.cameraPanFromY + (targetY-s.cameraPanFromY)*eased
+		if t >= 1 {
+			finalBounds := s.cameraPanToBounds
+			cam.SetBoundsWithoutSnap(&finalBounds)
+			s.cameraPanActive = false
+		}
+		cam.SetCenter(cx, cy)
 		return
 	}
-	sx, sy := s.player.ScreenPosition()
-	cam.SetCenter(float64(sx), float64(sy))
+
+	cx, cy := cam.GetCenter()
+	targetX, targetY := s.deadZoneTarget(cx, cy, sx+s.cameraLookOffsetX, sy+s.cameraLookOffsetY)
+	targetX, targetY = cam.ClampCenter(targetX, targetY)
+	cam.SetCenter(targetX, targetY)
 }
 
 // BeforeCameraUpdate retargets the camera in screen space once per frame,
@@ -769,12 +1047,12 @@ func (s *IsoPhaseScene) BeforeCameraUpdate() {
 	s.followProjectedPlayer()
 }
 
-// Draw centers the camera on the player's current position, then renders the
-// scene. The base Update path advances the camera before actors move, leaving
-// the sprite one frame ahead of the projection; snapping again here avoids a
-// 1-frame lag between sprite and map.
+// Draw syncs the camera to the player's current position without advancing an
+// area pan, then renders the scene. The base Update path advances the camera
+// before actors move, leaving the sprite one frame ahead of the projection;
+// syncing again here avoids a 1-frame lag between sprite and map.
 func (s *IsoPhaseScene) Draw(screen *ebiten.Image) {
-	s.followProjectedPlayer()
+	s.syncProjectedPlayerCamera()
 	if s.tilemapScene != nil && s.tilemapScene.Tilemap() != nil {
 		s.fullDraw(screen)
 		return
