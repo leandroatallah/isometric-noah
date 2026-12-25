@@ -1,5 +1,9 @@
 # Epic: Isometric Noah — MVP
 
+> **Status:** Complete. MVP stories through `096` are done. The post-MVP animal
+> roster work (`098`–`104`) lives in the
+> [Animal Behavior and Species](../animal-behavior-and-species/EPIC.md) epic.
+
 ## Goal
 
 Turn the isometric framework demo into the first playable vertical slice
@@ -84,7 +88,8 @@ rules, behaviour-status feedback, and level assembly.
 ## Child Stories
 
 All child stories through `096` are complete. No open stories remain in this
-epic.
+epic; the animal roster stories (`098`–`104`) moved to the
+[Animal Behavior and Species](../animal-behavior-and-species/EPIC.md) epic.
 
 `085`–`088` landed directly on `main` before their story folders were opened, so
 their implementation is recorded here and in the roadmap rather than under

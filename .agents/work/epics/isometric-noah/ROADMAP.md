@@ -21,14 +21,10 @@ can walk the GDD's first level without waiting for later polish.
                                       └─► 095-mount-return-flow (done)
                                             └─► 096-mvp-level-assembly (done)
                                                   └─► 097-speakable-npcs (done)
-                                                        └─► 098-define-animal-species-and-roles (design spec)
-                                                              ├─► 099-animal-species-data-and-8dir-sprites
-                                                              │     ├─► 100-barrier-breaker-role-and-barrier-items
-                                                              │     ├─► 101-throw-item-cycle-and-food
-                                                              │     │     └─► 103-wolf-food-taming
-                                                              │     └─► 102-shared-call-mood-rule-horse-and-goat
-                                                              └─► 104-animal-map-examples-and-forest-expansion
 ```
+
+Post-MVP animal roster stories `098`–`104` live in the
+[Animal Behavior and Species](../animal-behavior-and-species/ROADMAP.md) epic.
 
 `086-tiled-object-spawns` can land before or alongside `087`; both depend on the
 map object schema. Generic animal/puzzle marker schema belongs to `090`.
@@ -82,18 +78,10 @@ animal or none); `096` assembles and playtests the full first level.
 | `095-mount-return-flow` | done | Slow one-purpose cow mount, persisted mounted routing, farm-entry active clearing, one-shot cow homecoming dialogue/feedback, wandering dog/cow farm roster, single active animal selection, unmounted-return reset, forest cow exit gating; no Ark delivery |
 | `096-mvp-level-assembly` | done | Full first-level assembly, cow gated behind completed dog tutorial, existing forest cow encounter, mounted farm homecoming, map/route validation, playtest script; no Ark delivery |
 | `097-speakable-npcs` | done | Generic unnamed human NPCs, 0-2 random at hub/Ark site from data file, placeholder shared sprite, non-blocking wander, `[E] Talk` in touch range, repeat data lines via dialogue box, speaker-only dialogue freeze, exits win over NPCs, session talked state |
-| `098-define-animal-species-and-roles` | backlog | Design decision record in SPEC.md: 5 species (dog, cow, horse, goat, wolf), uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099-104 |
-| `099-animal-species-data-and-8dir-sprites` | backlog | Species JSON, typed loader, 32x32 4-dir idle+walk final art for 5 species, dog/cow art update, remove hurt/die |
-| `100-barrier-breaker-role-and-barrier-items` | backlog | Shared role model, barrier `Items` parsing, `E` break with active goat companion, persistent broken barriers in session |
-| `101-throw-item-cycle-and-food` | backlog | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
-| `102-shared-call-mood-rule-horse-and-goat` | backlog | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
-| `103-wolf-food-taming` | backlog | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
-| `104-animal-map-examples-and-forest-expansion` | backlog | Example barriers and food pickups in current maps, forest size increase if needed, map validation tests |
 
 Story folders `090`, `091`, `094`, `095`, `096` exist. `093` was completed out of
 order; future high IDs continue after it (`094` onward). `085`–`088` have no
-story folders and are recorded here and in the epic instead. Story folders
-`098`–`104` are in backlog with full scopes; `098` holds the design spec.
+story folders and are recorded here and in the epic instead.
 
 ---
 
@@ -102,9 +90,8 @@ story folders and are recorded here and in the epic instead. Story folders
 The MVP first-level loop through `096-mvp-level-assembly` is complete: hub
 start, Ark construction gate, forest dog tutorial, dog-gated forest cow,
 mounted cow homecoming, farm roster selection, and construction-only Ark site.
-`097-speakable-npcs` is done. `098-define-animal-species-and-roles` now holds
-the full animal roster decision spec. Stories `099`–`104` are ready for human
-review and implementation.
+`097-speakable-npcs` is done. No open stories remain in this epic; continue in
+the [Animal Behavior and Species](../animal-behavior-and-species/ROADMAP.md) epic.
 
 `096` was assembled around Option A: the existing forest cow area is used (no
 new map/phase); the cow is hidden until the dog tutorial is complete (dog
@@ -118,7 +105,7 @@ the Ark site remains construction/plot-event only with no animal delivery.
 
 Future stories not yet written. One line each.
 
-- Shared animal utility roles (barrier breakers, speed boosters).
+- Speed boosters and other shared animal utility roles.
 - Additional regions and Ark upgrade tiers.
 - Ark-site plot events (Noah speaking with God, neighbors taunting him) and a
   finale sequence where rescued animals enter the Ark.
