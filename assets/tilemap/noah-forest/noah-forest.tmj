@@ -404,7 +404,7 @@
                         {
                          "name":"reset_y",
                          "type":"string",
-                         "value":"900"
+                         "value":"704"
                         }, 
                         {
                          "name":"spook_radius",
@@ -426,7 +426,7 @@
                  "visible":true,
                  "width":0,
                  "x":1800,
-                 "y":900
+                 "y":704
                 }],
          "opacity":1,
          "type":"objectgroup",

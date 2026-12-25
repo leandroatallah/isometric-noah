@@ -130,7 +130,7 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 				if player == nil {
 					t.Fatal("scene player is nil")
 				}
-				placePlayerFoot(player, 3600, 900)
+				placePlayerFoot(player, 3600, 704)
 				if err := scene.Update(); err != nil {
 					t.Fatalf("Update at gated cow area: %v", err)
 				}
@@ -161,8 +161,8 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 			if cow.ID() != world.CowMountID {
 				t.Errorf("cow ID = %q; want %q", cow.ID(), world.CowMountID)
 			}
-			if x, y := cow.GetPositionMin(); x != 3600 || y != 900 {
-				t.Errorf("cow spawn = (%d,%d); want (3600,900)", x, y)
+			if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
+				t.Errorf("cow spawn = (%d,%d); want (3600,704)", x, y)
 			}
 			if cow.Animal().Lifecycle() != animals.LifecycleWild {
 				t.Errorf("cow lifecycle = %q; want wild", cow.Animal().Lifecycle())

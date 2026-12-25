@@ -49,10 +49,20 @@ type DogCompanion struct {
 	target     func() (FollowTarget, bool)
 }
 
-// Update steers toward the target, then advances the character.
+// Update steers toward the target, then advances the character. The dog
+// stays out of tree patches so it does not walk between trunks.
 func (d *DogCompanion) Update(space body.BodiesSpace) error {
+	prevX, prevY := d.GetPositionMin()
 	d.steer()
-	return d.IsoCharacter.Update(space)
+	if err := d.IsoCharacter.Update(space); err != nil {
+		return err
+	}
+	curX, curY := d.GetPositionMin()
+	if !canAnimalOccupy(space, d, curX, curY) {
+		d.SetPosition(prevX, prevY)
+		d.RefreshCollisions()
+	}
+	return nil
 }
 
 // SetTarget installs the actor lookup the dog follows. A nil lookup, or a

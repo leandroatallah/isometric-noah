@@ -504,10 +504,12 @@ func (c *WildCowNPC) advanceWander(player body.Collidable, space body.BodiesSpac
 		c.wanderFrames = 0
 		return
 	}
-	nx, ny = clampBodyPosition(space, c, nx, ny)
+	nx, ny = moveAnimalPosition(space, c, nx, ny)
 	if nx != x || ny != y {
 		c.SetPosition(nx, ny)
 		c.RefreshCollisions()
+	} else {
+		c.wanderFrames = 0
 	}
 	c.wanderFrames--
 }
@@ -544,7 +546,7 @@ func (c *WildCowNPC) advanceFlee(player body.Collidable, space body.BodiesSpace)
 	x, y := c.GetPositionMin()
 	nx := x + int(math.Round(ux*wildCowFleeSpeed))
 	ny := y + int(math.Round(uy*wildCowFleeSpeed))
-	nx, ny = clampBodyPosition(space, c, nx, ny)
+	nx, ny = moveAnimalPosition(space, c, nx, ny)
 	if nx != x || ny != y {
 		c.SetPosition(nx, ny)
 		c.RefreshCollisions()
@@ -563,7 +565,7 @@ func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpa
 		x, y := c.GetPositionMin()
 		nx := x + int(math.Round(c.retreatDX*CowRetreatSpeed))
 		ny := y + int(math.Round(c.retreatDY*CowRetreatSpeed))
-		nx, ny = clampBodyPosition(space, c, nx, ny)
+		nx, ny = moveAnimalPosition(space, c, nx, ny)
 		c.SetPosition(nx, ny)
 		c.RefreshCollisions()
 	case cowModeReturn:
@@ -583,7 +585,7 @@ func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpa
 		step := math.Min(CowReturnSpeed, dist)
 		nx := x + int(math.Round(dx/dist*step))
 		ny := y + int(math.Round(dy/dist*step))
-		nx, ny = clampBodyPosition(space, c, nx, ny)
+		nx, ny = moveAnimalPosition(space, c, nx, ny)
 		c.SetPosition(nx, ny)
 		c.RefreshCollisions()
 	}

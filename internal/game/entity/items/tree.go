@@ -61,6 +61,7 @@ func init() {
 type TreeItem struct {
 	items.BaseItem
 
+	keepOut          image.Rectangle
 	materials        *Materials
 	chops            int
 	cooldown         int
@@ -169,6 +170,25 @@ func (t *TreeItem) Interact(player body.Collidable) {
 // InteractionPrompt returns the action label shown while the tree is in range.
 func (t *TreeItem) InteractionPrompt() string {
 	return "Chop tree"
+}
+
+// SetAnimalKeepOut sets the animal-only no-enter rectangle for this tree.
+// Tree patches use their full area so animals do not walk between trunks.
+func (t *TreeItem) SetAnimalKeepOut(rect image.Rectangle) {
+	if t == nil {
+		return
+	}
+	t.keepOut = rect
+}
+
+// AnimalKeepOutRect returns the animal-only no-enter zone for this tree.
+// Felled or removed trees no longer define a zone; standalone trees return
+// false and rely on their obstructive trunk collision instead.
+func (t *TreeItem) AnimalKeepOutRect() (image.Rectangle, bool) {
+	if t == nil || t.IsRemoved() || t.State() == Felled || t.keepOut.Empty() {
+		return image.Rectangle{}, false
+	}
+	return t.keepOut, true
 }
 
 // Chops returns how many chops the tree has taken.
@@ -308,6 +328,7 @@ func NewTreeAreaItem(
 					return nil, err
 				}
 			}
+			tree.SetAnimalKeepOut(area.rect)
 			area.trees = append(area.trees, tree)
 		}
 	}
