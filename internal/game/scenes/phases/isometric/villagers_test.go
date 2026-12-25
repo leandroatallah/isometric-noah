@@ -208,6 +208,9 @@ func TestVillagerTalkUsesDialogueAndFreezesOnlyPlayerAndNPC(t *testing.T) {
 	if err := scene.Update(); err != nil {
 		t.Fatalf("Update frozen: %v", err)
 	}
+	if scene.InteractTarget() != nil {
+		t.Errorf("InteractTarget() = %T during dialogue; want nil", scene.InteractTarget())
+	}
 	if !speaker.Immobile() {
 		t.Error("speaker Immobile() = false during dialogue; want true")
 	}
