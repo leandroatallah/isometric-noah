@@ -187,19 +187,33 @@ func TestIsoPhaseScene_CameraTracksPlayerEachFrame(t *testing.T) {
 	player := newMockIsoPlayer("player", 0, 0, cfg)
 	scene.SetPlayerForTest(player)
 	scene.OnStart()
+	cam := scene.CameraForTest()
+	startX, startY := cam.GetCenter()
 
+	// A small move inside the dead zone must not scroll the camera.
+	player.SetPosition16(16*16, 16*16)
+	scene.BeforeCameraUpdate()
+	gotX, gotY := cam.GetCenter()
+	if gotX != startX || gotY != startY {
+		t.Errorf("camera center in dead zone = (%.1f,%.1f); want unchanged (%.1f,%.1f)",
+			gotX, gotY, startX, startY)
+	}
+
+	// A move past the dead zone scrolls the camera just enough to keep the
+	// player on the dead-zone circle around the camera center.
 	player.SetPosition16(200*16, 40*16)
 	scene.BeforeCameraUpdate()
 
-	wantX, wantY := player.ScreenPositionF()
-	gotX, gotY := scene.CameraForTest().GetCenter()
-	if gotX != float64(wantX) || gotY != float64(wantY) {
-		t.Errorf("camera center = (%.1f,%.1f); want projected (%.1f,%.1f)",
-			gotX, gotY, float64(wantX), float64(wantY))
+	reachX, reachY := player.ScreenPositionF()
+	wantX, wantY := deadZoneCameraCenter(startX, startY, reachX, reachY, 40)
+	gotX, gotY = cam.GetCenter()
+	if math.Abs(gotX-wantX) > 1e-9 || math.Abs(gotY-wantY) > 1e-9 {
+		t.Errorf("camera center after edge move = (%.1f,%.1f); want dead-zone circle center (%.1f,%.1f)",
+			gotX, gotY, wantX, wantY)
 	}
 }
 
-func TestIsoPhaseScene_DrawRecentersCameraOnCurrentPlayerPosition(t *testing.T) {
+func TestIsoPhaseScene_DrawSyncsCameraToCurrentPlayerPosition(t *testing.T) {
 	cfg := isometrickit.DefaultIsoConfig()
 	scene := isometricphasescene.NewForTest(isometricphasescene.TestOptions{
 		ScreenWidth:            320,
@@ -210,6 +224,8 @@ func TestIsoPhaseScene_DrawRecentersCameraOnCurrentPlayerPosition(t *testing.T) 
 	player := newMockIsoPlayer("player", 0, 0, cfg)
 	scene.SetPlayerForTest(player)
 	scene.OnStart()
+	cam := scene.CameraForTest()
+	startX, startY := cam.GetCenter()
 
 	// Simulate Update: the camera hook runs against the old position, then the
 	// player moves before the frame is drawn.
@@ -218,12 +234,25 @@ func TestIsoPhaseScene_DrawRecentersCameraOnCurrentPlayerPosition(t *testing.T) 
 
 	scene.Draw(ebiten.NewImage(320, 200))
 
-	wantX, wantY := player.ScreenPositionF()
-	gotX, gotY := scene.CameraForTest().GetCenter()
-	if gotX != float64(wantX) || gotY != float64(wantY) {
-		t.Errorf("camera center after Draw = (%.1f,%.1f); want projected (%.1f,%.1f)",
-			gotX, gotY, float64(wantX), float64(wantY))
+	playerX, playerY := player.ScreenPositionF()
+	wantX, wantY := deadZoneCameraCenter(startX, startY, playerX, playerY, 40)
+	gotX, gotY := cam.GetCenter()
+	if math.Abs(gotX-wantX) > 1e-9 || math.Abs(gotY-wantY) > 1e-9 {
+		t.Errorf("camera center after Draw = (%.1f,%.1f); want dead-zone circle center (%.1f,%.1f)",
+			gotX, gotY, wantX, wantY)
 	}
+}
+
+// deadZoneCameraCenter returns the camera center that keeps the player on a
+// circle of the given radius around the center, starting from (startX, startY).
+func deadZoneCameraCenter(startX, startY, px, py, radius float64) (float64, float64) {
+	dx, dy := px-startX, py-startY
+	dist := math.Hypot(dx, dy)
+	if dist <= radius || dist == 0 {
+		return startX, startY
+	}
+	scale := (dist - radius) / dist
+	return startX + dx*scale, startY + dy*scale
 }
 
 func TestIsoPhaseScene_ShadowsAreGroundProjected(t *testing.T) {

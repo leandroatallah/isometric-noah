@@ -173,6 +173,42 @@ func TestGetNpcSpawnPointsParsesAllowedMarkers(t *testing.T) {
 	}
 }
 
+func TestGetCameraAreasParsesLayer(t *testing.T) {
+	tm := &Tilemap{
+		Orientation: "isometric",
+		Tilewidth:   256,
+		Tileheight:  128,
+		Layers: []*Layer{{
+			Name: "CameraAreas", Type: "objectgroup", Visible: false,
+			Objects: []*Obstacle{
+				{Id: 1, Name: "farm", X: 100, Y: 50, Width: 200, Height: 100},
+				{Id: 2, Name: "point", X: 10, Y: 20},
+			},
+		}},
+	}
+	areas := tm.GetCameraAreas()
+	if len(areas) != 1 {
+		t.Fatalf("GetCameraAreas len = %d; want 1", len(areas))
+	}
+	if areas[0].ID != "farm" || areas[0].X != 200 || areas[0].Y != 50 ||
+		areas[0].Width != 400 || areas[0].Height != 100 {
+		t.Errorf("camera area = %+v; want farm world (200,50,400,100)", areas[0])
+	}
+
+	legacy := &Tilemap{
+		Orientation: "isometric",
+		Tilewidth:   256,
+		Tileheight:  128,
+		Layers: []*Layer{{
+			Name: "Camera", Type: "objectgroup", Visible: true,
+			Objects: []*Obstacle{{Id: 1, Name: "room", X: 10, Y: 20, Width: 30, Height: 40}},
+		}},
+	}
+	if got := legacy.GetCameraAreas(); len(got) != 1 || got[0].ID != "room" {
+		t.Errorf("legacy Camera layer areas = %+v; want one room", got)
+	}
+}
+
 func TestGetExitsUsesRectCenterAndDimensions(t *testing.T) {
 	tm := &Tilemap{
 		Orientation: "isometric",

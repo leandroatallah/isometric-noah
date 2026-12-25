@@ -91,7 +91,7 @@ func TestIsoOverheadTilesSlicesWallAlongOpaqueGroundBorder(t *testing.T) {
 	tm.IsoProjection = &proj
 
 	tiles := tm.IsoOverheadTiles(proj)
-	const wallX, wallY = 27, 14 // woodWall_N tile from the demo map
+	const wallX, wallY = 27, 26 // woodWall_N tile from the demo map
 	cellKey := wallX*proj.TileW + (wallY+1)*proj.TileH
 	var wallTiles []IsoTile
 	for _, tile := range tiles {

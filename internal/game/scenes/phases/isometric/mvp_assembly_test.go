@@ -210,36 +210,24 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 		t.Fatalf("scene has no exit to %q", target)
 		return nil
 	}
-	forestExit := findExit(world.LocationForest)
-	if !forestExit.Locked() || forestExit.InteractionPrompt() != "Complete the Ark first" {
-		t.Fatalf("fresh hub forest exit locked=%v prompt=%q; want locked/Complete the Ark first",
-			forestExit.Locked(), forestExit.InteractionPrompt())
+	if got := len(bodiesOf[*world.Exit](ctx)); got != 0 {
+		t.Fatalf("fresh combined hub exits = %d; want 0", got)
+	}
+	if got := len(bodiesOf[*gameark.Site](ctx)); got != 1 {
+		t.Fatalf("fresh combined hub ark sites = %d; want 1", got)
 	}
 
-	// Complete the Ark requirement and verify the forest route opens.
+	// Complete the Ark requirement, then enter the forest area directly: the
+	// combined hub map connects areas by walking rather than by exit objects.
 	session.Materials.AddWood(gameark.DefaultWoodRequired)
 	session.Materials.AddStone(gameark.DefaultStoneRequired)
 	if _, ok := session.ArkProgress().Deposit(session.Materials); !ok {
 		t.Fatal("Ark Deposit = false; want complete")
 	}
-	hub2 := NewIsometricPhaseSceneWithSession(ctx, session)
-	hub2.OnStart()
-	forestExit = findExit(world.LocationForest)
-	if forestExit.Locked() {
-		t.Fatal("hub forest exit locked after Ark complete")
+	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
+		t.Fatalf("SetCurrentPhase(forest): %v", err)
 	}
-	placePlayerOnExit(hub2.Player(), forestExit)
-	cmds.Interact = true
-	if err := hub2.Update(); err != nil {
-		t.Fatalf("Update open forest exit: %v", err)
-	}
-	if navigator.calls != 1 || pm.CurrentPhase != world.PhaseForest ||
-		session.CurrentLocation() != world.LocationForest ||
-		session.PendingSpawn() != "from_hub" {
-		t.Fatalf("forest route state: calls=%d phase=%d loc=%q spawn=%q",
-			navigator.calls, pm.CurrentPhase, session.CurrentLocation(), session.PendingSpawn())
-	}
-	cmds.Interact = false
+	session.SetPendingSpawn("from_hub")
 
 	// First forest visit: dog only, cow gated.
 	forest := NewIsometricPhaseSceneWithSession(ctx, session)
@@ -292,7 +280,7 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if err := forest.Update(); err != nil {
 		t.Fatalf("Update forest hub exit: %v", err)
 	}
-	if navigator.calls != 2 || pm.CurrentPhase != world.PhaseHub ||
+	if navigator.calls != 1 || pm.CurrentPhase != world.PhaseHub ||
 		session.CurrentLocation() != world.LocationHub ||
 		session.PendingSpawn() != "hub_from_forest" {
 		t.Fatalf("forest return route state: calls=%d phase=%d loc=%q spawn=%q",
@@ -349,7 +337,7 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if err := forest3.Update(); err != nil {
 		t.Fatalf("Update mounted hub exit: %v", err)
 	}
-	if navigator.calls != 3 || pm.CurrentPhase != world.PhaseHub ||
+	if navigator.calls != 2 || pm.CurrentPhase != world.PhaseHub ||
 		session.CurrentLocation() != world.LocationHub ||
 		session.PendingSpawn() != "hub_from_forest" {
 		t.Fatalf("mounted route state: calls=%d phase=%d loc=%q spawn=%q",

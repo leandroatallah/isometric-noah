@@ -288,7 +288,10 @@ func TestVillagerTalkUsesDialogueAndFreezesOnlyPlayerAndNPC(t *testing.T) {
 }
 
 func TestVillagerLosesToExitInRange(t *testing.T) {
-	ctx, _, _ := newSessionTestContext(t)
+	ctx, _, pm := newSessionTestContext(t)
+	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
+		t.Fatalf("SetCurrentPhase(%d): %v", world.PhaseForest, err)
+	}
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm
 	session := world.NewSession()
@@ -303,7 +306,7 @@ func TestVillagerLosesToExitInRange(t *testing.T) {
 	}
 	exits := bodiesOf[*world.Exit](ctx)
 	if len(exits) == 0 {
-		t.Fatal("hub scene has no exits")
+		t.Fatal("forest scene has no exits")
 	}
 	exit := exits[0]
 	exPos := exit.Position()

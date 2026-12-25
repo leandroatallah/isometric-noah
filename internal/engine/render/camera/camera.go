@@ -97,33 +97,55 @@ func (c *Controller) SetBounds(bounds *image.Rectangle) {
 	c.SetCenter(cx, cy)
 }
 
+// SetBoundsWithoutSnap restricts camera movement to the given rectangle without
+// moving the current center. Use it when the caller animates into the new
+// bounds over several frames.
+func (c *Controller) SetBoundsWithoutSnap(bounds *image.Rectangle) {
+	c.bounds = bounds
+}
+
+// ClampCenter returns x, y clamped to the current bounds.
+func (c *Controller) ClampCenter(x, y float64) (float64, float64) {
+	return clampToBounds(c.bounds, x, y, c.screenWidth, c.screenHeight)
+}
+
+// ClampCenterTo returns x, y clamped to bounds regardless of the current bounds.
+func (c *Controller) ClampCenterTo(bounds *image.Rectangle, x, y float64) (float64, float64) {
+	return clampToBounds(bounds, x, y, c.screenWidth, c.screenHeight)
+}
+
 // clampToBounds clamps a camera center position to the configured bounds.
-// Bounds describe the world rectangle the viewport must stay inside; the
-// center is constrained so the viewport edges never leave that rectangle.
-// Returns the input unchanged when no bounds are set.
 func (c *Controller) clampToBounds(x, y float64) (float64, float64) {
-	if c.bounds == nil {
+	return clampToBounds(c.bounds, x, y, c.screenWidth, c.screenHeight)
+}
+
+// clampToBounds clamps a camera center position to bounds. Bounds describe the
+// world rectangle the viewport must stay inside; the center is constrained so
+// the viewport edges never leave that rectangle. Returns the input unchanged
+// when no bounds are set.
+func clampToBounds(bounds *image.Rectangle, x, y, screenWidth, screenHeight float64) (float64, float64) {
+	if bounds == nil {
 		return x, y
 	}
 
 	// Calculate viewport half-dimensions
-	halfW := c.screenWidth / 2
-	halfH := c.screenHeight / 2
+	halfW := screenWidth / 2
+	halfH := screenHeight / 2
 
 	// Calculate min and max center positions. A degenerate axis (world
 	// narrower/shorter than the viewport) collapses to the bounds center so
 	// minX <= maxX always holds — otherwise the two clamps below oscillate
 	// and the camera jitters at the map edge.
-	minX := float64(c.bounds.Min.X) + halfW
-	maxX := float64(c.bounds.Max.X) - halfW
-	if float64(c.bounds.Dx()) < c.screenWidth {
-		minX = float64(c.bounds.Min.X) + float64(c.bounds.Dx())/2
+	minX := float64(bounds.Min.X) + halfW
+	maxX := float64(bounds.Max.X) - halfW
+	if float64(bounds.Dx()) < screenWidth {
+		minX = float64(bounds.Min.X) + float64(bounds.Dx())/2
 		maxX = minX
 	}
-	minY := float64(c.bounds.Min.Y) + halfH
-	maxY := float64(c.bounds.Max.Y) - halfH
-	if float64(c.bounds.Dy()) < c.screenHeight {
-		minY = float64(c.bounds.Min.Y) + float64(c.bounds.Dy())/2
+	minY := float64(bounds.Min.Y) + halfH
+	maxY := float64(bounds.Max.Y) - halfH
+	if float64(bounds.Dy()) < screenHeight {
+		minY = float64(bounds.Min.Y) + float64(bounds.Dy())/2
 		maxY = minY
 	}
 
@@ -153,6 +175,13 @@ func (c *Controller) SetCenter(x, y float64) {
 	c.lastTargetY = y
 	c.initialized = true
 	c.Kamera().SetCenter(x, y)
+}
+
+// SetCenterClamped sets the camera center after clamping it to the current
+// bounds. Without bounds it behaves exactly like SetCenter.
+func (c *Controller) SetCenterClamped(x, y float64) {
+	x, y = c.ClampCenter(x, y)
+	c.SetCenter(x, y)
 }
 
 // GetCenter returns the current camera center position.

@@ -67,6 +67,45 @@ func TestClampToBounds_ExistingRangeBehaviorPreserved(t *testing.T) {
 	}
 }
 
+func TestSetCenterClampedRespectsBounds(t *testing.T) {
+	ctrl := newClampController(t, 640, 360)
+	bounds := image.Rect(0, 0, 1280, 720)
+	ctrl.SetBounds(&bounds)
+
+	ctrl.SetCenterClamped(0, 0)
+	cx, cy := ctrl.GetCenter()
+	if cx != 320 || cy != 180 {
+		t.Errorf("clamped center = (%v,%v), want (320,180)", cx, cy)
+	}
+
+	ctrl.SetCenterClamped(600, 400)
+	cx, cy = ctrl.GetCenter()
+	if cx != 600 || cy != 400 {
+		t.Errorf("in-bounds center = (%v,%v), want (600,400)", cx, cy)
+	}
+}
+
+func TestSetBoundsWithoutSnapKeepsCenter(t *testing.T) {
+	ctrl := newClampController(t, 320, 180)
+	ctrl.SetCenter(50, 60)
+	bounds := image.Rect(0, 0, 100, 100)
+
+	ctrl.SetBoundsWithoutSnap(&bounds)
+
+	cx, cy := ctrl.GetCenter()
+	if cx != 50 || cy != 60 {
+		t.Errorf("center after SetBoundsWithoutSnap = (%v,%v), want (50,60)", cx, cy)
+	}
+	if ctrl.Bounds() == nil || *ctrl.Bounds() != bounds {
+		t.Errorf("bounds = %v; want %v", ctrl.Bounds(), bounds)
+	}
+
+	clampedX, clampedY := ctrl.ClampCenterTo(&bounds, 0, 0)
+	if clampedX != 50 || clampedY != 50 {
+		t.Errorf("ClampCenterTo = (%v,%v), want (50,50)", clampedX, clampedY)
+	}
+}
+
 // SPEC §4: nil bounds leave the position unchanged.
 func TestClampToBounds_NilBoundsPassthrough(t *testing.T) {
 	ctrl := newClampController(t, 320, 180)

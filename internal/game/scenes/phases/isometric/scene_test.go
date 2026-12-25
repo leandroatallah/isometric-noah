@@ -47,8 +47,8 @@ func TestDemoTilemapLoadsAsIsometric(t *testing.T) {
 	if !found {
 		t.Fatal("PlayerStart layer not found")
 	}
-	if x != 8048 || y != 2112 {
-		t.Errorf("PlayerStart = (%d,%d); want (8048,2112)", x, y)
+	if x != 8048 || y != 3648 {
+		t.Errorf("PlayerStart = (%d,%d); want (8048,3648)", x, y)
 	}
 }
 
@@ -62,8 +62,8 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 		name string
 		x, y int
 	}{
-		{name: "farm_dog", x: 8117, y: 2000},
-		{name: "farm_cow", x: 8440, y: 1664},
+		{name: "farm_dog", x: 8117, y: 3536},
+		{name: "farm_cow", x: 8440, y: 3200},
 	} {
 		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
 			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",
@@ -130,18 +130,21 @@ func TestForestTreeAreaSpawnsTreesInsideRect(t *testing.T) {
 func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetItemsPositionID()
-	if len(positions) != 13 {
-		t.Fatalf("items = %d; want 13 resource nodes", len(positions))
+	if len(positions) != 62 {
+		t.Fatalf("items = %d; want 62 combined resource nodes", len(positions))
 	}
 	counts := map[string]int{}
 	for _, p := range positions {
 		counts[p.ItemType]++
 	}
-	if counts["TREE"] != 8 {
-		t.Errorf("trees = %d; want 8", counts["TREE"])
+	if counts["TREE"] != 44 {
+		t.Errorf("trees = %d; want 44", counts["TREE"])
 	}
-	if counts["ROCK"] != 5 {
-		t.Errorf("rocks = %d; want 5", counts["ROCK"])
+	if counts["ROCK"] != 11 {
+		t.Errorf("rocks = %d; want 11", counts["ROCK"])
+	}
+	if counts["TREE_AREA"] != 7 {
+		t.Errorf("tree areas = %d; want 7", counts["TREE_AREA"])
 	}
 }
 
@@ -162,6 +165,9 @@ func TestDemoResourceNodesSpawnAsItems(t *testing.T) {
 		t.Fatal("no items on the demo map")
 	}
 	for _, p := range positions {
+		if p.ItemType == "TREE_AREA" {
+			continue
+		}
 		item, err := factory.Create(items.ItemType(p.ItemType), p.X, p.Y, p.ID)
 		if err != nil {
 			t.Fatalf("create %q at (%d,%d): %v", p.ItemType, p.X, p.Y, err)
