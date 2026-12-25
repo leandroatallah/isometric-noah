@@ -301,12 +301,11 @@ func TestCameraAreasClampAndCenterActiveArea(t *testing.T) {
 	// Moving into area B switches bounds and starts a smooth pan instead of a
 	// one-frame jump.
 	player.SetPosition(220, 20)
-	playerX, playerY := player.ScreenPosition()
-	wantX, wantY := cam.ClampCenterTo(&boundsB, float64(playerX), float64(playerY))
 	scene.followProjectedPlayer()
-	gotX, gotY = cam.GetCenter()
-	if gotX == wantX && gotY == wantY {
-		t.Fatalf("camera jumped to destination (%.1f,%.1f) on first area frame", gotX, gotY)
+	firstX, firstY := cam.GetCenter()
+	if math.Hypot(firstX-gotX, firstY-gotY) > 5 {
+		t.Fatalf("camera jumped to (%.1f,%.1f) on first area frame; want a small step near (%.1f,%.1f)",
+			firstX, firstY, gotX, gotY)
 	}
 	for i := 0; i < cameraAreaSmoothFrames; i++ {
 		scene.followProjectedPlayer()
@@ -323,8 +322,82 @@ func TestCameraAreasClampAndCenterActiveArea(t *testing.T) {
 		t.Errorf("camera Y = %.1f; want clamped to areaB top edge %d",
 			gotY, boundsB.Min.Y+100)
 	}
-	if gotX != wantX || gotY != wantY {
-		t.Errorf("camera after pan = (%.1f,%.1f); want (%.1f,%.1f)", gotX, gotY, wantX, wantY)
+	// The pan must join normal follow without a jump: one more follow step
+	// with a still player must not move the camera.
+	scene.followProjectedPlayer()
+	nextX, nextY := cam.GetCenter()
+	if math.Abs(nextX-gotX) > 1e-3 || math.Abs(nextY-gotY) > 1e-3 {
+		t.Errorf("camera after pan = (%.1f,%.1f); next follow moved it to (%.1f,%.1f)",
+			gotX, gotY, nextX, nextY)
+	}
+}
+
+// TestCameraAreaPanSmallAreasDoesNotJump guards panning between two areas whose
+// combined bounds are smaller than the viewport. The camera controller must not
+// clamp the interpolated center to the bounds center during the pan.
+func TestCameraAreaPanSmallAreasDoesNotJump(t *testing.T) {
+	prev := *config.Get()
+	t.Cleanup(func() { config.Set(&prev) })
+	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 200})
+
+	scene := NewForTest(TestOptions{
+		ScreenWidth:            320,
+		ScreenHeight:           200,
+		HasPlayerStartPosition: true,
+		IsoConfig:              isometrickit.IsoConfig{TileW: 64, TileH: 32},
+	})
+	player := &cameraAreaTestPlayer{
+		CollidableBody: bodyphysics.NewCollidableBodyFromRect(bodyphysics.NewRect(0, 0, 10, 10)),
+		img:            ebiten.NewImage(10, 10),
+		opts:           &ebiten.DrawImageOptions{},
+	}
+	player.SetPosition(10, 10)
+	scene.SetPlayerForTest(player)
+
+	areaA := image.Rect(0, 0, 64, 32)
+	areaB := image.Rect(128, 0, 192, 32)
+	boundsA, ok := scene.projectWorldRect(areaA)
+	if !ok {
+		t.Fatal("projectWorldRect(areaA) failed")
+	}
+	boundsB, ok := scene.projectWorldRect(areaB)
+	if !ok {
+		t.Fatal("projectWorldRect(areaB) failed")
+	}
+	scene.cameraAreas = []cameraArea{
+		{world: areaA, bounds: boundsA},
+		{world: areaB, bounds: boundsB},
+	}
+	scene.cameraAreaIndex = -1
+
+	scene.followProjectedPlayer()
+	cam := scene.Camera()
+	fromX, fromY := cam.GetCenter()
+
+	// Enter area B: the pan starts. Run the full update loop (follow + camera
+	// Update) and check the center moves along the eased path, not to the
+	// union bounds center.
+	player.SetPosition(150, 10)
+	scene.followProjectedPlayer()
+	playerX, playerY := player.ScreenPosition()
+	wantX, wantY := cam.ClampCenterTo(&boundsB, float64(playerX), float64(playerY))
+	for frame := 1; frame <= cameraAreaSmoothFrames; frame++ {
+		if frame > 1 {
+			scene.followProjectedPlayer()
+		}
+		cam.Update()
+		tt := float64(frame) / float64(cameraAreaSmoothFrames)
+		eased := tt * tt * (3 - 2*tt)
+		eXP := fromX + (wantX-fromX)*eased
+		eY := fromY + (wantY-fromY)*eased
+		gotX, gotY := cam.GetCenter()
+		if math.Abs(gotX-eXP) > 0.001 || math.Abs(gotY-eY) > 0.001 {
+			t.Fatalf("pan frame %d center = (%.2f,%.2f); want eased (%.2f,%.2f)",
+				frame, gotX, gotY, eXP, eY)
+		}
+	}
+	if cam.Bounds() == nil || *cam.Bounds() != boundsB {
+		t.Fatalf("camera bounds after pan = %v; want areaB %v", cam.Bounds(), boundsB)
 	}
 }
 

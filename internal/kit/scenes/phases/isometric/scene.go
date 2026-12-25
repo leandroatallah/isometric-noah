@@ -182,6 +182,8 @@ type IsoPhaseScene struct {
 	cameraPanFrame    int
 	cameraPanFromX    float64
 	cameraPanFromY    float64
+	cameraPanFollowX  float64
+	cameraPanFollowY  float64
 	cameraPanToBounds image.Rectangle
 
 	cameraLookActive       bool
@@ -976,23 +978,26 @@ func (s *IsoPhaseScene) applyCameraAreaBounds() {
 	}
 
 	fromX, fromY := cam.GetCenter()
-	union := bounds
-	if current := cam.Bounds(); current != nil {
-		union = unionRect(*current, bounds)
-	}
-	cam.SetBoundsWithoutSnap(&union)
+	// The pan blends the camera from its current center toward a virtual
+	// follow position that uses the same dead-zone and look-ahead logic as
+	// normal play under the new bounds. That keeps the pan moving in the
+	// walking direction and joins the normal follow without a jump or a
+	// backward swing.
+	psx, psy := s.projectedPlayerScreenPosition()
+	fx, fy := s.deadZoneTarget(fromX, fromY, psx+s.cameraLookOffsetX, psy+s.cameraLookOffsetY)
+	fx, fy = cam.ClampCenterTo(&bounds, fx, fy)
+	// Clear bounds during the pan so the camera controller does not clamp the
+	// interpolated center. The union of two areas can be smaller than the
+	// viewport, and clampToBounds snaps a degenerate axis to the bounds center,
+	// which would make the camera jump instead of pan.
+	cam.SetBoundsWithoutSnap(nil)
 	s.cameraPanActive = true
 	s.cameraPanFrame = 0
 	s.cameraPanFromX = fromX
 	s.cameraPanFromY = fromY
+	s.cameraPanFollowX = fx
+	s.cameraPanFollowY = fy
 	s.cameraPanToBounds = bounds
-}
-
-func unionRect(a, b image.Rectangle) image.Rectangle {
-	return image.Rect(
-		min(a.Min.X, b.Min.X), min(a.Min.Y, b.Min.Y),
-		max(a.Max.X, b.Max.X), max(a.Max.Y, b.Max.Y),
-	)
 }
 
 // deadZoneTarget returns the camera center that keeps the player inside the
@@ -1035,8 +1040,11 @@ func (s *IsoPhaseScene) updateProjectedCamera(advance bool) {
 	}
 
 	if s.cameraPanActive {
-		targetX, targetY := cam.ClampCenterTo(&s.cameraPanToBounds, sx, sy)
 		if advance {
+			fx, fy := s.deadZoneTarget(s.cameraPanFollowX, s.cameraPanFollowY, sx+s.cameraLookOffsetX, sy+s.cameraLookOffsetY)
+			fx, fy = cam.ClampCenterTo(&s.cameraPanToBounds, fx, fy)
+			s.cameraPanFollowX = fx
+			s.cameraPanFollowY = fy
 			s.cameraPanFrame++
 		}
 		t := float64(s.cameraPanFrame) / float64(cameraAreaSmoothFrames)
@@ -1044,12 +1052,13 @@ func (s *IsoPhaseScene) updateProjectedCamera(advance bool) {
 			t = 1
 		}
 		eased := t * t * (3 - 2*t)
-		cx := s.cameraPanFromX + (targetX-s.cameraPanFromX)*eased
-		cy := s.cameraPanFromY + (targetY-s.cameraPanFromY)*eased
+		cx := s.cameraPanFromX + (s.cameraPanFollowX-s.cameraPanFromX)*eased
+		cy := s.cameraPanFromY + (s.cameraPanFollowY-s.cameraPanFromY)*eased
 		if t >= 1 {
 			finalBounds := s.cameraPanToBounds
 			cam.SetBoundsWithoutSnap(&finalBounds)
 			s.cameraPanActive = false
+			cx, cy = s.cameraPanFollowX, s.cameraPanFollowY
 		}
 		cam.SetCenter(cx, cy)
 		return
