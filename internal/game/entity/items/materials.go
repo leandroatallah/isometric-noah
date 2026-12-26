@@ -26,6 +26,18 @@ func NewMaterials() *Materials {
 	return &Materials{}
 }
 
+// Reset empties the counter and removes its caps.
+func (m *Materials) Reset() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wood, m.stone = 0, 0
+	m.woodLimited, m.woodLimit = false, 0
+	m.stoneLimited, m.stoneLimit = false, 0
+}
+
 // SetLimits sets per-resource collection caps. A negative limit leaves that
 // resource uncapped. Existing counts are never reduced by lowering a cap; the
 // cap only blocks future additions.

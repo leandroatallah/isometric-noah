@@ -4,7 +4,7 @@ This module contains the game-specific implementation built on top of `internal/
 
 ## Structure
 
-- `app/`: Game setup and initialization.
+- `app/`: Game setup and initialization, and the F7 debug menu with checkpoints from `assets/data/checkpoints.json`.
   - `config.go`: Game configuration constants.
   - `phases_list.go`: Defines the ordered list of game phases.
   - `setup.go`: Wires all engine systems together and starts the game.

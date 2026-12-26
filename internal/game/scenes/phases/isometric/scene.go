@@ -182,8 +182,10 @@ func NewIsometricPhaseSceneWithSession(
 		},
 		IsoConfig:      IsoConfig,
 		SpawnPointName: session.TakePendingSpawn,
+		SpawnPosition:  session.TakePendingStart,
 		InitActors: func(ts *enginescene.TilemapScene) {
 			syncSessionLocation(ctx, session)
+			syncStartArea(ts, session, isoScene)
 			router := world.NewRouter(ctx.Assets, ctx.PhaseManager, ctx.SceneManager, session)
 			initSceneActors(ctx, ts, session, router, scene)
 		},
@@ -243,7 +245,7 @@ func (s *Scene) syncCombinedArea() {
 	if s == nil || s.IsoPhaseScene == nil || s.runtime == nil || s.runtime.session == nil {
 		return
 	}
-	loc, ok := worldLocationForCameraArea(s.CurrentCameraAreaID())
+	loc, ok := world.LocationForCameraArea(s.CurrentCameraAreaID())
 	if !ok {
 		return
 	}
@@ -274,6 +276,19 @@ func syncSessionLocation(ctx *app.AppContext, session *world.Session) {
 	if loc, ok := world.LocationForPhaseID(phase.ID); ok {
 		session.SetCurrentLocation(loc)
 	}
+}
+
+// syncStartArea corrects the session location when Noah starts outside the farm
+// area of the combined map, so a forest start does not count as a farm arrival.
+func syncStartArea(ts *enginescene.TilemapScene, session *world.Session, iso *isometricphasescene.IsoPhaseScene) {
+	if iso == nil || iso.Player() == nil {
+		return
+	}
+	x, y := iso.Player().GetPositionMin()
+	shape := iso.Player().GetShape()
+	session.SetCurrentLocation(world.LocationAt(
+		ts.Tilemap(), x+shape.Width()/2, y+shape.Height()/2, session.CurrentLocation(),
+	))
 }
 
 func initSceneActors(

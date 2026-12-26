@@ -58,6 +58,16 @@ func NewProgress(requirement MaterialCost) *Progress {
 	return &Progress{requirement: requirement}
 }
 
+// Reset removes every deposit and keeps the requirement.
+func (p *Progress) Reset() {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.deposited = MaterialCost{}
+}
+
 // Requirement returns the full Ark requirement list.
 func (p *Progress) Requirement() MaterialCost {
 	if p == nil {

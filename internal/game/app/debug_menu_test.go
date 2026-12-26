@@ -56,7 +56,7 @@ func TestDebugActionMenuCompletesArkMissionInstantly(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			session := world.NewSession()
 			tt.prepare(t, session)
-			menu := newDebugActionMenu(&app.AppContext{}, session)
+			menu := newDebugActionMenu(&app.AppContext{}, session, nil)
 			if menu.Title() == "" || menu.EmptyNote() == "" {
 				t.Fatal("debug action menu metadata is empty")
 			}
@@ -113,7 +113,7 @@ func TestDebugActionMenuAtArkSiteTriggersCompletionTransition(t *testing.T) {
 		SceneManager: nav,
 	}
 
-	rows := newDebugActionMenu(ctx, session).Actions()
+	rows := newDebugActionMenu(ctx, session, nil).Actions()
 	rows[0].Run()
 
 	if nav.NavigateCalls != 1 {
@@ -155,7 +155,7 @@ func TestDebugActionMenuOutsideArkSiteCompletesWithoutTransition(t *testing.T) {
 		SceneManager: nav,
 	}
 
-	newDebugActionMenu(ctx, session).Actions()[0].Run()
+	newDebugActionMenu(ctx, session, nil).Actions()[0].Run()
 
 	if !session.ArkProgress().Complete() {
 		t.Fatal("Ark incomplete after debug action in hub")
@@ -171,6 +171,6 @@ func TestDebugActionMenuOutsideArkSiteCompletesWithoutTransition(t *testing.T) {
 func TestDebugActionMenuNilDependenciesAreSafe(t *testing.T) {
 	var nilMenu *debugActionMenu
 	nilMenu.completeArkMission()
-	newDebugActionMenu(nil, nil).Actions()[0].Run()
-	newDebugActionMenu(&app.AppContext{}, world.NewSession()).Actions()[0].Run()
+	newDebugActionMenu(nil, nil, nil).Actions()[0].Run()
+	newDebugActionMenu(&app.AppContext{}, world.NewSession(), nil).Actions()[0].Run()
 }

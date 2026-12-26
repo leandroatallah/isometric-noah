@@ -176,6 +176,7 @@ type IsoPhaseScene struct {
 	playerFactory     func(*app.AppContext) (Player, error)
 	initActors        func(*scene.TilemapScene)
 	spawnPointName    func() string
+	spawnPosition     func() (x, y int, ok bool)
 	count             int
 	cameraAreas       []cameraArea
 	cameraAreaIndex   int
@@ -314,6 +315,11 @@ func (s *IsoPhaseScene) fullOnStart() {
 		spawnName = s.spawnPointName()
 	}
 	spawnX, spawnY, spawnOK := ts.SpawnPosition(spawnName)
+	if s.spawnPosition != nil {
+		if x, y, ok := s.spawnPosition(); ok {
+			spawnX, spawnY, spawnOK = x, y, true
+		}
+	}
 	s.hasPlayer = spawnOK
 
 	if s.hasPlayer {
