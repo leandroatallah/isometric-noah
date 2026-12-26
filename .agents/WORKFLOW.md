@@ -90,6 +90,19 @@ Use directly, without a story folder or planning agents:
 - Main agent edits, adds/updates a focused test if behavior changes, runs targeted `go test` and `golangci-lint`.
 - If scope grows beyond this, switch to the full pipeline.
 
+## Medium Lane for Normal Features
+
+Use when the change is too big for the fast path but changes no shared contract (`internal/engine/contracts/`) and adds no package or state machine.
+
+1. Story Architect writes `USER_STORY.md`; the human approves it.
+2. `bash scripts/story.sh start <id-slug>`.
+3. Main agent implements with tests from the user story. No `SPEC.md` or `NOTES.md`.
+4. Run `go test ./...` and `golangci-lint run ./...`, then review the diff (`/code-review`).
+5. In `PROGRESS.md`, mark `Spec Engineer` and `Gatekeeper` `[-]` (medium lane), mark `Implementer` `[x]`, log the test and review results, set Status to `✅ Done`.
+6. `bash scripts/story.sh done <id-slug>`.
+
+If scope grows past these limits, switch to the full pipeline.
+
 ## Pipeline Flow
 
 ```

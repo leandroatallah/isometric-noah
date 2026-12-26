@@ -27,10 +27,14 @@ Edit sources in `.agents/` only, then regenerate. Lefthook does this on commit.
 
 ## Workflow
 
+Three lanes: fast (small), medium (normal feature), full (new contract, package, or state machine).
+
 Full pipeline: Story Architect → Spec Engineer → Implementer → Gatekeeper.
 Human reviews `USER_STORY.md` after Story Architect before Spec Engineer writes `SPEC.md`.
 
 Fast path for small changes: ≤1 package, no contract/package/state-machine/design change → edit directly, add/update focused test, run targeted `go test` and `golangci-lint`. No story folder.
+
+Medium lane: user story → human approval → implement with tests → review. No `SPEC.md`.
 
 See `.agents/WORKFLOW.md`.
 
