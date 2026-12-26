@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | `dog` | companion | none | automatic | docile | Existing tutorial flow stays the same. Companion follows Noah. No active skill. |
 | `cow` | mount | none | call/shout mood (cow variant) | skittish | Existing flow stays the same. Slow one-purpose return mount. Not a traversal upgrade. |
-| `horse` | mount | none | call/shout mood (horse variant) | skittish | After a calm call it stays calm and moves away from Noah in a direction far from him, using the avoid movement state (`state_avoid.go`). Failure resets like the cow. Faster than Noah on foot when ridden. |
+| `horse` | mount | none | call/shout mood (horse variant) | skittish | Same rule as the cow, but it walks farther away after a calm call. Failure resets like the cow. Faster than Noah on foot when ridden. |
 | `goat` | companion | `barrier_breaker` | call/shout mood (goat variant) | skittish | On failure (dash, shout, or too close), the goat charges Noah, knocks him back, and resets progress and position. No damage and no Game Over. |
 | `wolf` | capture-only (`none`) | none | offer-food | hostile | Hostile when Noah is near. F calms it briefly to stop an attack. Food is given by throwing it with X. See section 4.3. |
 
@@ -55,8 +55,8 @@
 
 Per-species differences:
 
-- **Cow:** same as today. After a calm call, the cow walks away and returns to its reset point.
-- **Horse:** after a calm call, the horse stays calm and moves away from Noah in a direction far from him. It uses the avoid movement state (`state_avoid.go`). Failure resets capture progress and position like the cow.
+- **Cow:** after a calm call, the cow walks a bit far from Noah and stays there (changed 2026-12-26; it used to return to its reset point).
+- **Horse:** same behaviour as the cow, but it walks twice as far, so it is a bit harder (changed 2026-12-26). Failure resets capture progress and position like the cow.
 - **Goat:** on failure, the goat charges Noah, knocks him back, and resets capture progress and position. It does no damage.
 - **Horse mount:** the horse is faster than Noah on foot when Noah rides it. Store the mount speed in the species data.
 

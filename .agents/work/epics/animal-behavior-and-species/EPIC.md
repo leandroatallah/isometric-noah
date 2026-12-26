@@ -1,5 +1,8 @@
 # Epic: Animal Behavior and Species
 
+> **Status:** Complete. Stories `098`–`107` are done. Future ideas are in the
+> [roadmap](ROADMAP.md) parking lot.
+
 ## Goal
 
 Expand the MVP animal system beyond the dog and cow into a small roster with
@@ -30,9 +33,11 @@ loop. The design decisions live in story `098`'s `SPEC.md`.
   item and food count; `X` uses the existing charged throw flow, and a food
   throw does no damage, uses one food, and emits a food-landing event. Food
   pickups in the `Items` layer give +1 food on `E`.
-- Cow, horse, and goat share one call/shout mood rule. The existing cow flow is
-  unchanged. The horse stays calm after a calm call and moves away using the
-  avoid state; the goat charges and knocks Noah back on failure. No damage and
+- Cow, horse, and goat share one call/shout mood rule. After a calm call the
+  animal walks away and stays there, so Noah must follow it. The cow goes a bit
+  far and the horse goes farther (`call_retreat_distance` in `species.json`);
+  the goat walks like the cow. On failure the goat charges and knocks Noah
+  back. No damage and
   no Game Over. The horse mount is faster than Noah on foot; the cow mount
   stays slow.
 - The wolf is capture-only and hostile when Noah is near. `F` calms it briefly.
@@ -56,12 +61,11 @@ loop. The design decisions live in story `098`'s `SPEC.md`.
 
 ## Child Stories
 
-Full story scopes live in `.agents/work/backlog/` and `.agents/work/done/`
-(`098`–`107`), and the sequencing lives in [`ROADMAP.md`](ROADMAP.md).
+Full story scopes live in `.agents/work/done/` (`098`–`107`), and the sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 
 | Story | Status | Notes |
 |---|---|---|
-| `098-define-animal-species-and-roles` | backlog (design record) | Decision spec: 5 species, uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099–104 |
+| `098-define-animal-species-and-roles` | done (design record) | Decision spec: 5 species, uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099–104 |
 | `099-animal-species-data-and-8dir-sprites` | done | Species JSON, typed loader, 5 species art and entity JSON updates, remove hurt/die |
 | `100-barrier-breaker-role-and-barrier-items` | done | Shared role model, barrier Items parsing, `E` break with active goat companion, session broken barriers |
 | `101-throw-item-cycle-and-food` | done | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
@@ -69,7 +73,7 @@ Full story scopes live in `.agents/work/backlog/` and `.agents/work/done/`
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
 | `106-wolf-obstacles-and-farm-roster` | done | Wolf respects obstacles, captured wolf lives at the farm, homecoming text names the animal |
 | `107-deep-forest-travel` | done | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
-| `104-animal-map-examples-and-forest-expansion` | backlog | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
+| `104-animal-map-examples-and-forest-expansion` | done | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
 
 ## Out of Scope
 
