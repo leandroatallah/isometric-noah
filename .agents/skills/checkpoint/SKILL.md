@@ -13,7 +13,7 @@ Edit only `assets/data/checkpoints.json`. Never change Go code or Tiled maps for
 |---|---|
 | `id` | Unique `snake_case` name |
 | `name` | Label in the F7 menu |
-| `map` | `farm`, `forest`, or `ark_site`. `farm` is the combined map the player normally uses; it has its own forest and Ark areas |
+| `map` | `farm`, `deep_forest`, or `ark_site`. `farm` is the combined map the player normally uses; it has the first forest (dog, cow, goat, horse) and an Ark area. `deep_forest` has the wolf |
 | `near` | `body_id` of an animal, barrier, or landmark on that map. Leave out to start at `PlayerStart` |
 | `offset` | Optional `[x, y]` distance from `near`, in world pixels (a tile is 256×128). Negative x and y move toward the map's top corner |
 | `at_farm` | Animals already brought home |
@@ -39,7 +39,7 @@ Leave out fields that are empty.
 ## Rules
 
 - Start about 400 pixels from a skittish animal (`"offset": [-400, 0]`), so it does not flee at once.
-- Forest animals other than the dog need `dog_0` in `at_farm`.
+- First forest animals other than the dog need `dog_0` in `at_farm`.
 - `active` needs a start outside the farm area, because arriving there sends the animal home.
 
 Report the checkpoint name and that it is in the F7 menu after restarting the game.

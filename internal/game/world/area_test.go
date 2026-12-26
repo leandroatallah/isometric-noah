@@ -73,6 +73,7 @@ func TestSessionWildAnimalUnlocked(t *testing.T) {
 		{"dog from the start", fresh, animals.SpeciesDog, LocationForest, true},
 		{"forest cow waits", fresh, animals.SpeciesCow, LocationForest, false},
 		{"nil session waits", nil, animals.SpeciesCow, LocationForest, false},
+		{"deep forest wolf from the start", fresh, animals.SpeciesWolf, LocationDeepForest, true},
 		{"outside the forest", fresh, animals.SpeciesCow, LocationHub, true},
 		{"after the dog tutorial", done, animals.SpeciesCow, LocationForest, true},
 	}

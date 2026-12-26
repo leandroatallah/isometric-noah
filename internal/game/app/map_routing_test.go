@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,9 +16,9 @@ import (
 )
 
 const (
-	hubMapPath    = "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj"
-	forestMapPath = "assets/tilemap/noah-forest/noah-forest.tmj"
-	arkMapPath    = "assets/tilemap/noah-ark-site/noah-ark-site.tmj"
+	hubMapPath        = "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj"
+	deepForestMapPath = "assets/tilemap/noah-forest/noah-forest.tmj"
+	arkMapPath        = "assets/tilemap/noah-ark-site/noah-ark-site.tmj"
 )
 
 func appRepoRoot(t *testing.T) string {
@@ -53,12 +54,12 @@ func TestGetPhasesIncludesHubForestAndArkSite(t *testing.T) {
 		mapPath string
 		name    string
 	}{
-		world.PhaseHub:     {mapPath: hubMapPath, name: "hub"},
-		world.PhaseForest:  {mapPath: forestMapPath, name: "forest"},
-		world.PhaseArkSite: {mapPath: arkMapPath, name: "ark_site"},
+		world.PhaseHub:        {mapPath: hubMapPath, name: "hub"},
+		world.PhaseDeepForest: {mapPath: deepForestMapPath, name: "deep_forest"},
+		world.PhaseArkSite:    {mapPath: arkMapPath, name: "ark_site"},
 	}
 	for _, loc := range []world.Location{
-		world.LocationHub, world.LocationForest, world.LocationArkSite,
+		world.LocationHub, world.LocationForest, world.LocationDeepForest, world.LocationArkSite,
 	} {
 		phaseID, ok := world.PhaseIDForLocation(loc)
 		if !ok {
@@ -77,6 +78,9 @@ func TestGetPhasesIncludesHubForestAndArkSite(t *testing.T) {
 		}
 		if phase.SceneType != scenestypes.SceneIsometricPhase {
 			t.Errorf("phase %d scene type = %v; want isometric phase", phaseID, phase.SceneType)
+		}
+		if loc == world.LocationDeepForest && phase.Name != "Deep Forest" {
+			t.Errorf("F2 name = %q; want Deep Forest", phase.Name)
 		}
 		if phase.GoalType != phases.NoGoalType {
 			t.Errorf("phase %d goal = %q; want no goal", phaseID, phase.GoalType)
@@ -126,9 +130,9 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, it := range items {
 		counts[it.ItemType]++
 	}
-	if len(items) != 63 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 ||
+	if len(items) != 64 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 8 ||
 		counts["barrier"] != 1 {
-		t.Errorf("items = %d (%v); want 63 (44 TREE + 11 ROCK + 7 TREE_AREA + 1 barrier)", len(items), counts)
+		t.Errorf("items = %d (%v); want 64 (44 TREE + 11 ROCK + 8 TREE_AREA + 1 barrier)", len(items), counts)
 	}
 
 	spawns := tm.GetSpawnPoints()
@@ -142,10 +146,11 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 		}
 	}
 
-	// The combined map connects areas by walkable paths, so the hub Exits layer
-	// carries no transition objects.
-	if exits := tm.GetExits(); len(exits) != 0 {
-		t.Errorf("hub exits = %+v; want none on combined map", exits)
+	// The combined map connects its areas by walking, so the only exit leads to
+	// the deep forest.
+	if exits := tm.GetExits(); len(exits) != 1 || exits[0].TargetLocation != string(world.LocationDeepForest) ||
+		exits[0].TargetSpawn != "from_forest" || exits[0].Prompt == "" || exits[0].RequiresArkComplete {
+		t.Errorf("hub exits = %+v; want one open deep forest entrance with a prompt", exits)
 	}
 
 	areas := tm.GetCameraAreas()
@@ -186,13 +191,14 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 
 func TestStubMapsLoadWithOwnTilesetsAndReturnRoutes(t *testing.T) {
 	tests := []struct {
-		name     string
-		path     string
-		hubSpawn string
-		phaseID  int
+		name        string
+		path        string
+		arrival     string
+		returnTo    world.Location
+		returnSpawn string
 	}{
-		{name: "forest", path: forestMapPath, hubSpawn: "hub_from_forest", phaseID: world.PhaseForest},
-		{name: "ark_site", path: arkMapPath, hubSpawn: "hub_from_ark_site", phaseID: world.PhaseArkSite},
+		{"deep_forest", deepForestMapPath, "from_forest", world.LocationForest, "forest_from_deep_forest"},
+		{"ark_site", arkMapPath, "from_hub", world.LocationHub, "hub_from_ark_site"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -212,22 +218,13 @@ func TestStubMapsLoadWithOwnTilesetsAndReturnRoutes(t *testing.T) {
 			if _, _, ok := tm.GetPlayerStartPosition(); !ok {
 				t.Error("stub map has no PlayerStart")
 			}
-			if !tm.HasSpawnPoint("from_hub") {
-				t.Error("stub map has no from_hub SpawnPoint")
+			if !tm.HasSpawnPoint(tc.arrival) {
+				t.Errorf("stub map has no %s SpawnPoint", tc.arrival)
 			}
-			var hubExit *tilemap.ExitPoint
-			for i := range tm.GetExits() {
-				ex := tm.GetExits()[i]
-				if world.Location(ex.TargetLocation) == world.LocationHub {
-					hubExit = &ex
-					break
-				}
-			}
-			if hubExit == nil {
-				t.Fatal("stub map has no return exit to hub")
-			}
-			if hubExit.TargetSpawn != tc.hubSpawn {
-				t.Errorf("return exit target_spawn = %q; want %q", hubExit.TargetSpawn, tc.hubSpawn)
+			exits := tm.GetExits()
+			if len(exits) != 1 || exits[0].TargetLocation != string(tc.returnTo) ||
+				exits[0].TargetSpawn != tc.returnSpawn || exits[0].LockedPrompt != "" {
+				t.Errorf("exits = %+v; want one unlocked exit to %s at %s", exits, tc.returnTo, tc.returnSpawn)
 			}
 		})
 	}
@@ -255,133 +252,125 @@ func TestArkSiteMapAuthorsArkLandmark(t *testing.T) {
 	}
 }
 
-func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
-	forest := loadWorldMap(t, forestMapPath)
-	animals := forest.GetAnimals()
-	if len(animals) != 5 {
-		t.Fatalf("forest Animals = %+v; want dog, cow, horse, goat, and wolf markers", animals)
-	}
-	byID := map[string]tilemap.MarkerPoint{}
-	for _, marker := range animals {
-		byID[marker.ID] = marker
-	}
-	dog, ok := byID["dog_0"]
-	if !ok || dog.X != 6400 || dog.Y != 704 {
-		t.Errorf("forest dog marker = %+v ok=%v; want dog_0 at (6400,704)", dog, ok)
-	}
-	wantProps := map[string]string{
-		"body_id":       "dog_0",
-		"animal_type":   "DOG",
-		"behaviour":     "docile",
-		"use":           "companion",
-		"taming_rule":   "automatic",
-		"wander_radius": "96",
-	}
-	for key, want := range wantProps {
-		if got := dog.Properties[key]; got != want {
-			t.Errorf("forest dog property %s = %q; want %q", key, got, want)
+func TestEachWildAnimalLivesOnItsAgreedMap(t *testing.T) {
+	call := func(kind, use, interact string) map[string]string {
+		return map[string]string{
+			"animal_type": kind, "behaviour": "skittish", "use": use, "taming_rule": "call",
+			"call_steps": "call_1,call_2,call_3", "awareness_radius": "320",
+			"interact_radius": interact, "spook_radius": "80",
 		}
 	}
-	cow, ok := byID["cow_0"]
-	if !ok || cow.X != 3600 || cow.Y != 704 {
-		t.Errorf("forest cow marker = %+v ok=%v; want cow_0 at (3600,704)", cow, ok)
-	}
-	wantCow := map[string]string{
-		"body_id":          "cow_0",
-		"animal_type":      "COW",
-		"behaviour":        "skittish",
-		"use":              "mount",
-		"taming_rule":      "call",
-		"call_steps":       "call_1,call_2,call_3",
-		"awareness_radius": "320",
-		"interact_radius":  "200",
-		"spook_radius":     "80",
-		"reset_x":          "3600",
-		"reset_y":          "704",
-	}
-	for key, want := range wantCow {
-		if got := cow.Properties[key]; got != want {
-			t.Errorf("forest cow property %s = %q; want %q", key, got, want)
-		}
-	}
-
-	checks := []struct {
-		id    string
+	type want struct {
 		x, y  int
 		props map[string]string
-	}{
-		{"horse_0", 5000, 1150, map[string]string{
-			"body_id": "horse_0", "animal_type": "HORSE", "behaviour": "skittish", "use": "mount",
-			"taming_rule": "call", "call_steps": "call_1,call_2,call_3", "awareness_radius": "320",
-			"interact_radius": "200", "spook_radius": "80", "reset_x": "5000", "reset_y": "1150",
-		}},
-		{"goat_0", 1400, 1200, map[string]string{
-			"body_id": "goat_0", "animal_type": "GOAT", "behaviour": "skittish", "use": "companion",
-			"taming_rule": "call", "call_steps": "call_1,call_2,call_3", "awareness_radius": "320",
-			"interact_radius": "160", "spook_radius": "80", "reset_x": "1400", "reset_y": "1200",
-		}},
-		{"wolf_0", 6000, 1250, map[string]string{
-			"body_id": "wolf_0", "animal_type": "WOLF", "behaviour": "hostile", "use": "none",
-			"taming_rule": "offer_food", "food_steps": "3", "vision_radius": "160",
-			"calm_hold_frames": "180", "interact_radius": "96",
-		}},
 	}
-	for _, check := range checks {
-		marker, ok := byID[check.id]
-		if !ok || marker.X != check.x || marker.Y != check.y {
-			t.Errorf("forest %s marker = %+v ok=%v; want (%d,%d)", check.id, marker, ok, check.x, check.y)
-			continue
+	tests := []struct {
+		path    string
+		loc     world.Location
+		animals map[string]want
+	}{
+		{hubMapPath, world.LocationForest, map[string]want{
+			"dog_0": {12288, 704, map[string]string{
+				"animal_type": "DOG", "behaviour": "docile", "use": "companion",
+				"taming_rule": "automatic", "wander_radius": "96",
+			}},
+			"cow_0":   {7920, 1560, call("COW", "mount", "200")},
+			"horse_0": {10888, 800, call("HORSE", "mount", "200")},
+			"goat_0":  {11392, 1216, call("GOAT", "companion", "160")},
+		}},
+		{deepForestMapPath, world.LocationDeepForest, map[string]want{
+			"wolf_0": {6000, 1250, map[string]string{
+				"animal_type": "WOLF", "behaviour": "hostile", "use": "none",
+				"taming_rule": "offer_food", "food_steps": "3", "vision_radius": "160",
+				"calm_hold_frames": "180", "interact_radius": "96",
+			}},
+		}},
+		{arkMapPath, world.LocationArkSite, nil},
+	}
+	mapOf := map[string]string{}
+	for _, tt := range tests {
+		tm := loadWorldMap(t, tt.path)
+		markers := tm.GetAnimals()
+		if len(markers) != len(tt.animals) {
+			t.Errorf("%s animals = %+v; want %d", tt.path, markers, len(tt.animals))
 		}
-		for key, want := range check.props {
-			if got := marker.Properties[key]; got != want {
-				t.Errorf("forest %s property %s = %q; want %q", check.id, key, got, want)
+		for _, m := range markers {
+			if other, dup := mapOf[m.ID]; dup {
+				t.Errorf("animal %q is on both %s and %s", m.ID, other, tt.path)
+			}
+			mapOf[m.ID] = tt.path
+			w, ok := tt.animals[m.ID]
+			if !ok || m.X != w.x || m.Y != w.y {
+				t.Errorf("%s %s = (%d,%d); want (%d,%d)", tt.path, m.ID, m.X, m.Y, w.x, w.y)
+				continue
+			}
+			for key, value := range w.props {
+				if got := m.Properties[key]; got != value {
+					t.Errorf("%s property %s = %q; want %q", m.ID, key, got, value)
+				}
+			}
+			if w.props["taming_rule"] == "call" &&
+				(m.Properties["reset_x"] != strconv.Itoa(w.x) || m.Properties["reset_y"] != strconv.Itoa(w.y)) {
+				t.Errorf("%s reset point = (%s,%s); want its marker", m.ID, m.Properties["reset_x"], m.Properties["reset_y"])
+			}
+			if !onFloor(tm, image.Pt(m.X, m.Y)) {
+				t.Errorf("%s is not on a Floor tile", m.ID)
+			}
+			if got := world.LocationAt(tm, m.X, m.Y, world.LocationDeepForest); tt.path == hubMapPath && got != tt.loc {
+				t.Errorf("%s area = %q; want %q", m.ID, got, tt.loc)
 			}
 		}
 	}
 
 	hub := loadWorldMap(t, hubMapPath)
-	hubAnimals := map[string]tilemap.MarkerPoint{}
-	for _, marker := range hub.GetAnimals() {
-		hubAnimals[marker.ID] = marker
-	}
-	if len(hubAnimals) != 3 {
-		t.Errorf("hub Animals = %+v; want combined forest dog, cow, and goat markers", hub.GetAnimals())
-	}
-	if hubDog, ok := hubAnimals["dog_0"]; !ok || hubDog.X != 12288 || hubDog.Y != 704 {
-		t.Errorf("hub dog_0 = %+v ok=%v; want (12288,704)", hubDog, ok)
-	}
-	if hubCow, ok := hubAnimals["cow_0"]; !ok || hubCow.X != 7920 || hubCow.Y != 1560 ||
-		hubCow.Properties["reset_x"] != "7920" || hubCow.Properties["reset_y"] != "1560" {
-		t.Errorf("hub cow_0 = %+v ok=%v; want (7920,1560) with matching reset", hubCow, ok)
-	}
-	var forestHubExit *tilemap.ExitPoint
-	for i := range forest.GetExits() {
-		ex := forest.GetExits()[i]
-		if world.Location(ex.TargetLocation) == world.LocationHub {
-			forestHubExit = &ex
-			break
-		}
-	}
-	if forestHubExit == nil {
-		t.Fatal("forest has no exit to hub")
-	}
-	if forestHubExit.LockedPrompt != "Ride the cow home" {
-		t.Errorf("forest hub exit locked_prompt = %q; want Ride the cow home", forestHubExit.LockedPrompt)
-	}
-	npcs := hub.GetNpcsPositionID()
-	if len(npcs) != 0 {
+	if npcs := hub.GetNpcsPositionID(); len(npcs) != 0 {
 		t.Errorf("hub NPCs = %+v; want none (decorative COW removed)", npcs)
 	}
-	if !hub.HasSpawnPoint("farm_dog") || !hub.HasSpawnPoint("farm_cow") {
-		t.Errorf("hub farm spawn points missing: dog=%v cow=%v",
-			hub.HasSpawnPoint("farm_dog"), hub.HasSpawnPoint("farm_cow"))
+}
+
+// TestDeepForestEntranceIsClear walks a straight line from the goat's clearing
+// to the entrance and checks floor, trees, and other items along the way.
+func TestDeepForestEntranceIsClear(t *testing.T) {
+	hub := loadWorldMap(t, hubMapPath)
+	exits := hub.GetExits()
+	if len(exits) != 1 {
+		t.Fatalf("hub exits = %d; want 1", len(exits))
+	}
+	exit := exits[0]
+	sx, sy, ok := hub.GetSpawnPointPosition("forest_from_deep_forest")
+	if !ok {
+		t.Fatal("hub has no forest_from_deep_forest spawn")
+	}
+	if got := world.LocationAt(hub, sx, sy, ""); got != world.LocationForest {
+		t.Errorf("return spot area = %q; want forest", got)
+	}
+	if gap := exit.X - exit.Width/2 - sx; gap <= 0 || gap > 2*hub.Tilewidth {
+		t.Errorf("return spot is %d px before the entrance; want it beside it", gap)
+	}
+	const goatX, halfLane = 11392, 128
+	if exit.X <= goatX {
+		t.Errorf("entrance x = %d; want it east of the goat", exit.X)
+	}
+	lane := image.Rect(goatX, exit.Y-halfLane, exit.X, exit.Y+halfLane)
+	for x := lane.Min.X; x <= lane.Max.X; x += 32 {
+		for _, y := range []int{lane.Min.Y, lane.Max.Y - 1} {
+			if !onFloor(hub, image.Pt(x, y)) {
+				t.Fatalf("lane point (%d,%d) is not on a Floor tile", x, y)
+			}
+		}
+	}
+	for _, item := range hub.GetItemsPositionID() {
+		r := image.Rect(item.X, item.Y, item.X+max(item.Width, 1), item.Y+max(item.Height, 1))
+		if r.Overlaps(lane) {
+			t.Errorf("%s at %v blocks the lane %v", item.ItemType, r, lane)
+		}
 	}
 }
 
 func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 	byID := phasesByID(t)
 	maps := map[int]*tilemap.Tilemap{}
-	for _, id := range []int{world.PhaseHub, world.PhaseForest, world.PhaseArkSite} {
+	for _, id := range []int{world.PhaseHub, world.PhaseDeepForest, world.PhaseArkSite} {
 		phase, ok := byID[id]
 		if !ok {
 			t.Fatalf("phase %d missing", id)
@@ -389,13 +378,10 @@ func TestAllMapExitsResolveOnTargetMaps(t *testing.T) {
 		maps[id] = loadWorldMap(t, phase.TilemapPath)
 	}
 
-	for _, phaseID := range []int{world.PhaseHub, world.PhaseForest, world.PhaseArkSite} {
+	for _, phaseID := range []int{world.PhaseHub, world.PhaseDeepForest, world.PhaseArkSite} {
 		source := maps[phaseID]
 		exits := source.GetExits()
 		if len(exits) == 0 {
-			if phaseID == world.PhaseHub {
-				continue
-			}
 			t.Errorf("phase %d map has no Exits", phaseID)
 			continue
 		}
@@ -526,15 +512,10 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			anchors = append(anchors, anchor{"npc spawn " + m.ID, m.X, m.Y})
 			checkFloorPoint(t, "hub", hub, "npc spawn "+m.ID, m.X, m.Y)
 		}
-		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow", "forest_from_hub", "ark_from_hub"} {
+		for _, want := range []string{"hub_from_forest", "hub_from_ark_site", "farm_dog", "farm_cow", "forest_from_hub", "ark_from_hub", "forest_from_deep_forest"} {
 			if _, ok := spawnBy[want]; !ok {
 				t.Errorf("hub missing required spawn %q", want)
 			}
-		}
-
-		// Combined map: areas connect by walking, so no exit objects are authored.
-		if exits := hub.GetExits(); len(exits) != 0 {
-			t.Errorf("hub exits = %+v; want none on combined map", exits)
 		}
 
 		landmarks := hub.GetLandmarks()
@@ -559,21 +540,27 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 		for _, item := range hub.GetItemsPositionID() {
 			counts[item.ItemType]++
 		}
-		if counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 {
-			t.Errorf("hub harvestable items = %v; want 44 TREE + 11 ROCK + 7 TREE_AREA", counts)
+		if counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 8 {
+			t.Errorf("hub harvestable items = %v; want 44 TREE + 11 ROCK + 8 TREE_AREA", counts)
+		}
+		for _, ex := range hub.GetExits() {
+			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
+		}
+		for _, marker := range hub.GetAnimals() {
+			anchors = append(anchors, anchor{"animal " + marker.ID, marker.X, marker.Y})
 		}
 		checkAnchors(t, "hub", hub, anchors)
 	}
 
-	forest := loadWorldMap(t, forestMapPath)
+	deepForest := loadWorldMap(t, deepForestMapPath)
 	{
 		var anchors []anchor
-		if x, y, ok := forest.GetPlayerStartPosition(); !ok {
-			t.Error("forest has no PlayerStart")
+		if x, y, ok := deepForest.GetPlayerStartPosition(); !ok {
+			t.Error("deep forest has no PlayerStart")
 		} else {
 			anchors = append(anchors, anchor{"PlayerStart", x, y})
 		}
-		spawns := forest.GetSpawnPoints()
+		spawns := deepForest.GetSpawnPoints()
 		spawnNames := make([]string, 0, len(spawns))
 		spawnBy := map[string]tilemap.SpawnPoint{}
 		for _, sp := range spawns {
@@ -581,55 +568,20 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 			spawnBy[sp.Name] = sp
 			anchors = append(anchors, anchor{"spawn " + sp.Name, sp.X, sp.Y})
 		}
-		checkUnique(t, "forest", "spawn", spawnNames)
-		if got := forest.GetNpcSpawnPoints(); len(got) != 0 {
-			t.Errorf("forest NpcSpawns markers = %d; want none", len(got))
+		checkUnique(t, "deep forest", "spawn", spawnNames)
+		if got := deepForest.GetNpcSpawnPoints(); len(got) != 0 {
+			t.Errorf("deep forest NpcSpawns markers = %d; want none", len(got))
 		}
-		if _, ok := spawnBy["from_hub"]; !ok {
-			t.Error("forest missing required spawn from_hub")
+		if _, ok := spawnBy["from_forest"]; !ok {
+			t.Error("deep forest missing required spawn from_forest")
 		}
-
-		exits := forest.GetExits()
-		exitIDs := make([]string, 0, len(exits))
-		hubExitFound := false
-		for _, ex := range exits {
-			exitIDs = append(exitIDs, ex.ID)
+		for _, ex := range deepForest.GetExits() {
 			anchors = append(anchors, anchor{"exit " + ex.ID, ex.X, ex.Y})
-			if world.Location(ex.TargetLocation) == world.LocationHub {
-				hubExitFound = true
-				if ex.TargetSpawn != "hub_from_forest" ||
-					ex.LockedPrompt != "Ride the cow home" {
-					t.Errorf("forest hub exit = %+v; want hub_from_forest and prompt Ride the cow home", ex)
-				}
-			}
 		}
-		checkUnique(t, "forest", "exit", exitIDs)
-		if !hubExitFound {
-			t.Error("forest missing return exit to hub")
-		}
-
-		animals := forest.GetAnimals()
-		animalIDs := make([]string, 0, len(animals))
-		animalByID := map[string]tilemap.MarkerPoint{}
-		for _, marker := range animals {
-			animalIDs = append(animalIDs, marker.ID)
-			animalByID[marker.ID] = marker
+		for _, marker := range deepForest.GetAnimals() {
 			anchors = append(anchors, anchor{"animal " + marker.ID, marker.X, marker.Y})
 		}
-		checkUnique(t, "forest", "animal", animalIDs)
-		if dog, ok := animalByID[world.DogCompanionID]; !ok {
-			t.Error("forest missing dog_0 animal marker")
-		} else if dog.X != 6400 || dog.Y != 704 {
-			t.Errorf("forest dog_0 = (%d,%d); want (6400,704)", dog.X, dog.Y)
-		}
-		if cow, ok := animalByID[world.CowMountID]; !ok {
-			t.Error("forest missing cow_0 animal marker")
-		} else if cow.X != 3600 || cow.Y != 704 ||
-			cow.Properties["reset_x"] != "3600" || cow.Properties["reset_y"] != "704" {
-			t.Errorf("forest cow_0 = (%d,%d,%v); want (3600,704) with matching reset",
-				cow.X, cow.Y, cow.Properties)
-		}
-		checkAnchors(t, "forest", forest, anchors)
+		checkAnchors(t, "deep forest", deepForest, anchors)
 	}
 
 	ark := loadWorldMap(t, arkMapPath)

@@ -16,17 +16,19 @@ type Location string
 const (
 	// LocationHub is the farm hub.
 	LocationHub Location = "hub"
-	// LocationForest is the forest stub location.
+	// LocationForest is the first forest, an area of the farm map.
 	LocationForest Location = "forest"
+	// LocationDeepForest is the separate map with harder animals.
+	LocationDeepForest Location = "deep_forest"
 	// LocationArkSite is the ark construction site stub location.
 	LocationArkSite Location = "ark_site"
 )
 
-// Phase IDs backing each world location.
+// Phase IDs backing the world locations. The first forest shares the farm map.
 const (
-	PhaseHub     = 3
-	PhaseForest  = 4
-	PhaseArkSite = 5
+	PhaseHub        = 3
+	PhaseDeepForest = 4
+	PhaseArkSite    = 5
 )
 
 // CompanionKind identifies the active companion slot content.
@@ -368,17 +370,10 @@ func (s *Session) DogTutorialComplete() bool {
 }
 
 // WildAnimalUnlocked reports whether a wild animal of the species appears at
-// the location. Forest animals other than the dog wait for the dog tutorial.
+// the location. First forest animals other than the dog wait for the dog
+// tutorial.
 func (s *Session) WildAnimalUnlocked(species animals.SpeciesID, loc Location) bool {
 	return species == animals.SpeciesDog || loc != LocationForest || s.DogTutorialComplete()
-}
-
-// CowReturnRequiresMount reports whether the cow was captured but has not
-// been brought home yet and is not currently being ridden. The forest exit to
-// the farm stays locked until Noah mounts the captured cow.
-func (s *Session) CowReturnRequiresMount() bool {
-	record, ok := s.AnimalRecord(CowMountID)
-	return ok && record.Captured && record.Use == animals.UseMount && !record.Active && !record.Homed
 }
 
 // ResetAnimalCapture removes one captured animal record and its saved taming
@@ -603,10 +598,10 @@ func (s *Session) SetSelectedThrowItem(item ThrowItem) bool {
 // PhaseIDForLocation maps a location to its phase ID.
 func PhaseIDForLocation(loc Location) (int, bool) {
 	switch loc {
-	case LocationHub:
+	case LocationHub, LocationForest:
 		return PhaseHub, true
-	case LocationForest:
-		return PhaseForest, true
+	case LocationDeepForest:
+		return PhaseDeepForest, true
 	case LocationArkSite:
 		return PhaseArkSite, true
 	default:
@@ -614,13 +609,14 @@ func PhaseIDForLocation(loc Location) (int, bool) {
 	}
 }
 
-// LocationForPhaseID maps a phase ID back to its location.
+// LocationForPhaseID maps a phase ID to its main location. The farm map resolves
+// to the hub; LocationAt finds the exact area on it.
 func LocationForPhaseID(id int) (Location, bool) {
 	switch id {
 	case PhaseHub:
 		return LocationHub, true
-	case PhaseForest:
-		return LocationForest, true
+	case PhaseDeepForest:
+		return LocationDeepForest, true
 	case PhaseArkSite:
 		return LocationArkSite, true
 	default:

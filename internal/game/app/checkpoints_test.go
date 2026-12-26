@@ -224,6 +224,7 @@ func TestParseCheckpointsRejectsBadData(t *testing.T) {
 		{"missing name", `[{"id":"a","map":"farm"}]`, "missing name"},
 		{"duplicate id", `[{"id":"a","name":"A","map":"farm"},{"id":"a","name":"B","map":"farm"}]`, `"a": duplicate id`},
 		{"unknown map", `[{"id":"a","name":"A","map":"moon"}]`, `unknown map "moon"`},
+		{"first forest is not a map", `[{"id":"a","name":"A","map":"forest"}]`, `unknown map "forest"`},
 		{"short offset", `[{"id":"a","name":"A","map":"farm","near":"dog_0","offset":[1]}]`, "offset must be"},
 		{"offset without near", `[{"id":"a","name":"A","map":"farm","offset":[1,2]}]`, "offset needs near"},
 	}
@@ -253,12 +254,12 @@ func TestCheckpointValidation(t *testing.T) {
 		want string // empty = valid
 	}{
 		{"unknown farm animal", checkpoint{Map: "farm", AtFarm: []string{"cat_0"}}, `unknown animal "cat_0"`},
-		{"unknown active animal", checkpoint{Map: "forest", Active: "cat_0"}, `unknown animal "cat_0"`},
+		{"unknown active animal", checkpoint{Map: "deep_forest", Active: "cat_0"}, `unknown animal "cat_0"`},
 		{"duplicate farm animal", checkpoint{Map: "farm", AtFarm: []string{"dog_0", "dog_0"}}, "listed twice"},
-		{"near missing from map", checkpoint{Map: "farm", Near: "horse_0"}, `near "horse_0"`},
+		{"near missing from map", checkpoint{Map: "farm", Near: "wolf_0"}, `near "wolf_0"`},
 		{"cow before the dog is home", checkpoint{Map: "farm", Near: "cow_0", Offset: []int{-400, 0}}, "does not appear"},
 		{"active animal in the farm area", checkpoint{Map: "farm", Active: "dog_0"}, "sends it home"},
-		{"active animal without a use", checkpoint{Map: "forest", Active: "wolf_0"}, "cannot follow"},
+		{"active animal without a use", checkpoint{Map: "deep_forest", Active: "wolf_0"}, "cannot follow"},
 		{"off the floor", checkpoint{Map: "farm", Near: "dog_0", Offset: []int{0, -5000}}, "outside the floor"},
 		{"inside the barrier", checkpoint{Map: "farm", Near: "barrier_forest_0", Offset: []int{64, 64}}, "inside obstacle"},
 		{"companion inside a tree patch", checkpoint{

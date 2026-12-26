@@ -38,8 +38,8 @@ func GetPhases() []phases.Phase {
 		{
 			Genre:       phaseskit.GenreIsometric,
 			SceneType:   gamescenephases.SceneTypeForGenre(phaseskit.GenreIsometric),
-			ID:          world.PhaseForest,
-			Name:        "Forest",
+			ID:          world.PhaseDeepForest,
+			Name:        "Deep Forest",
 			TilemapPath: "assets/tilemap/noah-forest/noah-forest.tmj",
 			GoalType:    phases.NoGoalType,
 		},

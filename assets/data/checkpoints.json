@@ -5,5 +5,5 @@
   { "id": "cow", "name": "Cow", "map": "farm", "near": "cow_0", "offset": [-400, 0], "at_farm": ["dog_0"] },
   { "id": "goat", "name": "Goat", "map": "farm", "near": "goat_0", "offset": [-400, 0], "at_farm": ["dog_0", "cow_0"] },
   { "id": "after_goat", "name": "After goat", "map": "farm", "near": "barrier_forest_0", "offset": [-200, 60], "at_farm": ["dog_0", "cow_0"], "active": "goat_0" },
-  { "id": "wolf", "name": "Wolf", "map": "forest", "near": "wolf_0", "offset": [-400, 0], "at_farm": ["dog_0", "cow_0", "goat_0"] }
+  { "id": "wolf", "name": "Wolf", "map": "deep_forest", "near": "wolf_0", "offset": [-400, 0], "at_farm": ["dog_0", "cow_0", "goat_0"] }
 ]

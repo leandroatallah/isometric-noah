@@ -341,15 +341,6 @@ func initSceneActors(
 				ts.PhysicsSpace().AddBody(exit)
 				continue
 			}
-			if session != nil &&
-				spec.TargetLocation == string(world.LocationHub) &&
-				session.CurrentLocation() == world.LocationForest {
-				exit := world.NewGatedExit(spec, IsoConfig, router.Travel, func() bool {
-					return !session.CowReturnRequiresMount()
-				})
-				ts.PhysicsSpace().AddBody(exit)
-				continue
-			}
 			exit := world.NewExit(spec, IsoConfig, router.Travel)
 			ts.PhysicsSpace().AddBody(exit)
 		}

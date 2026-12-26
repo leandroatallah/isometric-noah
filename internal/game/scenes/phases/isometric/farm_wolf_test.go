@@ -33,8 +33,8 @@ func TestCapturedWolfLivesCalmlyAtTheFarm(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(oldOutput) })
 
 	session := world.NewSession()
-	session.SetCurrentLocation(world.LocationForest)
-	if !session.CaptureAnimal("wolf_0", animals.UseNone, string(world.LocationForest)) {
+	session.SetCurrentLocation(world.LocationDeepForest)
+	if !session.CaptureAnimal("wolf_0", animals.UseNone, string(world.LocationDeepForest)) {
 		t.Fatal("CaptureAnimal wolf_0 = false")
 	}
 	if err := pm.SetCurrentPhase(world.PhaseHub); err != nil {
@@ -88,21 +88,15 @@ func TestCapturedWolfLivesCalmlyAtTheFarm(t *testing.T) {
 	}
 }
 
-func TestForestWolfSpawnIsNotStuck(t *testing.T) {
+func TestDeepForestWolfSpawnIsNotStuck(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
 	ctx.DialogueManager = &mocks.MockDialogueManager{}
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
 	session := world.NewSession()
-	if !session.CaptureAnimal(world.DogCompanionID, animals.UseCompanion, string(world.LocationHub)) ||
-		!session.ActivateAnimal(world.DogCompanionID, string(world.LocationHub)) {
-		t.Fatal("could not finish the dog tutorial")
-	}
-	session.HomeAtFarm()
-	session.SetCurrentLocation(world.LocationForest)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
+	if err := pm.SetCurrentPhase(world.PhaseDeepForest); err != nil {
+		t.Fatalf("SetCurrentPhase(deep forest): %v", err)
 	}
 	scene := NewIsometricPhaseSceneWithSession(ctx, session)
 	scene.OnStart()

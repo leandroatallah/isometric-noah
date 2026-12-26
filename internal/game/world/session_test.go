@@ -99,7 +99,7 @@ func TestPhaseLocationMappings(t *testing.T) {
 		phase int
 	}{
 		{LocationHub, PhaseHub},
-		{LocationForest, PhaseForest},
+		{LocationDeepForest, PhaseDeepForest},
 		{LocationArkSite, PhaseArkSite},
 	}
 	for _, tc := range locations {
@@ -111,6 +111,11 @@ func TestPhaseLocationMappings(t *testing.T) {
 		if !ok || gotLoc != tc.loc {
 			t.Errorf("LocationForPhaseID(%d) = (%q,%v); want (%q,true)", tc.phase, gotLoc, ok, tc.loc)
 		}
+	}
+
+	// The first forest is an area of the farm map.
+	if id, ok := PhaseIDForLocation(LocationForest); !ok || id != PhaseHub {
+		t.Errorf("PhaseIDForLocation(forest) = (%d,%v); want (%d,true)", id, ok, PhaseHub)
 	}
 
 	if _, ok := PhaseIDForLocation(Location("unknown")); ok {

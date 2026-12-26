@@ -58,10 +58,7 @@ func advanceSceneUntilCowStressed(t *testing.T, scene *Scene, cow *gamenpcs.Wild
 }
 
 func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm
 	session := world.NewSession()
@@ -69,7 +66,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 
 	cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
@@ -80,11 +77,11 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if cow.ID() != "cow_0" {
 		t.Errorf("cow ID = %q; want cow_0", cow.ID())
 	}
-	if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
-		t.Errorf("cow spawn = (%d,%d); want (3600,704)", x, y)
+	if x, y := cow.GetPositionMin(); x != 7920 || y != 1560 {
+		t.Errorf("cow spawn = (%d,%d); want (7920,1560)", x, y)
 	}
-	if x, y := cow.ResetPoint(); x != 3600 || y != 704 {
-		t.Errorf("cow reset = (%d,%d); want (3600,704)", x, y)
+	if x, y := cow.ResetPoint(); x != 7920 || y != 1560 {
+		t.Errorf("cow reset = (%d,%d); want (7920,1560)", x, y)
 	}
 	a := cow.Animal()
 	if a.Behaviour() != animals.BehaviourSkittish || a.Use() != animals.UseMount || a.Name() != "cow" {
@@ -172,7 +169,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 		cmds.Call = false
 		if step < 3 {
 			advanceSceneUntilCowStressed(t, scene, cow)
-			if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
+			if x, y := cow.GetPositionMin(); x != 7920 || y != 1560 {
 				t.Errorf("cow position after return (call %d) = (%d,%d); want reset point", step, x, y)
 			}
 		}
@@ -256,7 +253,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	scene.DrawOver(ebiten.NewImage(320, 224))
 
 	// Re-entering the forest restores the captured cow calm and complete.
-	reentry := NewIsometricPhaseSceneWithSession(ctx, session)
+	reentry := newFirstForestScene(t, ctx, session)
 	reentry.OnStart()
 	reentryCows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
 	if len(reentryCows) != 1 {
@@ -269,22 +266,19 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if got, want := restored.Animal().StatusLabel(), "Captured"; got != want {
 		t.Errorf("re-entry cow label = %q; want %q", got, want)
 	}
-	if x, y := restored.GetPositionMin(); x != 3600 || y != 704 {
+	if x, y := restored.GetPositionMin(); x != 7920 || y != 1560 {
 		t.Errorf("re-entry cow position = (%d,%d); want reset point", x, y)
 	}
 }
 
 func TestForestCowPartialProgressPersistsAcrossScenes(t *testing.T) {
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	session := world.NewSession()
 	completeDogTutorialForTest(t, session)
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
-	first := NewIsometricPhaseSceneWithSession(ctx, session)
+	first := newFirstForestScene(t, ctx, session)
 	first.OnStart()
 	cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
 	if len(cows) != 1 {
@@ -311,7 +305,7 @@ func TestForestCowPartialProgressPersistsAcrossScenes(t *testing.T) {
 		t.Fatalf("saved progress = %d; want 1", got)
 	}
 
-	second := NewIsometricPhaseSceneWithSession(ctx, session)
+	second := newFirstForestScene(t, ctx, session)
 	second.OnStart()
 	secondCows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
 	if len(secondCows) != 1 {

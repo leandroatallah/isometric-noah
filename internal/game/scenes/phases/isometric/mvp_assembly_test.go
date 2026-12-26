@@ -102,16 +102,13 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, _, pm := newSessionTestContext(t)
-			if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-				t.Fatalf("SetCurrentPhase(forest): %v", err)
-			}
+			ctx, _, _ := newSessionTestContext(t)
 			cmds := input.PlayerCommands{}
 			installCommands(t, &cmds)
 			session := world.NewSession()
 			tt.seed(t, session)
 
-			scene := NewIsometricPhaseSceneWithSession(ctx, session)
+			scene := newFirstForestScene(t, ctx, session)
 			scene.OnStart()
 
 			cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
@@ -130,7 +127,7 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 				if player == nil {
 					t.Fatal("scene player is nil")
 				}
-				placePlayerFoot(player, 3600, 704)
+				placePlayerFoot(player, 7920, 1560)
 				if err := scene.Update(); err != nil {
 					t.Fatalf("Update at gated cow area: %v", err)
 				}
@@ -161,8 +158,8 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 			if cow.ID() != world.CowMountID {
 				t.Errorf("cow ID = %q; want %q", cow.ID(), world.CowMountID)
 			}
-			if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
-				t.Errorf("cow spawn = (%d,%d); want (3600,704)", x, y)
+			if x, y := cow.GetPositionMin(); x != 7920 || y != 1560 {
+				t.Errorf("cow spawn = (%d,%d); want (7920,1560)", x, y)
 			}
 			if cow.Animal().Lifecycle() != animals.LifecycleWild {
 				t.Errorf("cow lifecycle = %q; want wild", cow.Animal().Lifecycle())
@@ -175,7 +172,7 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 			}
 
 			// Re-entering the forest restores the same single cow, no duplicate.
-			reentry := NewIsometricPhaseSceneWithSession(ctx, session)
+			reentry := newFirstForestScene(t, ctx, session)
 			reentry.OnStart()
 			if got := len(bodiesOf[*gamenpcs.WildCowNPC](ctx)); got != 1 {
 				t.Errorf("re-entry forest cows = %d; want 1", got)
@@ -184,8 +181,17 @@ func TestForestCowHiddenUntilDogTutorialComplete(t *testing.T) {
 	}
 }
 
+// walkIntoFarm moves Noah through the gate between the first forest and the farm.
+func walkIntoFarm(t *testing.T, scene *Scene) {
+	t.Helper()
+	placePlayerFoot(scene.Player(), 7936, 2070)
+	if err := scene.Update(); err != nil {
+		t.Fatalf("Update farm gate crossing: %v", err)
+	}
+}
+
 func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
-	ctx, navigator, pm := newSessionTestContext(t)
+	ctx, _, pm := newSessionTestContext(t)
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm
 	cmds := input.PlayerCommands{}
@@ -200,18 +206,8 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if got := len(bodiesOf[*gamenpcs.FarmAnimalNPC](ctx)); got != 0 {
 		t.Fatalf("fresh hub farm roster = %d; want 0", got)
 	}
-	findExit := func(target world.Location) *world.Exit {
-		t.Helper()
-		for _, exit := range bodiesOf[*world.Exit](ctx) {
-			if exit.TargetLocation() == target {
-				return exit
-			}
-		}
-		t.Fatalf("scene has no exit to %q", target)
-		return nil
-	}
-	if got := len(bodiesOf[*world.Exit](ctx)); got != 0 {
-		t.Fatalf("fresh combined hub exits = %d; want 0", got)
+	if got := len(bodiesOf[*world.Exit](ctx)); got != 1 {
+		t.Fatalf("fresh combined hub exits = %d; want only the deep forest", got)
 	}
 	if got := len(bodiesOf[*gameark.Site](ctx)); got != 1 {
 		t.Fatalf("fresh combined hub ark sites = %d; want 1", got)
@@ -224,13 +220,9 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if _, ok := session.ArkProgress().Deposit(session.Materials); !ok {
 		t.Fatal("Ark Deposit = false; want complete")
 	}
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
-	session.SetPendingSpawn("from_hub")
 
 	// First forest visit: dog only, cow gated.
-	forest := NewIsometricPhaseSceneWithSession(ctx, session)
+	forest := newFirstForestScene(t, ctx, session)
 	forest.OnStart()
 	if got := len(bodiesOf[*gamenpcs.WildDogNPC](ctx)); got != 1 {
 		t.Fatalf("fresh forest wild dogs = %d; want 1", got)
@@ -271,26 +263,9 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if err := forest.Update(); err != nil {
 		t.Fatalf("Update dog activation release: %v", err)
 	}
-	forestHubExit := findExit(world.LocationHub)
-	if forestHubExit.Locked() {
-		t.Fatal("forest hub exit locked before any cow capture")
-	}
-	placePlayerOnExit(player, forestHubExit)
-	cmds.Interact = true
-	if err := forest.Update(); err != nil {
-		t.Fatalf("Update forest hub exit: %v", err)
-	}
-	if navigator.calls != 1 || pm.CurrentPhase != world.PhaseHub ||
-		session.CurrentLocation() != world.LocationHub ||
-		session.PendingSpawn() != "hub_from_forest" {
-		t.Fatalf("forest return route state: calls=%d phase=%d loc=%q spawn=%q",
-			navigator.calls, pm.CurrentPhase, session.CurrentLocation(), session.PendingSpawn())
-	}
-	cmds.Interact = false
-
-	// Dog joins farm roster; second forest visit exposes the cow.
-	hub3 := NewIsometricPhaseSceneWithSession(ctx, session)
-	hub3.OnStart()
+	// The dog joins the farm roster when Noah walks into the farm area; the
+	// second forest visit exposes the cow.
+	walkIntoFarm(t, forest)
 	if !session.DogTutorialComplete() {
 		t.Fatal("DogTutorialComplete() false after returning activated dog to farm")
 	}
@@ -298,11 +273,7 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if len(roster) != 1 || roster[0].ID() != world.DogCompanionID {
 		t.Fatalf("hub roster after dog return = %+v; want dog_0", roster)
 	}
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest reentry): %v", err)
-	}
-	session.SetPendingSpawn("from_hub")
-	forest2 := NewIsometricPhaseSceneWithSession(ctx, session)
+	forest2 := newFirstForestScene(t, ctx, session)
 	forest2.OnStart()
 	cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
 	if len(cows) != 1 || cows[0].ID() != world.CowMountID {
@@ -312,14 +283,14 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 		t.Errorf("forest reentry wild dogs = %d; want 0 (homed)", got)
 	}
 
-	// Capture and mount the cow, then verify the exit unlocks and returns home.
+	// Capture and mount the cow, then ride it home.
 	if !session.CaptureAnimal(world.CowMountID, animals.UseMount, string(world.LocationForest)) {
 		t.Fatal("CaptureAnimal cow_0 = false")
 	}
 	if !session.ActivateAnimal(world.CowMountID, string(world.LocationForest)) {
 		t.Fatal("ActivateAnimal cow_0 = false")
 	}
-	forest3 := NewIsometricPhaseSceneWithSession(ctx, session)
+	forest3 := newFirstForestScene(t, ctx, session)
 	forest3.OnStart()
 	player3 := forest3.Player()
 	if !playerMounted(player3) {
@@ -328,26 +299,9 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 	if got := len(bodiesOf[*gamenpcs.WildCowNPC](ctx)); got != 0 {
 		t.Errorf("active cow marker still spawned: %d; want 0", got)
 	}
-	forestHubExit = findExit(world.LocationHub)
-	if forestHubExit.Locked() {
-		t.Fatal("forest hub exit locked while mounted on cow")
-	}
-	placePlayerOnExit(player3, forestHubExit)
-	cmds.Interact = true
-	if err := forest3.Update(); err != nil {
-		t.Fatalf("Update mounted hub exit: %v", err)
-	}
-	if navigator.calls != 2 || pm.CurrentPhase != world.PhaseHub ||
-		session.CurrentLocation() != world.LocationHub ||
-		session.PendingSpawn() != "hub_from_forest" {
-		t.Fatalf("mounted route state: calls=%d phase=%d loc=%q spawn=%q",
-			navigator.calls, pm.CurrentPhase, session.CurrentLocation(), session.PendingSpawn())
-	}
-	cmds.Interact = false
 
 	dialogueBeforeHome := dm.ShowMessagesCalls
-	hub4 := NewIsometricPhaseSceneWithSession(ctx, session)
-	hub4.OnStart()
+	walkIntoFarm(t, forest3)
 	if dm.ShowMessagesCalls != dialogueBeforeHome+1 {
 		t.Errorf("homecoming dialogue calls delta = %d; want 1",
 			dm.ShowMessagesCalls-dialogueBeforeHome)
@@ -357,13 +311,13 @@ func TestMVPAssembledHubForestArkAndFarmFlow(t *testing.T) {
 		dm.LastLines[1] != cowHomecomingDialogueBody {
 		t.Errorf("homecoming dialogue = %+v; want cow homecoming", dm.LastLines)
 	}
-	if msg, ok := hub4.runtime.tutorialBanner(); !ok || msg != cowHomecomingBanner {
+	if msg, ok := forest3.runtime.tutorialBanner(); !ok || msg != cowHomecomingBanner {
 		t.Errorf("homecoming banner = (%q,%v); want %q", msg, ok, cowHomecomingBanner)
 	}
 	if session.ActiveAnimalID() != "" || session.Companion().Kind != world.CompanionNone ||
-		playerMounted(hub4.Player()) {
+		playerMounted(forest3.Player()) {
 		t.Errorf("hub arrival did not clear active/mount: id=%q companion=%+v mounted=%v",
-			session.ActiveAnimalID(), session.Companion(), playerMounted(hub4.Player()))
+			session.ActiveAnimalID(), session.Companion(), playerMounted(forest3.Player()))
 	}
 	roster = bodiesOf[*gamenpcs.FarmAnimalNPC](ctx)
 	seen := map[string]int{}

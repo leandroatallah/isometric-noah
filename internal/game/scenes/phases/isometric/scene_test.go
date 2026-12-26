@@ -130,8 +130,8 @@ func TestForestTreeAreaSpawnsTreesInsideRect(t *testing.T) {
 func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	tm := loadDemoTilemap(t)
 	positions := tm.GetItemsPositionID()
-	if len(positions) != 63 {
-		t.Fatalf("items = %d; want 62 resource nodes and 1 barrier", len(positions))
+	if len(positions) != 64 {
+		t.Fatalf("items = %d; want 63 resource nodes and 1 barrier", len(positions))
 	}
 	counts := map[string]int{}
 	for _, p := range positions {
@@ -143,8 +143,8 @@ func TestDemoTilemapSpawnsResourceNodes(t *testing.T) {
 	if counts["ROCK"] != 11 {
 		t.Errorf("rocks = %d; want 11", counts["ROCK"])
 	}
-	if counts["TREE_AREA"] != 7 {
-		t.Errorf("tree areas = %d; want 7", counts["TREE_AREA"])
+	if counts["TREE_AREA"] != 8 {
+		t.Errorf("tree areas = %d; want 8", counts["TREE_AREA"])
 	}
 }
 

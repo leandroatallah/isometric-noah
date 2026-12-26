@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	"github.com/boilerplate/ebiten-template/internal/engine/mocks"
@@ -29,6 +30,17 @@ func (f overrideFS) Open(name string) (fs.File, error) {
 		return fstest.MapFS{name: &fstest.MapFile{Data: data}}.Open(name)
 	}
 	return f.base.Open(name)
+}
+
+// newFirstForestScene builds a farm map scene with Noah starting in the first
+// forest area, away from every animal.
+func newFirstForestScene(t *testing.T, ctx *app.AppContext, session *world.Session) *Scene {
+	t.Helper()
+	if err := ctx.PhaseManager.SetCurrentPhase(world.PhaseHub); err != nil {
+		t.Fatalf("SetCurrentPhase(hub): %v", err)
+	}
+	session.SetPendingStart(7400, 800)
+	return NewIsometricPhaseSceneWithSession(ctx, session)
 }
 
 func playerFoot(p isometricphasescene.Player) (int, int) {
@@ -76,15 +88,12 @@ func installCommands(t *testing.T, cmds *input.PlayerCommands) {
 }
 
 func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	session := world.NewSession()
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 
 	if got := session.Companion(); got.Kind != world.CompanionNone || got.AnimalID != "" {
@@ -104,8 +113,8 @@ func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
 	if dog.ID() != world.DogCompanionID {
 		t.Errorf("wild dog ID = %q; want %q", dog.ID(), world.DogCompanionID)
 	}
-	if x, y := dog.GetPositionMin(); x != 6400 || y != 704 {
-		t.Errorf("wild dog spawn = (%d,%d); want authored (6400,704)", x, y)
+	if x, y := dog.GetPositionMin(); x != 12288 || y != 704 {
+		t.Errorf("wild dog spawn = (%d,%d); want authored (12288,704)", x, y)
 	}
 	if got := dog.WanderRadius(); got != 96 {
 		t.Errorf("wild dog radius = %v; want 96", got)
@@ -282,20 +291,17 @@ func TestForestTutorialDogCaptureActivationAndFollow(t *testing.T) {
 
 func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
 	session := world.NewSession()
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
 	// Fresh re-entry before capture restores a fresh wild docile dog.
-	first := NewIsometricPhaseSceneWithSession(ctx, session)
+	first := newFirstForestScene(t, ctx, session)
 	first.OnStart()
 	if wilds := bodiesOf[*gamenpcs.WildDogNPC](ctx); len(wilds) != 1 {
 		t.Fatalf("first forest wild dogs = %d; want 1", len(wilds))
 	}
-	second := NewIsometricPhaseSceneWithSession(ctx, session)
+	second := newFirstForestScene(t, ctx, session)
 	second.OnStart()
 	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
 		t.Fatalf("fresh reentry companion dogs = %d; want 0", len(dogs))
@@ -310,8 +316,8 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 	if got := secondWild[0].Animal().StatusLabel(); got != "Docile" {
 		t.Errorf("fresh reentry status = %q; want Docile", got)
 	}
-	if x, y := secondWild[0].GetPositionMin(); x != 6400 || y != 704 {
-		t.Errorf("fresh reentry dog position = (%d,%d); want map spot (6400,704)", x, y)
+	if x, y := secondWild[0].GetPositionMin(); x != 12288 || y != 704 {
+		t.Errorf("fresh reentry dog position = (%d,%d); want map spot (12288,704)", x, y)
 	}
 
 	// Captured-but-unactivated re-entry restores the captured dog at the map spot.
@@ -319,7 +325,7 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 	if !session.CaptureAnimal(world.DogCompanionID, animals.UseCompanion, string(world.LocationForest)) {
 		t.Fatal("setup session capture dog_0 failed")
 	}
-	third := NewIsometricPhaseSceneWithSession(ctx, session)
+	third := newFirstForestScene(t, ctx, session)
 	third.OnStart()
 	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
 		t.Fatalf("captured reentry companion dogs = %d; want 0 before activation", len(dogs))
@@ -338,8 +344,8 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 	if got := restored.Animal().StatusLabel(); got != "Captured (Docile)" {
 		t.Errorf("restored status = %q; want Captured (Docile)", got)
 	}
-	if x, y := restored.GetPositionMin(); x != 6400 || y != 704 {
-		t.Errorf("restored dog position = (%d,%d); want map spot (6400,704)", x, y)
+	if x, y := restored.GetPositionMin(); x != 12288 || y != 704 {
+		t.Errorf("restored dog position = (%d,%d); want map spot (12288,704)", x, y)
 	}
 	if got := session.Companion(); got.Kind != world.CompanionNone {
 		t.Errorf("captured unactivated companion = %+v; want none", got)
@@ -370,7 +376,7 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 		roster    int
 		companion int
 	}{
-		{phase: world.PhaseForest, loc: world.LocationForest, companion: 1},
+		{phase: world.PhaseDeepForest, loc: world.LocationDeepForest, companion: 1},
 		{phase: world.PhaseArkSite, loc: world.LocationArkSite, companion: 1},
 		{phase: world.PhaseHub, loc: world.LocationHub, roster: 1},
 	}
@@ -428,15 +434,12 @@ func TestForestTutorialDogPersistenceAndPostActivationReentry(t *testing.T) {
 }
 
 func TestForestTutorialDogHeldKeysAndWildActivationNoOp(t *testing.T) {
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	session := world.NewSession()
 	cmds := input.PlayerCommands{Interact: true, CompanionAction: true}
 	installCommands(t, &cmds)
 
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 	wilds := bodiesOf[*gamenpcs.WildDogNPC](ctx)
 	if len(wilds) != 1 {
@@ -519,7 +522,7 @@ func TestForestTutorialDogHeldKeysAndWildActivationNoOp(t *testing.T) {
 
 func TestForestTutorialDogMalformedAndMissingMarkerSkipsSafely(t *testing.T) {
 	root := repoRoot()
-	raw, err := os.ReadFile(filepath.Join(root, forestTilemapPath))
+	raw, err := os.ReadFile(filepath.Join(root, hubTilemapPath))
 	if err != nil {
 		t.Fatalf("read forest map: %v", err)
 	}
@@ -541,16 +544,13 @@ func TestForestTutorialDogMalformedAndMissingMarkerSkipsSafely(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, _, pm := newSessionTestContext(t)
+			ctx, _, _ := newSessionTestContext(t)
 			ctx.Assets = overrideFS{
 				base:      os.DirFS(root),
-				overrides: map[string][]byte{forestTilemapPath: tt.data},
-			}
-			if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-				t.Fatalf("SetCurrentPhase(forest): %v", err)
+				overrides: map[string][]byte{hubTilemapPath: tt.data},
 			}
 			session := world.NewSession()
-			scene := NewIsometricPhaseSceneWithSession(ctx, session)
+			scene := newFirstForestScene(t, ctx, session)
 			scene.OnStart()
 			if scene.Player() == nil {
 				t.Fatal("forest scene failed to start player with skipped marker")
@@ -562,7 +562,7 @@ func TestForestTutorialDogMalformedAndMissingMarkerSkipsSafely(t *testing.T) {
 				t.Errorf("companion dogs = %d; want 0 for fresh session", len(dogs))
 			}
 			if exits := bodiesOf[*world.Exit](ctx); len(exits) == 0 {
-				t.Error("forest return exit missing after skipped marker")
+				t.Error("deep forest exit missing after skipped marker")
 			}
 		})
 	}
@@ -570,16 +570,13 @@ func TestForestTutorialDogMalformedAndMissingMarkerSkipsSafely(t *testing.T) {
 
 func TestForestDogDialogueFeedbackAndTutorialTasks(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm
 	session := world.NewSession()
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 	wilds := bodiesOf[*gamenpcs.WildDogNPC](ctx)
 	if len(wilds) != 1 {
@@ -683,10 +680,7 @@ func TestForestDogDialogueFeedbackAndTutorialTasks(t *testing.T) {
 }
 
 func TestForestDialogueFreezesMovementAndResumes(t *testing.T) {
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	speaking := false
 	dm := &mocks.MockDialogueManager{
 		IsSpeakingFunc: func() bool { return speaking },
@@ -696,7 +690,7 @@ func TestForestDialogueFreezesMovementAndResumes(t *testing.T) {
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
 
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 	player := scene.Player()
 	if player == nil {
@@ -739,14 +733,11 @@ func TestForestDogStatusLabelShowsOnlyOnScreen(t *testing.T) {
 	config.Set(&config.AppConfig{ScreenWidth: 320, ScreenHeight: 224})
 	t.Cleanup(func() { config.Set(&oldCfg) })
 
-	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
+	ctx, _, _ := newSessionTestContext(t)
 	session := world.NewSession()
 	cmds := input.PlayerCommands{}
 	installCommands(t, &cmds)
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
+	scene := newFirstForestScene(t, ctx, session)
 	scene.OnStart()
 	wilds := bodiesOf[*gamenpcs.WildDogNPC](ctx)
 	if len(wilds) != 1 {
@@ -760,7 +751,7 @@ func TestForestDogStatusLabelShowsOnlyOnScreen(t *testing.T) {
 
 	// Far from the dog: camera follows the player, so the dog label is off screen.
 	dx, dy := wildDogFoot(dog)
-	placePlayerFoot(player, dx+2400, dy)
+	placePlayerFoot(player, dx-2400, dy)
 	if err := scene.Update(); err != nil {
 		t.Fatalf("Update far: %v", err)
 	}

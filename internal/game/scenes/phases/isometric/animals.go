@@ -394,8 +394,9 @@ func (r *animalRuntime) spawnFarmRoster(
 }
 
 // enterFarm applies hub arrival in the combined walkable map without swapping
-// scenes: stale wild actors are removed, the owned roster spawns, and newly
-// unlocked forest animals appear.
+// scenes: stale wild actors are removed, the owned roster spawns, newly
+// unlocked forest animals appear, and villagers join when the scene started in
+// the forest.
 func (r *animalRuntime) enterFarm(
 	ts *scene.TilemapScene,
 	iso *isometricphasescene.IsoPhaseScene,
@@ -409,6 +410,7 @@ func (r *animalRuntime) enterFarm(
 	r.pruneDepartedWildEntries(ts)
 	r.spawnFarmRoster(ts, iso, newlyHomed)
 	r.initAnimals(ts, iso)
+	spawnVillagers(r.ctx, ts, r.session)
 }
 
 // pruneDepartedWildEntries drops wild map actors that are now homed or whose

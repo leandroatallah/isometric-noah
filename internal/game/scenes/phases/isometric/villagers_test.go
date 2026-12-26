@@ -49,7 +49,7 @@ func TestSceneSpawnsRandomVillagersFromData(t *testing.T) {
 	}{
 		{"hub", world.PhaseHub, world.LocationHub, false},
 		{"ark site", world.PhaseArkSite, world.LocationArkSite, false},
-		{"forest", world.PhaseForest, world.LocationForest, true},
+		{"deep forest", world.PhaseDeepForest, world.LocationDeepForest, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -292,8 +292,8 @@ func TestVillagerTalkUsesDialogueAndFreezesOnlyPlayerAndNPC(t *testing.T) {
 
 func TestVillagerLosesToExitInRange(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(%d): %v", world.PhaseForest, err)
+	if err := pm.SetCurrentPhase(world.PhaseDeepForest); err != nil {
+		t.Fatalf("SetCurrentPhase(%d): %v", world.PhaseDeepForest, err)
 	}
 	dm := &mocks.MockDialogueManager{}
 	ctx.DialogueManager = dm

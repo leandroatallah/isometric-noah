@@ -93,8 +93,8 @@ func routingTestPhases() *routingFakePhases {
 				ID: PhaseHub, Name: "Hub", TilemapPath: "maps/hub.tmj",
 				Genre: phaseskit.GenreIsometric, SceneType: scenestypes.SceneIsometricPhase,
 			},
-			PhaseForest: {
-				ID: PhaseForest, Name: "Forest", TilemapPath: "maps/forest.tmj",
+			PhaseDeepForest: {
+				ID: PhaseDeepForest, Name: "Deep Forest", TilemapPath: "maps/forest.tmj",
 				Genre: phaseskit.GenreIsometric, SceneType: scenestypes.SceneIsometricPhase,
 			},
 			PhaseArkSite: {
@@ -112,15 +112,15 @@ func TestRouterTravelToNamedSpawnNavigatesFreshScene(t *testing.T) {
 	nav := &routingFakeNavigator{}
 	r := NewRouter(routingTestAssets(t), pm, nav, s)
 
-	if err := r.Travel(ExitRoute{TargetLocation: LocationForest, TargetSpawn: "from_hub"}); err != nil {
+	if err := r.Travel(ExitRoute{TargetLocation: LocationDeepForest, TargetSpawn: "from_hub"}); err != nil {
 		t.Fatalf("Travel error: %v", err)
 	}
 
-	if pm.current != PhaseForest {
-		t.Errorf("phase = %d; want %d", pm.current, PhaseForest)
+	if pm.current != PhaseDeepForest {
+		t.Errorf("phase = %d; want %d", pm.current, PhaseDeepForest)
 	}
-	if got := s.CurrentLocation(); got != LocationForest {
-		t.Errorf("session location = %q; want %q", got, LocationForest)
+	if got := s.CurrentLocation(); got != LocationDeepForest {
+		t.Errorf("session location = %q; want %q", got, LocationDeepForest)
 	}
 	if got := s.PendingSpawn(); got != "from_hub" {
 		t.Errorf("pending spawn = %q; want from_hub", got)
@@ -145,14 +145,14 @@ func TestRouterTravelFallsBackToPlayerStartWhenMarkerMissing(t *testing.T) {
 	nav := &routingFakeNavigator{}
 	r := NewRouter(routingTestAssets(t), pm, nav, s)
 
-	if err := r.Travel(ExitRoute{TargetLocation: LocationForest, TargetSpawn: "missing_marker"}); err != nil {
+	if err := r.Travel(ExitRoute{TargetLocation: LocationDeepForest, TargetSpawn: "missing_marker"}); err != nil {
 		t.Fatalf("Travel error: %v", err)
 	}
 	if got := s.PendingSpawn(); got != "" {
 		t.Errorf("pending spawn = %q; want empty (PlayerStart fallback)", got)
 	}
-	if pm.current != PhaseForest {
-		t.Errorf("phase = %d; want %d", pm.current, PhaseForest)
+	if pm.current != PhaseDeepForest {
+		t.Errorf("phase = %d; want %d", pm.current, PhaseDeepForest)
 	}
 	if nav.calls != 1 {
 		t.Fatalf("NavigateTo calls = %d; want 1", nav.calls)
@@ -171,7 +171,7 @@ func TestRouterTravelRejectsInvalidRoutesWithoutSideEffects(t *testing.T) {
 		},
 		{
 			name:   "phase set failure",
-			route:  ExitRoute{TargetLocation: LocationForest, TargetSpawn: "from_hub"},
+			route:  ExitRoute{TargetLocation: LocationDeepForest, TargetSpawn: "from_hub"},
 			phases: func(pm *routingFakePhases) { pm.setErr = errors.New("boom") },
 		},
 		{
@@ -187,7 +187,7 @@ func TestRouterTravelRejectsInvalidRoutesWithoutSideEffects(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			s := NewSession()
-			s.SetCurrentLocation(LocationForest)
+			s.SetCurrentLocation(LocationDeepForest)
 			s.SetPendingSpawn("keep_me")
 			pm := routingTestPhases()
 			if tc.phases != nil {
@@ -205,7 +205,7 @@ func TestRouterTravelRejectsInvalidRoutesWithoutSideEffects(t *testing.T) {
 			if pm.current != PhaseHub {
 				t.Errorf("phase = %d; want unchanged %d", pm.current, PhaseHub)
 			}
-			if got := s.CurrentLocation(); got != LocationForest {
+			if got := s.CurrentLocation(); got != LocationDeepForest {
 				t.Errorf("session location = %q; want unchanged forest", got)
 			}
 			if got := s.PendingSpawn(); got != "keep_me" {
@@ -216,7 +216,7 @@ func TestRouterTravelRejectsInvalidRoutesWithoutSideEffects(t *testing.T) {
 }
 
 func TestRouterTravelRejectsMissingDependencies(t *testing.T) {
-	route := ExitRoute{TargetLocation: LocationForest, TargetSpawn: "from_hub"}
+	route := ExitRoute{TargetLocation: LocationDeepForest, TargetSpawn: "from_hub"}
 	tests := []struct {
 		name string
 		r    *Router
@@ -238,12 +238,12 @@ func TestRouterTravelRejectsMissingDependencies(t *testing.T) {
 
 func TestRouterTravelRejectsMissingPhase(t *testing.T) {
 	pm := routingTestPhases()
-	delete(pm.byID, PhaseForest)
+	delete(pm.byID, PhaseDeepForest)
 	s := NewSession()
 	nav := &routingFakeNavigator{}
 	r := NewRouter(routingTestAssets(t), pm, nav, s)
 
-	err := r.Travel(ExitRoute{TargetLocation: LocationForest, TargetSpawn: "from_hub"})
+	err := r.Travel(ExitRoute{TargetLocation: LocationDeepForest, TargetSpawn: "from_hub"})
 	if err == nil || !strings.Contains(err.Error(), "phase") {
 		t.Fatalf("Travel error = %v; want phase rejection", err)
 	}

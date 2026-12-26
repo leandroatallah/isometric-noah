@@ -111,6 +111,7 @@ func NewWildWolfNPC(
 		Rule:      rule,
 	})
 	wolf.SetStatusLabel(cowStatusLabel)
+	restoreWolf(wolf, store)
 
 	interaction := animals.NewInteraction(wolf, wolfChar, cfg, store)
 	interaction.SetRangePx(spec.InteractRadius)
@@ -150,6 +151,23 @@ func NewWildWolfNPC(
 		}
 	}
 	return npc, nil
+}
+
+// restoreWolf applies the saved capture or food progress, so leaving the map and
+// coming back does not make the wolf wild again.
+func restoreWolf(wolf *animals.Animal, store animals.Store) {
+	rule, ok := wolf.Rule().(interface{ Restore(progress int) })
+	if !ok || store == nil {
+		return
+	}
+	if store.AnimalCaptured(wolf.ID()) {
+		rule.Restore(wolf.Progress().Required)
+		wolf.Capture()
+		return
+	}
+	if ps, ok := store.(progressStore); ok {
+		rule.Restore(ps.AnimalProgress(wolf.ID()))
+	}
 }
 
 // Animal returns the animal model owned by this actor.

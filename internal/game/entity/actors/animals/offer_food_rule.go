@@ -55,6 +55,13 @@ func (r *OfferFoodRule) Handle(ev Event) RuleReport {
 	return r.Report()
 }
 
+// Restore sets the saved offer progress, clamped to the required count.
+func (r *OfferFoodRule) Restore(progress int) {
+	if r != nil {
+		r.progress = min(max(progress, 0), r.required)
+	}
+}
+
 // Reset clears the offer progress.
 func (r *OfferFoodRule) Reset() {
 	if r != nil {

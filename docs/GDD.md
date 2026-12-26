@@ -146,9 +146,9 @@ Return the animal to the farm
   capture it wanders calmly at the farm with the other animals.
 - **Tutorial cow mount:** The cow is slow while ridden and exists as a
   one-purpose return mount: Noah rides it home to the farm after capture. It is
-  not intended as a useful traversal upgrade in later phases. While the cow is
-  captured but unmounted, the forest → farm exit stays locked with a
-  `Ride the cow home` prompt; returning to the farm on foot resets the cow
+  not intended as a useful traversal upgrade in later phases. Noah can
+  walk between areas while the cow is captured but unmounted; returning to
+  the farm on foot resets the cow
   capture and taming progress, with no homecoming feedback and a fresh wild cow
   on the next forest visit.
 - **Cow visibility gate:** The forest cow is hidden until the dog tutorial is
@@ -289,9 +289,8 @@ Return the animal to the farm
    moves out of range and tries again. After three calm calls the cow shows
    `Tame`; Noah touches it and presses `E` to capture it. After capture, the
    cow is a slow, one-purpose mount used only to bring it home to the farm; it
-   is not a useful traversal upgrade for later phases. Until Noah mounts it,
-   the forest → farm exit is locked with a ride-home prompt; entering the farm
-   without riding resets the cow capture/progress to wild with no homecoming.
+   is not a useful traversal upgrade for later phases. Entering
+   the farm without riding it resets the cow capture/progress to wild with no homecoming.
 4. **Completion:** Noah rides the captured cow slowly home to the farm. On
    first mounted arrival with the cow, a homecoming dialogue and positive
    feedback play, the cow joins the wandering farm roster, and the active

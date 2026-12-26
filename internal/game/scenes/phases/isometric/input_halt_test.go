@@ -12,8 +12,8 @@ import (
 
 func TestDialogueHoldsFoodLandingAndThrowCycle(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
+	if err := pm.SetCurrentPhase(world.PhaseDeepForest); err != nil {
+		t.Fatalf("SetCurrentPhase(deep forest): %v", err)
 	}
 	speaking := true
 	ctx.DialogueManager = &mocks.MockDialogueManager{IsSpeakingFunc: func() bool { return speaking }}

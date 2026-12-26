@@ -22,9 +22,9 @@ const checkpointsPath = "assets/data/checkpoints.json"
 //
 //nolint:gochecknoglobals // immutable lookup table
 var checkpointMaps = map[string]world.Location{
-	"farm":     world.LocationHub,
-	"forest":   world.LocationForest,
-	"ark_site": world.LocationArkSite,
+	"farm":        world.LocationHub,
+	"deep_forest": world.LocationDeepForest,
+	"ark_site":    world.LocationArkSite,
 }
 
 // checkpoint is one named debug start from checkpoints.json.
@@ -233,14 +233,14 @@ func checkpointAnchor(id string, tm *tilemap.Tilemap) (x, y int, ok bool) {
 	return 0, 0, false
 }
 
-// findCheckpointAnimal looks on the checkpoint's own map first, because an
-// animal can be placed on more than one map.
+// findCheckpointAnimal looks on the checkpoint's own map first, then on the
+// others.
 func findCheckpointAnimal(
 	id string,
 	first world.Location,
 	maps *checkpointMapCache,
 ) (gamenpcs.MapAnimalSpec, error) {
-	for _, loc := range []world.Location{first, world.LocationHub, world.LocationForest, world.LocationArkSite} {
+	for _, loc := range []world.Location{first, world.LocationHub, world.LocationDeepForest, world.LocationArkSite} {
 		tm, err := maps.get(loc)
 		if err != nil {
 			return gamenpcs.MapAnimalSpec{}, err

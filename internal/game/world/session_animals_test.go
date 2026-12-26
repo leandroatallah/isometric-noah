@@ -292,9 +292,6 @@ func TestSessionHomeAtFarmRequiresMountedCowAndResetsUnmountedCapture(t *testing
 	if !s.CaptureAnimal(CowMountID, animals.UseMount, string(LocationForest)) {
 		t.Fatal("CaptureAnimal cow_0 = false")
 	}
-	if !s.CowReturnRequiresMount() {
-		t.Fatal("CowReturnRequiresMount after unmounted capture = false; want true")
-	}
 	if !s.SetAnimalProgress(CowMountID, 2) {
 		t.Fatal("SetAnimalProgress cow_0 = false")
 	}
@@ -307,9 +304,6 @@ func TestSessionHomeAtFarmRequiresMountedCowAndResetsUnmountedCapture(t *testing
 	if got := s.AnimalProgress(CowMountID); got != 0 {
 		t.Errorf("cow progress after reset = %d; want 0", got)
 	}
-	if s.CowReturnRequiresMount() {
-		t.Error("CowReturnRequiresMount after reset = true; want false")
-	}
 
 	// Mounted cow still homes normally on hub return.
 	if !s.CaptureAnimal(CowMountID, animals.UseMount, string(LocationForest)) {
@@ -317,9 +311,6 @@ func TestSessionHomeAtFarmRequiresMountedCowAndResetsUnmountedCapture(t *testing
 	}
 	if !s.ActivateAnimal(CowMountID, string(LocationForest)) {
 		t.Fatal("ActivateAnimal cow_0 = false")
-	}
-	if s.CowReturnRequiresMount() {
-		t.Error("CowReturnRequiresMount while cow active = true; want false")
 	}
 	newly := s.HomeAtFarm()
 	if len(newly) != 1 || newly[0].ID != CowMountID || !newly[0].Homed {
@@ -352,8 +343,8 @@ func TestSessionHomeAtFarmRequiresMountedCowAndResetsUnmountedCapture(t *testing
 		t.Error("repeat ResetAnimalCapture = true; want false")
 	}
 	var nilSession *Session
-	if nilSession.ResetAnimalCapture("dog_0") || nilSession.CowReturnRequiresMount() {
-		t.Error("nil session reset/awkward cow queries should be false")
+	if nilSession.ResetAnimalCapture("dog_0") {
+		t.Error("nil session reset should be false")
 	}
 }
 

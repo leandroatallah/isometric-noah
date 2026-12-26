@@ -38,7 +38,7 @@ file.** Update it when a story moves to `active/` or `done/`.
 | `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
 | `106-wolf-obstacles-and-farm-roster` | done | Wolf respects obstacles, captured wolf lives at the farm, homecoming text names the animal |
-| `107-deep-forest-travel` | backlog | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
+| `107-deep-forest-travel` | done | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
 | `104-animal-map-examples-and-forest-expansion` | backlog | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
 
 Finished stories are in `done/`; the others are in `backlog/`. `098` holds the
@@ -48,8 +48,7 @@ design spec.
 
 ## Next
 
-`099`–`103` and `106` are done. Build `107`, then `104`. The game stays
-playable after each one.
+`099`–`103`, `106`, and `107` are done. Build `104` next.
 
 Decisions from 2026-12-26:
 
@@ -66,6 +65,7 @@ Decisions from 2026-12-26:
 
 Future stories not yet written. One line each.
 
+- Ark completion gate for the forest: the GDD asks for it, the farm map does not enforce it.
 - Speed boost shared role.
 - Regrowing barrier type (default barriers stay persistent).
 - Real food source from the house or a plot unlock.

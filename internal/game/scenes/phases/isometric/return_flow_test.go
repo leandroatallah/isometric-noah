@@ -43,118 +43,6 @@ func playerMounted(p isometricphasescene.Player) bool {
 	return ok && mounter.Mounted()
 }
 
-func TestForestHubExitRequiresRidingCapturedCow(t *testing.T) {
-	ctx, navigator, pm := newSessionTestContext(t)
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
-	session := world.NewSession()
-	completeDogTutorialForTest(t, session)
-	cmds := input.PlayerCommands{}
-	installCommands(t, &cmds)
-
-	findHubExit := func(t *testing.T) *world.Exit {
-		t.Helper()
-		for _, exit := range bodiesOf[*world.Exit](ctx) {
-			if exit.TargetLocation() == world.LocationHub {
-				return exit
-			}
-		}
-		t.Fatal("forest scene has no exit to hub")
-		return nil
-	}
-
-	scene := NewIsometricPhaseSceneWithSession(ctx, session)
-	scene.OnStart()
-	hubExit := findHubExit(t)
-	if hubExit.Locked() {
-		t.Fatal("fresh forest hub exit locked; want open before cow capture")
-	}
-	if got := hubExit.InteractionPrompt(); got != "Return to Hub" {
-		t.Errorf("fresh forest hub prompt = %q; want Return to Hub", got)
-	}
-
-	// Capturing the cow without mounting locks the farm exit.
-	if !session.CaptureAnimal(world.CowMountID, animals.UseMount, string(world.LocationForest)) {
-		t.Fatal("CaptureAnimal cow_0 = false")
-	}
-	scene = NewIsometricPhaseSceneWithSession(ctx, session)
-	scene.OnStart()
-	hubExit = findHubExit(t)
-	if !hubExit.Locked() {
-		t.Fatal("forest hub exit unlocked with captured unmounted cow; want locked")
-	}
-	if got := hubExit.InteractionPrompt(); got != "Ride the cow home" {
-		t.Errorf("locked cow return prompt = %q; want Ride the cow home", got)
-	}
-	player := scene.Player()
-	if player == nil {
-		t.Fatal("forest player is nil")
-	}
-	placePlayerOnExit(player, hubExit)
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update before locked exit press: %v", err)
-	}
-	cmds.Interact = true
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update locked exit press: %v", err)
-	}
-	if navigator.calls != 0 {
-		t.Fatalf("NavigateTo calls on locked cow exit = %d; want 0", navigator.calls)
-	}
-	if !session.AnimalCaptured(world.CowMountID) {
-		t.Fatal("blocked exit press reset cow capture; want capture retained until mounted return")
-	}
-	cmds.Interact = false
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update release locked exit press: %v", err)
-	}
-
-	// Mount the captured cow at the map marker, then the exit unlocks.
-	cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
-	if len(cows) != 1 || cows[0].ID() != world.CowMountID {
-		t.Fatalf("restored forest cows = %+v; want one cow_0", cows)
-	}
-	cow := cows[0]
-	if cow.Animal().Lifecycle() != animals.LifecycleCaptured {
-		t.Fatalf("cow lifecycle = %q; want captured", cow.Animal().Lifecycle())
-	}
-	placePlayerTouchingCow(player, cow)
-	cmds.CompanionAction = true
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update mount cow: %v", err)
-	}
-	if !session.AnimalActive(world.CowMountID) || !playerMounted(player) {
-		t.Fatalf("cow not mounted: active=%v mounted=%v",
-			session.AnimalActive(world.CowMountID), playerMounted(player))
-	}
-	if hubExit.Locked() {
-		t.Fatal("forest hub exit locked while riding cow; want unlocked")
-	}
-	if got := hubExit.InteractionPrompt(); got != "Return to Hub" {
-		t.Errorf("unlocked cow return prompt = %q; want Return to Hub", got)
-	}
-	cmds.CompanionAction = false
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update release mount key: %v", err)
-	}
-
-	placePlayerOnExit(player, hubExit)
-	cmds.Interact = true
-	if err := scene.Update(); err != nil {
-		t.Fatalf("Update mounted exit press: %v", err)
-	}
-	if navigator.calls != 1 {
-		t.Fatalf("NavigateTo calls after mounted exit = %d; want 1", navigator.calls)
-	}
-	if got := session.CurrentLocation(); got != world.LocationHub {
-		t.Errorf("session location after mounted route = %q; want hub", got)
-	}
-	if got := session.PendingSpawn(); got != "hub_from_forest" {
-		t.Errorf("pending spawn after mounted route = %q; want hub_from_forest", got)
-	}
-}
-
 func TestHubEntryAloneResetsUnmountedCowCaptureWithoutHomecoming(t *testing.T) {
 	ctx, _, pm := newSessionTestContext(t)
 	dm := &mocks.MockDialogueManager{}
@@ -191,9 +79,6 @@ func TestHubEntryAloneResetsUnmountedCowCaptureWithoutHomecoming(t *testing.T) {
 	if got := session.AnimalProgress(world.CowMountID); got != 0 {
 		t.Errorf("cow progress after lone return = %d; want 0", got)
 	}
-	if session.CowReturnRequiresMount() {
-		t.Error("CowReturnRequiresMount after lone return reset = true; want false")
-	}
 	if !session.AnimalHomed(world.DogCompanionID) {
 		t.Error("dog capture did not home on farm entry")
 	}
@@ -212,10 +97,7 @@ func TestHubEntryAloneResetsUnmountedCowCaptureWithoutHomecoming(t *testing.T) {
 	}
 
 	// The next forest visit has a fresh wild cow with taming progress reset.
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
-		t.Fatalf("SetCurrentPhase(forest): %v", err)
-	}
-	forest := NewIsometricPhaseSceneWithSession(ctx, session)
+	forest := newFirstForestScene(t, ctx, session)
 	forest.OnStart()
 	cows := bodiesOf[*gamenpcs.WildCowNPC](ctx)
 	if len(cows) != 1 || cows[0].ID() != world.CowMountID {
@@ -580,14 +462,13 @@ func TestFarmRosterSelectionReplacementAndForestReload(t *testing.T) {
 		t.Error("active cow still in ActorManager; want removed before mount")
 	}
 
-	// Active cow persists across forest and ark swaps; forest cow marker is
-	// suppressed because the cow is homed, and no hub roster exists outside hub.
+	// Active cow persists across deep forest and ark swaps, and no hub roster exists outside hub.
 	cmds = input.PlayerCommands{}
 	for _, tc := range []struct {
 		phase int
 		loc   world.Location
 	}{
-		{phase: world.PhaseForest, loc: world.LocationForest},
+		{phase: world.PhaseDeepForest, loc: world.LocationDeepForest},
 		{phase: world.PhaseArkSite, loc: world.LocationArkSite},
 	} {
 		if err := pm.SetCurrentPhase(tc.phase); err != nil {

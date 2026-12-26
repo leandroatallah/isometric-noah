@@ -24,9 +24,9 @@ import (
 )
 
 const (
-	hubTilemapPath    = "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj"
-	forestTilemapPath = "assets/tilemap/noah-forest/noah-forest.tmj"
-	arkTilemapPath    = "assets/tilemap/noah-ark-site/noah-ark-site.tmj"
+	hubTilemapPath        = "assets/tilemap/kenney-isometric-farm/kenney-isometric-farm.tmj"
+	deepForestTilemapPath = "assets/tilemap/noah-forest/noah-forest.tmj"
+	arkTilemapPath        = "assets/tilemap/noah-ark-site/noah-ark-site.tmj"
 )
 
 type sessionFakeNavigator struct {
@@ -71,7 +71,7 @@ func newSessionTestContext(
 	t.Helper()
 	pm := phases.NewManager()
 	pm.AddPhase(sessionTestPhase(world.PhaseHub, "Hub", hubTilemapPath))
-	pm.AddPhase(sessionTestPhase(world.PhaseForest, "Forest", forestTilemapPath))
+	pm.AddPhase(sessionTestPhase(world.PhaseDeepForest, "Deep Forest", deepForestTilemapPath))
 	pm.AddPhase(sessionTestPhase(world.PhaseArkSite, "Ark Site", arkTilemapPath))
 	if err := pm.SetCurrentPhase(world.PhaseHub); err != nil {
 		t.Fatalf("SetCurrentPhase(%d): %v", world.PhaseHub, err)
@@ -161,9 +161,9 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 		t.Fatal("scene player is nil")
 	}
 
-	// The combined map links areas with walkable paths; no exit bodies spawn.
-	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 0 {
-		t.Errorf("hub exits = %d; want 0 on combined map", len(exits))
+	// The combined map links its areas by walking; only the deep forest has an exit.
+	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 1 {
+		t.Errorf("hub exits = %d; want only the deep forest entrance", len(exits))
 	}
 
 	var houseFound bool
@@ -224,8 +224,8 @@ func TestSessionHubCombinedMapHasNoExitsAndKeepsArkLandmark(t *testing.T) {
 
 	scene.OnStart()
 
-	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 0 {
-		t.Fatalf("hub exits = %d; want 0 on combined single-map scene", len(exits))
+	if exits := bodiesOf[*world.Exit](ctx); len(exits) != 1 || exits[0].TargetLocation() != world.LocationDeepForest {
+		t.Fatalf("hub exits = %+v; want only the deep forest entrance", exits)
 	}
 	if sites := bodiesOf[*gameark.Site](ctx); len(sites) != 1 {
 		t.Fatalf("hub Ark landmark bodies = %d; want 1", len(sites))
@@ -269,8 +269,8 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 		t.Fatal("hub player is nil")
 	}
 
-	session.SetPendingSpawn("from_hub")
-	if err := pm.SetCurrentPhase(world.PhaseForest); err != nil {
+	session.SetPendingSpawn("from_forest")
+	if err := pm.SetCurrentPhase(world.PhaseDeepForest); err != nil {
 		t.Fatalf("SetCurrentPhase: %v", err)
 	}
 	forestScene := NewIsometricPhaseSceneWithSession(ctx, session)
@@ -279,8 +279,8 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 	if got := session.PendingSpawn(); got != "" {
 		t.Errorf("pending spawn after arrival = %q; want empty", got)
 	}
-	if got := session.CurrentLocation(); got != world.LocationForest {
-		t.Errorf("session location = %q; want forest", got)
+	if got := session.CurrentLocation(); got != world.LocationDeepForest {
+		t.Errorf("session location = %q; want deep_forest", got)
 	}
 	if got := session.Materials.Wood(); got != 4 {
 		t.Errorf("session wood = %d; want 4", got)
@@ -298,13 +298,13 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 	if forestPlayer == nil {
 		t.Fatal("forest player is nil")
 	}
-	source, err := tilemap.LoadTilemap(ctx.Assets, forestTilemapPath)
+	source, err := tilemap.LoadTilemap(ctx.Assets, deepForestTilemapPath)
 	if err != nil {
 		t.Fatalf("LoadTilemap forest: %v", err)
 	}
-	sx, sy, ok := source.GetSpawnPointPosition("from_hub")
+	sx, sy, ok := source.GetSpawnPointPosition("from_forest")
 	if !ok {
-		t.Fatal("forest map has no from_hub spawn")
+		t.Fatal("deep forest map has no from_forest spawn")
 	}
 	minX, minY := forestPlayer.GetPositionMin()
 	shape := forestPlayer.GetShape()
@@ -319,24 +319,20 @@ func TestSessionSceneArrivalUsesPendingSpawnAndClearsOldBodies(t *testing.T) {
 	if dogs := bodiesOf[*gamenpcs.DogCompanion](ctx); len(dogs) != 0 {
 		t.Fatalf("forest companion dogs = %d; want 0 before tutorial capture/activation", len(dogs))
 	}
-	wildDogs := bodiesOf[*gamenpcs.WildDogNPC](ctx)
-	if len(wildDogs) != 1 {
-		t.Fatalf("forest wild dogs = %d; want 1 authored dog", len(wildDogs))
+	if wolves := bodiesOf[*gamenpcs.WildWolfNPC](ctx); len(wolves) != 1 {
+		t.Errorf("deep forest wolves = %d; want 1 in a fresh session", len(wolves))
 	}
-	if wildDogs[0].ID() != world.DogCompanionID {
-		t.Errorf("forest wild dog ID = %q; want %q", wildDogs[0].ID(), world.DogCompanionID)
+	if n := len(bodiesOf[*gamenpcs.WildDogNPC](ctx)) + len(bodiesOf[*gamenpcs.WildCowNPC](ctx)); n != 0 {
+		t.Errorf("deep forest first-forest animals = %d; want 0", n)
 	}
-	if got := wildDogs[0].Animal().StatusLabel(); got != "Docile" {
-		t.Errorf("forest wild dog status = %q; want Docile", got)
-	}
-	var hubExitFound bool
+	var forestExitFound bool
 	for _, exit := range bodiesOf[*world.Exit](ctx) {
-		if exit.TargetLocation() == world.LocationHub {
-			hubExitFound = true
+		if exit.TargetLocation() == world.LocationForest {
+			forestExitFound = true
 		}
 	}
-	if !hubExitFound {
-		t.Error("forest scene has no return exit to hub")
+	if !forestExitFound {
+		t.Error("deep forest scene has no return exit to the forest")
 	}
 }
 

@@ -68,7 +68,7 @@ Full story scopes live in `.agents/work/backlog/` and `.agents/work/done/`
 | `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
 | `106-wolf-obstacles-and-farm-roster` | done | Wolf respects obstacles, captured wolf lives at the farm, homecoming text names the animal |
-| `107-deep-forest-travel` | backlog | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
+| `107-deep-forest-travel` | done | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
 | `104-animal-map-examples-and-forest-expansion` | backlog | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
 
 ## Out of Scope
