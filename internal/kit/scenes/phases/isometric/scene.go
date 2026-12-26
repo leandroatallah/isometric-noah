@@ -153,6 +153,10 @@ type IsoPhaseScene struct {
 	dialogueSpeaker      dialogueFreezable
 	dialogueFrozenBodies []dialogueFreezable
 
+	// gameplayHalted reports that the last update held gameplay for pause,
+	// sequence debug pause, or dialogue.
+	gameplayHalted bool
+
 	// flashCount tracks screen-flash frames.
 	flashCount int
 
@@ -258,6 +262,7 @@ func (s *IsoPhaseScene) OnStart() {
 	s.interactHeld = input.CommandsReader().Interact
 	s.interactTarget = nil
 	s.dialogueWasSpeaking = false
+	s.gameplayHalted = false
 	s.dialogueSpeaker = nil
 	s.dialogueFrozenBodies = nil
 
@@ -661,11 +666,17 @@ func (s *IsoPhaseScene) hasDialogueFrozenBody(target dialogueFreezable) bool {
 	return false
 }
 
+// GameplayHalted reports whether the last Update held gameplay for the pause
+// screen, a sequence debug pause, or dialogue. Projectiles do not advance on
+// those frames, so game-layer timers tied to them must hold too.
+func (s *IsoPhaseScene) GameplayHalted() bool { return s.gameplayHalted }
+
 func (s *IsoPhaseScene) fullUpdate() error {
 	speaking := s.dialogueSpeaking()
 	frozen := speaking || s.dialogueWasSpeaking
 	s.dialogueWasSpeaking = speaking
 	s.setDialogueMovementFrozen(frozen)
+	s.gameplayHalted = frozen
 	if !frozen {
 		s.dialogueSpeaker = nil
 	}
@@ -673,12 +684,14 @@ func (s *IsoPhaseScene) fullUpdate() error {
 	if s.pauseScreen != nil && s.canPause() && !frozen {
 		s.pauseScreen.Update()
 		if s.pauseScreen.IsPaused() {
+			s.gameplayHalted = true
 			return nil
 		}
 	}
 	if s.sequencePlayer != nil {
 		s.sequencePlayer.Update()
 		if s.sequencePlayer.IsDebugPaused() {
+			s.gameplayHalted = true
 			return nil
 		}
 	}

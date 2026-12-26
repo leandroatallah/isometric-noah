@@ -2,6 +2,7 @@ package gameisometricphase
 
 import (
 	"log"
+	"math"
 	"strings"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
@@ -108,6 +109,7 @@ type animalRuntime struct {
 	areaLocation         world.Location
 	callHeld             bool
 	shoutHeld            bool
+	activationTarget     *mapAnimalEntry
 }
 
 func newAnimalRuntime(
@@ -258,6 +260,7 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		}
 		entry := &mapAnimalEntry{id: spec.ID, kind: spec.Kind, npc: npc, cow: spec.Kind == "cow"}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
+		r.gateActivation(entry)
 		r.entries = append(r.entries, entry)
 		if spec.ID == world.DogCompanionID {
 			r.dogTutorial = true
@@ -374,6 +377,7 @@ func (r *animalRuntime) spawnFarmRoster(
 		}
 		entry := &mapAnimalEntry{id: record.ID, kind: kind, npc: npc, farm: true}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
+		r.gateActivation(entry)
 		r.entries = append(r.entries, entry)
 		npc.SetOnFrame(func(player body.Collidable) {
 			r.overlay.Update(player)
@@ -677,8 +681,9 @@ func (r *animalRuntime) scheduleFoodLanding(x, y int) {
 
 // update plays the call/shout voice sounds on fresh presses, then advances
 // timed tutorial feedback and pending food landings. Scenes call it once per
-// frame.
-func (r *animalRuntime) update() {
+// frame. Food landings hold while gameplay is halted, because the thrown food
+// projectile holds too.
+func (r *animalRuntime) update(halted bool) {
 	if r == nil {
 		return
 	}
@@ -688,6 +693,9 @@ func (r *animalRuntime) update() {
 		if r.feedbackFrames == 0 {
 			r.feedbackText = ""
 		}
+	}
+	if halted {
+		return
 	}
 	for i := 0; i < len(r.foodLandings); {
 		landing := &r.foodLandings[i]
@@ -924,20 +932,54 @@ func (r *animalRuntime) hint() (string, bool) {
 	return "", false
 }
 
+// companionPrompt returns the prompt of the animal that the companion key would
+// activate, so the prompt always matches the result of the press.
 func (r *animalRuntime) companionPrompt() (string, bool) {
-	if r == nil {
+	entry := r.nearestActivatable()
+	if entry == nil {
 		return "", false
 	}
+	return entry.npc.Interaction().CompanionPrompt(r.playerCollidable()), true
+}
+
+// nearestActivatable returns the closest animal in range that the companion key
+// can activate, or nil.
+func (r *animalRuntime) nearestActivatable() *mapAnimalEntry {
+	if r == nil {
+		return nil
+	}
 	player := r.playerCollidable()
+	var nearest *mapAnimalEntry
+	best := math.Inf(1)
 	for _, entry := range r.entries {
 		if entry == nil || entry.npc == nil {
 			continue
 		}
-		if prompt := entry.npc.Interaction().CompanionPrompt(player); prompt != "" {
-			return prompt, true
+		interaction := entry.npc.Interaction()
+		if interaction.CompanionPrompt(player) == "" {
+			continue
+		}
+		if dist := interaction.DistanceTo(player); dist < best {
+			nearest, best = entry, dist
 		}
 	}
-	return "", false
+	return nearest
+}
+
+// selectActivationTarget picks the one animal that may answer the companion key
+// this frame. It runs before the actors update, so activating the target cannot
+// promote the next animal within the same press.
+func (r *animalRuntime) selectActivationTarget() {
+	if r == nil {
+		return
+	}
+	r.activationTarget = r.nearestActivatable()
+}
+
+func (r *animalRuntime) gateActivation(entry *mapAnimalEntry) {
+	entry.npc.Interaction().SetActivationGate(func() bool {
+		return r.activationTarget == entry
+	})
 }
 
 func (r *animalRuntime) statusLabels() []gamehud.AnimalStatusLabel {

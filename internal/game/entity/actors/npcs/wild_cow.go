@@ -600,10 +600,7 @@ func (c *WildCowNPC) advanceWander(player body.Collidable, space body.BodiesSpac
 		return
 	}
 	nx, ny = moveAnimalPosition(space, c, nx, ny)
-	if nx != x || ny != y {
-		c.SetPosition(nx, ny)
-		c.RefreshCollisions()
-	} else {
+	if !stepAnimal(c, nx, ny) {
 		c.wanderFrames = 0
 	}
 	c.wanderFrames--
@@ -642,10 +639,7 @@ func (c *WildCowNPC) advanceFlee(player body.Collidable, space body.BodiesSpace)
 	nx := x + int(math.Round(ux*wildCowFleeSpeed))
 	ny := y + int(math.Round(uy*wildCowFleeSpeed))
 	nx, ny = moveAnimalPosition(space, c, nx, ny)
-	if nx != x || ny != y {
-		c.SetPosition(nx, ny)
-		c.RefreshCollisions()
-	}
+	stepAnimal(c, nx, ny)
 }
 
 func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpace) {
@@ -661,8 +655,7 @@ func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpa
 		nx := x + int(math.Round(c.retreatDX*CowRetreatSpeed))
 		ny := y + int(math.Round(c.retreatDY*CowRetreatSpeed))
 		nx, ny = moveAnimalPosition(space, c, nx, ny)
-		c.SetPosition(nx, ny)
-		c.RefreshCollisions()
+		stepAnimal(c, nx, ny)
 	case cowModeReturn:
 		x, y := c.GetPositionMin()
 		dx := float64(c.resetX - x)
@@ -681,8 +674,7 @@ func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpa
 		nx := x + int(math.Round(dx/dist*step))
 		ny := y + int(math.Round(dy/dist*step))
 		nx, ny = moveAnimalPosition(space, c, nx, ny)
-		c.SetPosition(nx, ny)
-		c.RefreshCollisions()
+		stepAnimal(c, nx, ny)
 	}
 }
 
@@ -762,10 +754,7 @@ func (c *WildCowNPC) advanceCharge(player body.Collidable, space body.BodiesSpac
 	nx := x + int(math.Round(c.chargeDX*GoatChargeSpeed))
 	ny := y + int(math.Round(c.chargeDY*GoatChargeSpeed))
 	nx, ny = clampBodyPosition(space, c, nx, ny)
-	if nx != x || ny != y {
-		c.SetPosition(nx, ny)
-		c.RefreshCollisions()
-	}
+	stepAnimal(c, nx, ny)
 	c.chargeFrames--
 	if c.chargeFrames > 0 && c.gapDistance(player) > GoatChargeHitPx {
 		return

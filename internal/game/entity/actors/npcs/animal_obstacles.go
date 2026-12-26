@@ -81,3 +81,25 @@ func moveAnimalPosition(space body.BodiesSpace, b body.Collidable, nx, ny int) (
 	}
 	return x, y
 }
+
+// steppingAnimal is an animal actor that moves by position instead of velocity.
+type steppingAnimal interface {
+	body.Collidable
+	RefreshCollisions()
+	FaceWorldVector(dx, dy float64)
+}
+
+// stepAnimal walks the animal to (nx,ny) and turns its sprite along the step.
+// Animals moved by position have no velocity, so the direction resolver cannot
+// turn them. Resets that teleport an animal must use SetPosition instead. It
+// reports whether the animal moved.
+func stepAnimal(b steppingAnimal, nx, ny int) bool {
+	x, y := b.GetPositionMin()
+	if nx == x && ny == y {
+		return false
+	}
+	b.SetPosition(nx, ny)
+	b.RefreshCollisions()
+	b.FaceWorldVector(float64(nx-x), float64(ny-y))
+	return true
+}

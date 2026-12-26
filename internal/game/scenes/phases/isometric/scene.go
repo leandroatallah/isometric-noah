@@ -219,6 +219,7 @@ func (s *Scene) Update() error {
 	if s == nil || s.IsoPhaseScene == nil {
 		return nil
 	}
+	s.runtime.selectActivationTarget()
 	if err := s.IsoPhaseScene.Update(); err != nil {
 		return err
 	}
@@ -228,11 +229,12 @@ func (s *Scene) Update() error {
 		if input.CommandsReader != nil {
 			cmds = input.CommandsReader()
 		}
-		if cmds.ThrowItemCycle && !s.throwCycleHeld && s.runtime.session != nil {
+		halted := s.GameplayHalted()
+		if cmds.ThrowItemCycle && !s.throwCycleHeld && !halted && s.runtime.session != nil {
 			s.runtime.session.CycleThrowItem()
 		}
 		s.throwCycleHeld = cmds.ThrowItemCycle
-		s.runtime.update()
+		s.runtime.update(halted)
 	}
 	return nil
 }

@@ -379,10 +379,7 @@ func (w *WildWolfNPC) stepBy(dx, dy float64, space body.BodiesSpace) {
 	nx := x + int(math.Round(dx))
 	ny := y + int(math.Round(dy))
 	nx2, ny2 := moveAnimalPosition(space, w, nx, ny)
-	if nx2 != x || ny2 != y {
-		w.SetPosition(nx2, ny2)
-		w.RefreshCollisions()
-	}
+	stepAnimal(w, nx2, ny2)
 }
 
 func (w *WildWolfNPC) startKnockback(player body.Collidable) {
