@@ -1,7 +1,8 @@
 ---
 name: Implementer
 description: Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them.
-tier: high
+tier: medium
+effort: medium
 capabilities:
   - read_files
   - write_files

@@ -89,6 +89,8 @@ for source in sorted(SOURCE.glob("*.md")):
     claude = head + [f"tools: {', '.join(tools('claude', meta))}"]
     if meta.get("tier") in CLAUDE_MODELS:
         claude.append(f"model: {CLAUDE_MODELS[meta['tier']]}")
+    if meta.get("effort"):
+        claude.append(f"effort: {meta['effort']}")
     emit("claude", source.stem, markdown(claude, body))
 
     gemini = head + ["kind: local", "tools:"]

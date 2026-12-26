@@ -31,6 +31,13 @@ Three lanes: fast (small), medium (normal feature), full (new contract, package,
 
 The agent picks the lane from the request; the user does not need to name it. State the chosen lane in one line before starting. If scope grows, say so and switch lanes.
 
+**Effort check (Claude Code):** only when the request looks clearly hard or clearly trivial, run `echo $CLAUDE_EFFORT` before starting.
+
+- Hard (design decision, unclear bug, shared contract, cross-package) on `low`/`medium`: stop, suggest `/effort high`, wait for the reply.
+- Trivial on `xhigh`/`max`: stop, suggest `/effort medium`, wait for the reply.
+- Trivial on `high`: mention it in one line and continue.
+- Otherwise continue without comment. Pipeline agents set their own effort.
+
 Full pipeline: Story Architect → Spec Engineer → Implementer → Gatekeeper.
 Human reviews `USER_STORY.md` after Story Architect before Spec Engineer writes `SPEC.md`.
 
@@ -39,6 +46,13 @@ Fast path for small changes: ≤1 package, no contract/package/state-machine/des
 Medium lane: user story → human approval → implement with tests → review. No `SPEC.md`.
 
 See `.agents/WORKFLOW.md`.
+
+## Reports
+
+Write short, normal sentences with important information first. Give detail only when asked.
+
+- Finished task: **Done** / **Check** (one thing to try) / **Watch out** (only if risky, skipped, or failing).
+- Plan: **Goal** / **You decide** (with recommendation) / **Steps**.
 
 ## Before Closing Work
 

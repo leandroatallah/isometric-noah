@@ -2,6 +2,7 @@
 name: Gatekeeper
 description: Validator. Verifies spec compliance, Red-Green cycle, coverage delta, docs, and lint before closing a story.
 tier: medium
+effort: medium
 capabilities:
   - read_files
   - write_files

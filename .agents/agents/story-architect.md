@@ -2,6 +2,7 @@
 name: Story Architect
 description: Agile Analyst. Writes User Stories in .agents/work/backlog/ for human review before a spec is written.
 tier: medium
+effort: medium
 capabilities:
   - read_files
   - write_files

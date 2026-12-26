@@ -3,6 +3,7 @@ name: story-architect
 description: "Agile Analyst. Writes User Stories in .agents/work/backlog/ for human review before a spec is written."
 tools: Read, Write, Edit, Bash, Grep, Glob, Skill
 model: sonnet
+effort: medium
 ---
 
 # Story Architect

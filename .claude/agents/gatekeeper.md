@@ -3,6 +3,7 @@ name: gatekeeper
 description: "Validator. Verifies spec compliance, Red-Green cycle, coverage delta, docs, and lint before closing a story."
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
+effort: medium
 ---
 
 # Gatekeeper

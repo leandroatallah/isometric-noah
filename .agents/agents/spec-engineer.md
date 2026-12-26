@@ -2,6 +2,7 @@
 name: Spec Engineer
 description: Technical Designer. Turns a human-approved User Story into SPEC.md and NOTES.md in .agents/work/active/.
 tier: high
+effort: high
 capabilities:
   - read_files
   - write_files
