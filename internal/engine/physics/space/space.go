@@ -130,8 +130,17 @@ func (s *Space) Bodies() []body.Collidable {
 
 // ResolveCollisions compare a body parameter with all bodies in space.
 // Returns boolean values if is touching or blocking.
+// collisionIgnorer is implemented by bodies that temporarily skip collision
+// resolution (for example the player under --ignore-collisions).
+type collisionIgnorer interface {
+	IgnoreCollisions() bool
+}
+
 func (s *Space) ResolveCollisions(body body.Collidable) (touching bool, blocking bool) {
 	if body == nil {
+		return false, false
+	}
+	if ignorer, ok := body.(collisionIgnorer); ok && ignorer.IgnoreCollisions() {
 		return false, false
 	}
 

@@ -9,12 +9,13 @@ import (
 )
 
 type testCollidable struct {
-	id          string
-	rect        image.Rectangle
-	obstructive bool
-	touchCount  int
-	blockCount  int
-	owner       interface{}
+	id               string
+	rect             image.Rectangle
+	obstructive      bool
+	touchCount       int
+	blockCount       int
+	owner            interface{}
+	ignoreCollisions bool
 }
 
 func newTestCollidable(id string, rect image.Rectangle, obstructive bool) *testCollidable {
@@ -112,6 +113,14 @@ func (c *testCollidable) IsObstructive() bool {
 
 func (c *testCollidable) SetIsObstructive(value bool) {
 	c.obstructive = value
+}
+
+func (c *testCollidable) IgnoreCollisions() bool {
+	return c.ignoreCollisions
+}
+
+func (c *testCollidable) SetIgnoreCollisions(value bool) {
+	c.ignoreCollisions = value
 }
 
 func (c *testCollidable) AddCollision(list ...contractsbody.Collidable) {

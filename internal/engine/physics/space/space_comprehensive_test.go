@@ -8,6 +8,26 @@ import (
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 )
 
+func TestSpace_ResolveCollisions_IgnoreCollisions(t *testing.T) {
+	s := NewSpace()
+	mover := newTestCollidable("player", image.Rect(0, 0, 10, 10), false)
+	mover.SetIgnoreCollisions(true)
+	obstacle := newTestCollidable("wall", image.Rect(5, 0, 15, 10), true)
+	s.AddBody(mover)
+	s.AddBody(obstacle)
+
+	touching, blocking := s.ResolveCollisions(mover)
+	if touching || blocking {
+		t.Errorf("ResolveCollisions with ignored collisions = (touching=%v, blocking=%v); want (false, false)", touching, blocking)
+	}
+	if mover.touchCount != 0 || obstacle.touchCount != 0 {
+		t.Errorf("touch callbacks = (%d,%d); want (0,0)", mover.touchCount, obstacle.touchCount)
+	}
+	if mover.blockCount != 0 || obstacle.blockCount != 0 {
+		t.Errorf("block callbacks = (%d,%d); want (0,0)", mover.blockCount, obstacle.blockCount)
+	}
+}
+
 // Test HasCollision function
 func TestHasCollision_Overlapping(t *testing.T) {
 	a := newTestCollidable("a", image.Rect(0, 0, 10, 10), false)

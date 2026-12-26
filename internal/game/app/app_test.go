@@ -3,6 +3,9 @@ package gamesetup
 import (
 	"os"
 	"testing"
+
+	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
+	"github.com/boilerplate/ebiten-template/internal/engine/debug"
 )
 
 func TestMain(m *testing.M) {
@@ -28,6 +31,39 @@ func TestNewConfig(t *testing.T) {
 	if cfg.DefaultVolume != DefaultVolume {
 		t.Errorf("expected DefaultVolume %f, got %f", DefaultVolume, cfg.DefaultVolume)
 	}
+	if cfg.IgnoreCollisions {
+		t.Error("expected IgnoreCollisions false by default")
+	}
+}
+
+func TestRegisterDebugFlags_IgnoreCollisions(t *testing.T) {
+	oldCfg := *config.Get()
+	t.Cleanup(func() {
+		config.Set(&oldCfg)
+		debug.Reset()
+	})
+	debug.Reset()
+	config.Set(&config.AppConfig{})
+	RegisterDebugFlags()
+
+	for _, entry := range debug.List() {
+		if entry.Name != "ignore_collisions" {
+			continue
+		}
+		if entry.Ptr == nil {
+			t.Fatal("ignore_collisions registry entry has nil pointer")
+		}
+		*entry.Ptr = true
+		if !config.Get().IgnoreCollisions {
+			t.Error("toggling ignore_collisions did not enable config flag")
+		}
+		*entry.Ptr = false
+		if config.Get().IgnoreCollisions {
+			t.Error("toggling ignore_collisions did not disable config flag")
+		}
+		return
+	}
+	t.Fatal("ignore_collisions not found in debug registry")
 }
 
 func TestGetPhases(t *testing.T) {

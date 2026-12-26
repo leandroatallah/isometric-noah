@@ -8,6 +8,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	contractscombat "github.com/boilerplate/ebiten-template/internal/engine/contracts/combat"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/context"
+	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/debug"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors/movement"
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
@@ -274,6 +275,9 @@ func (c *Character) MovementState() movement.MovementState {
 }
 
 func (c *Character) Update(space body.BodiesSpace) error {
+	if c.CollidableBody != nil && c.ID() == "player" {
+		c.SetIgnoreCollisions(config.Get().IgnoreCollisions)
+	}
 	if c.Freeze() {
 		return nil
 	}

@@ -17,9 +17,10 @@ type CollidableBody struct {
 	*Body
 
 	Ownership
-	Touchable     body.Touchable
-	collisionList []body.Collidable
-	isObstructive bool
+	Touchable        body.Touchable
+	collisionList    []body.Collidable
+	isObstructive    bool
+	ignoreCollisions bool
 
 	// Accumulators for sub-pixel movement
 	accumulatorX16 int
@@ -81,6 +82,17 @@ func (b *CollidableBody) SetIsObstructive(value bool) {
 
 func (b *CollidableBody) IsObstructive() bool {
 	return b.isObstructive
+}
+
+// SetIgnoreCollisions controls whether this body skips collision resolution
+// while moving. Used by debug flags such as --ignore-collisions.
+func (b *CollidableBody) SetIgnoreCollisions(value bool) {
+	b.ignoreCollisions = value
+}
+
+// IgnoreCollisions reports whether this body skips collision resolution.
+func (b *CollidableBody) IgnoreCollisions() bool {
+	return b.ignoreCollisions
 }
 
 func (b *CollidableBody) OnTouch(other body.Collidable) {
@@ -183,13 +195,15 @@ func (b *CollidableBody) ApplyValidPosition(distance16 int, isXAxis bool, space 
 			b.SetPosition16(lastX16, lastY16+step16)
 		}
 
-		// Check if this new position causes a collision.
-		_, blocking := space.ResolveCollisions(b)
-		if blocking {
-			// A collision occurred. Revert to the last valid position.
-			b.SetPosition16(lastX16, lastY16)
-			isBlocking = true
-			break
+		// Check if this new position causes a collision unless disabled.
+		if !b.ignoreCollisions {
+			_, blocking := space.ResolveCollisions(b)
+			if blocking {
+				// A collision occurred. Revert to the last valid position.
+				b.SetPosition16(lastX16, lastY16)
+				isBlocking = true
+				break
+			}
 		}
 		pixelsMoved += step
 	}

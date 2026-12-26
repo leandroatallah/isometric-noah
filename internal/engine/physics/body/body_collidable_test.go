@@ -407,6 +407,36 @@ func TestCollidableBody_ApplyValidPosition_Blocked(t *testing.T) {
 	}
 }
 
+func TestCollidableBody_ApplyValidPosition_IgnoreCollisions(t *testing.T) {
+	cb := NewCollidableBodyFromRect(NewRect(0, 0, 10, 10))
+	cb.SetID("player")
+	cb.SetIgnoreCollisions(true)
+	if !cb.IgnoreCollisions() {
+		t.Fatal("IgnoreCollisions() = false after SetIgnoreCollisions(true)")
+	}
+
+	obstacle := NewCollidableBodyFromRect(NewRect(5, 0, 10, 10))
+	obstacle.SetID("obstacle")
+	obstacle.SetIsObstructive(true)
+
+	space := newMockBodiesSpace()
+	space.AddBody(obstacle)
+	space.AddBody(cb)
+
+	x, y, blocked := cb.ApplyValidPosition(fp16.To16(10), true, space)
+	if x != 10 || y != 0 {
+		t.Errorf("position with ignored collisions = (%d,%d); want (10,0)", x, y)
+	}
+	if blocked {
+		t.Error("blocked = true with ignored collisions; want false")
+	}
+
+	cb.SetIgnoreCollisions(false)
+	if cb.IgnoreCollisions() {
+		t.Fatal("IgnoreCollisions() = true after SetIgnoreCollisions(false)")
+	}
+}
+
 func TestCollidableBody_ApplyValidPosition_Negative(t *testing.T) {
 	cb := NewCollidableBodyFromRect(NewRect(0, 0, 10, 10))
 	cb.SetID("moving")
