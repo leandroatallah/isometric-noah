@@ -68,7 +68,7 @@ func TestRockItemSpriteSheetsMatchBodyRect(t *testing.T) {
 	}
 }
 
-func TestRockItemInteractHitsGrantStoneOnlyOnRemoval(t *testing.T) {
+func TestRockItemInteractHitsDropStoneCollectibleOnBreak(t *testing.T) {
 	ctx := newTestCtx()
 	materials := NewMaterials()
 
@@ -124,7 +124,8 @@ func TestRockItemInteractHitsGrantStoneOnlyOnRemoval(t *testing.T) {
 		t.Errorf("stone = %d after second hit; want 0", materials.Stone())
 	}
 
-	// The last hit breaks the rock, but stone waits until the rock is removed.
+	// The last hit breaks the rock and drops a stone collectible, but stone
+	// waits until the player picks it up.
 	rock.cooldown = 0
 	rock.Interact(player)
 	if rock.Hits() != RockHitsNeeded {
@@ -134,7 +135,19 @@ func TestRockItemInteractHitsGrantStoneOnlyOnRemoval(t *testing.T) {
 		t.Errorf("state = %v; want broken", rock.State())
 	}
 	if materials.Stone() != 0 {
-		t.Errorf("stone = %d on break; want 0 until removal", materials.Stone())
+		t.Errorf("stone = %d on break; want 0 until pickup", materials.Stone())
+	}
+	drops := rock.Drops()
+	if len(drops) < 1 || len(drops) > 2 {
+		t.Fatalf("drops = %d; want 1 or 2 stone collectibles", len(drops))
+	}
+	for _, drop := range drops {
+		if drop.Kind() != CollectibleStone {
+			t.Errorf("drop kind = %v; want stone", drop.Kind())
+		}
+		if drop.Materials() != materials {
+			t.Error("drop must grant to the shared materials counter")
+		}
 	}
 
 	// A broken rock ignores interact even after the cooldown ends.
@@ -163,16 +176,17 @@ func TestRockItemInteractHitsGrantStoneOnlyOnRemoval(t *testing.T) {
 	if !rock.IsRemoved() {
 		t.Error("broken rock must remove itself after the break animation")
 	}
-	if materials.Stone() != RockStoneReward {
-		t.Errorf("stone = %d on removal; want %d", materials.Stone(), RockStoneReward)
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d on removal; want 0 until pickup", materials.Stone())
 	}
 
-	// Further updates must not grant the reward again.
+	// Further updates must not create another drop.
+	before := len(rock.Drops())
 	if err := rock.Update(nil); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if materials.Stone() != RockStoneReward {
-		t.Errorf("stone = %d after extra update; want %d", materials.Stone(), RockStoneReward)
+	if got := len(rock.Drops()); got != before {
+		t.Errorf("drops after extra update = %d; want %d", got, before)
 	}
 }
 
@@ -301,7 +315,7 @@ func TestInitItemMapHasRockAndSharesMaterials(t *testing.T) {
 	}
 }
 
-func TestRockBlocksMiningWhenStoneRequirementIsMet(t *testing.T) {
+func TestRockCanStillBeMinedWhenStoneRequirementIsMet(t *testing.T) {
 	ctx := newTestCtx()
 	materials := NewMaterials()
 	materials.SetLimits(-1, 0)
@@ -312,17 +326,23 @@ func TestRockBlocksMiningWhenStoneRequirementIsMet(t *testing.T) {
 	player := &mocks.MockActor{Id: "player"}
 	player.SetPosition(110, 110)
 
-	if got := rock.InteractionPrompt(); got != "Stone is enough for the Ark" {
-		t.Errorf("prompt = %q; want Stone is enough for the Ark", got)
+	if got := rock.InteractionPrompt(); got != "Mine rock" {
+		t.Errorf("prompt = %q; want Mine rock", got)
 	}
 	if !rock.CanInteract(player) {
-		t.Error("rock must stay interactable in range so the prompt can explain the cap")
+		t.Error("rock must stay interactable in range when stone is full")
 	}
-	rock.Interact(player)
-	if rock.Hits() != 0 {
-		t.Errorf("hits = %d when stone is full; want 0", rock.Hits())
+	for i := 0; i < RockHitsNeeded; i++ {
+		rock.cooldown = 0
+		rock.Interact(player)
 	}
-	if rock.State() != items.Idle {
-		t.Errorf("state = %v when stone is full; want idle", rock.State())
+	if rock.Hits() != RockHitsNeeded {
+		t.Errorf("hits = %d when stone is full; want %d", rock.Hits(), RockHitsNeeded)
+	}
+	if rock.State() != RockBroken {
+		t.Errorf("state = %v when stone is full; want broken", rock.State())
+	}
+	if materials.Stone() != 0 {
+		t.Errorf("stone = %d when stone is full; want 0 (cap blocks the grant)", materials.Stone())
 	}
 }

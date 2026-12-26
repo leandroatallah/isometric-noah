@@ -273,7 +273,8 @@ func (f *FarmAnimalNPC) Update(space body.BodiesSpace) error {
 	if f == nil || f.IsoCharacter == nil {
 		return nil
 	}
-	f.wander()
+	prevX, prevY := f.GetPositionMin()
+	f.wander(space)
 
 	var player body.Collidable
 	if f.player != nil {
@@ -302,11 +303,18 @@ func (f *FarmAnimalNPC) Update(space body.BodiesSpace) error {
 	if err := f.IsoCharacter.Update(space); err != nil {
 		return err
 	}
+	curX, curY := f.GetPositionMin()
+	if !canAnimalOccupy(space, f, curX, curY) {
+		f.SetPosition(prevX, prevY)
+		f.RefreshCollisions()
+		f.rest()
+		return nil
+	}
 	f.clampInSpace(space)
 	return nil
 }
 
-func (f *FarmAnimalNPC) wander() {
+func (f *FarmAnimalNPC) wander(space body.BodiesSpace) {
 	if f.activated || f.Immobile() {
 		f.rest()
 		return
@@ -324,21 +332,26 @@ func (f *FarmAnimalNPC) wander() {
 		f.halt()
 		return
 	}
-	f.beginWalk()
+	f.beginWalk(space)
 }
 
-func (f *FarmAnimalNPC) beginWalk() {
+func (f *FarmAnimalNPC) beginWalk(space body.BodiesSpace) {
 	cx, cy := footAnchor(f)
 	tx, ty := f.home.X, f.home.Y
+	shape := f.GetShape()
 	for range 8 {
 		angle := f.rnd.Float64() * 2 * math.Pi
 		dist := f.rnd.Float64() * f.radius
 		nx := f.home.X + int(math.Round(math.Cos(angle)*dist))
 		ny := f.home.Y + int(math.Round(math.Sin(angle)*dist))
-		if nx != cx || ny != cy {
-			tx, ty = nx, ny
-			break
+		if nx == cx && ny == cy {
+			continue
 		}
+		if !canAnimalOccupy(space, f, nx-shape.Width()/2, ny-shape.Height()) {
+			continue
+		}
+		tx, ty = nx, ny
+		break
 	}
 	f.target = image.Point{X: tx, Y: ty}
 	f.moving = true

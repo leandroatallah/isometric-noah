@@ -73,8 +73,9 @@ Return the animal to the farm
 - **Path unlocking:** Interacting with a resource node harvests the material and
   clears the path in the same action.
 - **Collection cap:** Once Noah holds enough of a resource to cover the Ark's
-  remaining requirement, nodes of that type stop granting material and their
-  prompt explains that the resource is enough for the Ark.
+  remaining requirement, nodes of that type stop granting material. Rocks stay
+  blocked with a prompt that explains why. Trees stay choppable so Noah can
+  clear them out of the way, but chopping them grants no wood.
 - **Single requirement list:** The Ark uses one flat wood/stone requirement list
   (`6 wood, 3 stone` for the MVP) rather than hidden stages. Deposits are
   partial: Noah deposits whatever he carries toward the remainder and returns

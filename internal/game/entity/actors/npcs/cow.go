@@ -138,8 +138,18 @@ func NewCowNPC(
 
 // Update wanders, then advances the character.
 func (n *CowNPC) Update(space body.BodiesSpace) error {
+	prevX, prevY := n.GetPositionMin()
 	n.wander()
-	return n.IsoCharacter.Update(space)
+	if err := n.IsoCharacter.Update(space); err != nil {
+		return err
+	}
+	curX, curY := n.GetPositionMin()
+	if !canAnimalOccupy(space, n, curX, curY) {
+		n.SetPosition(prevX, prevY)
+		n.RefreshCollisions()
+		n.rest()
+	}
+	return nil
 }
 
 // SetRandomSeed replaces the random source, so tests can pin a walk sequence.

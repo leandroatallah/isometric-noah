@@ -46,6 +46,9 @@ func (s *IsoPhaseScene) InteractTarget() Interactable {
 	if s == nil || s.deathActive || !s.hasPlayer || s.player == nil || s.space == nil {
 		return nil
 	}
+	if s.dialogueSpeaking() {
+		return nil
+	}
 	if s.interactTarget != nil && !s.interactTarget.CanInteract(s.player) {
 		return nil
 	}

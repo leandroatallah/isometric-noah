@@ -67,44 +67,73 @@ func NewIsometricPhaseSceneWithSession(
 	runtime := newAnimalRuntime(ctx, session, IsoConfig)
 	var scene *Scene
 	var isoScene *isometricphasescene.IsoPhaseScene
-	interactionHUD := gamehud.NewInteractionPromptHUD(func() (string, bool) {
+	resourceHealthHUD := gamehud.NewResourceHealthHUD(func() []gamehud.ResourceHealthBar {
 		if isoScene == nil {
-			return "", false
+			return nil
 		}
-		target := isoScene.InteractTarget()
-		if target == nil {
-			return "", false
-		}
-		if provider, ok := target.(interface{ InteractionPrompt() string }); ok {
-			if label := provider.InteractionPrompt(); label != "" {
-				return label, true
-			}
-		}
-		return "Interact", true
-	}, ctx.Font)
-	capturePromptHUD := gamehud.NewInteractionPromptHUD(func() (string, bool) {
-		if scene == nil || scene.runtime == nil {
-			return "", false
-		}
-		return scene.runtime.capturePrompt()
-	}, ctx.Font)
-	companionPromptHUD := gamehud.NewCompanionPromptHUD(func() (string, bool) {
-		if scene == nil || scene.runtime == nil {
-			return "", false
-		}
-		return scene.runtime.companionPrompt()
-	}, ctx.Font)
-	callPromptHUD := gamehud.NewKeyedPromptHUD("F", func() (string, bool) {
-		if scene == nil || scene.runtime == nil {
-			return "", false
-		}
-		return scene.runtime.callPrompt()
-	}, ctx.Font)
-	animalHintHUD := gamehud.NewAnimalHintHUD(func() (string, bool) {
-		if scene == nil || scene.runtime == nil {
-			return "", false
-		}
-		return scene.runtime.hint()
+		return resourceHealthBars(isoScene)
+	})
+	// One bottom-center slot shows only the highest-priority active prompt.
+	promptHUD := gamehud.NewPriorityPromptHUD([]gamehud.PromptCandidate{
+		{
+			Priority:  gamehud.PromptPriorityInteraction,
+			ActionKey: "E",
+			Source: func() (string, bool) {
+				if isoScene == nil {
+					return "", false
+				}
+				target := isoScene.InteractTarget()
+				if target == nil {
+					return "", false
+				}
+				if provider, ok := target.(interface{ InteractionPrompt() string }); ok {
+					if label := provider.InteractionPrompt(); label != "" {
+						return label, true
+					}
+				}
+				return "Interact", true
+			},
+		},
+		{
+			Priority: gamehud.PromptPriorityHint,
+			Keyless:  true,
+			Source: func() (string, bool) {
+				if scene == nil || scene.runtime == nil {
+					return "", false
+				}
+				return scene.runtime.hint()
+			},
+		},
+		{
+			Priority:  gamehud.PromptPriorityCapture,
+			ActionKey: "E",
+			Source: func() (string, bool) {
+				if scene == nil || scene.runtime == nil {
+					return "", false
+				}
+				return scene.runtime.capturePrompt()
+			},
+		},
+		{
+			Priority:  gamehud.PromptPriorityCompanion,
+			ActionKey: "C",
+			Source: func() (string, bool) {
+				if scene == nil || scene.runtime == nil {
+					return "", false
+				}
+				return scene.runtime.companionPrompt()
+			},
+		},
+		{
+			Priority:  gamehud.PromptPriorityCall,
+			ActionKey: "F",
+			Source: func() (string, bool) {
+				if scene == nil || scene.runtime == nil {
+					return "", false
+				}
+				return scene.runtime.callPrompt()
+			},
+		},
 	}, ctx.Font)
 	animalStatusHUD := gamehud.NewAnimalStatusHUD(func() []gamehud.AnimalStatusLabel {
 		if scene == nil || scene.runtime == nil {
@@ -162,11 +191,8 @@ func NewIsometricPhaseSceneWithSession(
 			resourceHUD.Draw(screen)
 			throwItemHUD.Draw(screen)
 			arkHUD.Draw(screen)
-			interactionHUD.Draw(screen)
-			capturePromptHUD.Draw(screen)
-			companionPromptHUD.Draw(screen)
-			callPromptHUD.Draw(screen)
-			animalHintHUD.Draw(screen)
+			resourceHealthHUD.Draw(screen)
+			promptHUD.Draw(screen)
 			throwChargeHUD.Draw(screen)
 			animalStatusHUD.Draw(screen)
 			tutorialHUD.Draw(screen)

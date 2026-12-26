@@ -283,8 +283,8 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 		}
 	}
 	cow, ok := byID["cow_0"]
-	if !ok || cow.X != 3600 || cow.Y != 900 {
-		t.Errorf("forest cow marker = %+v ok=%v; want cow_0 at (3600,900)", cow, ok)
+	if !ok || cow.X != 3600 || cow.Y != 704 {
+		t.Errorf("forest cow marker = %+v ok=%v; want cow_0 at (3600,704)", cow, ok)
 	}
 	wantCow := map[string]string{
 		"body_id":          "cow_0",
@@ -297,7 +297,7 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 		"interact_radius":  "200",
 		"spook_radius":     "80",
 		"reset_x":          "3600",
-		"reset_y":          "900",
+		"reset_y":          "704",
 	}
 	for key, want := range wantCow {
 		if got := cow.Properties[key]; got != want {
@@ -624,9 +624,9 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 		}
 		if cow, ok := animalByID[world.CowMountID]; !ok {
 			t.Error("forest missing cow_0 animal marker")
-		} else if cow.X != 3600 || cow.Y != 900 ||
-			cow.Properties["reset_x"] != "3600" || cow.Properties["reset_y"] != "900" {
-			t.Errorf("forest cow_0 = (%d,%d,%v); want (3600,900) with matching reset",
+		} else if cow.X != 3600 || cow.Y != 704 ||
+			cow.Properties["reset_x"] != "3600" || cow.Properties["reset_y"] != "704" {
+			t.Errorf("forest cow_0 = (%d,%d,%v); want (3600,704) with matching reset",
 				cow.X, cow.Y, cow.Properties)
 		}
 		checkAnchors(t, "forest", forest, anchors)

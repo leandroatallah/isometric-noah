@@ -739,7 +739,10 @@ func (s *IsoPhaseScene) fullUpdate() error {
 	if s.hasPlayer && s.player != nil {
 		space.ResolveCollisions(s.player)
 	}
-	if !frozen {
+	if frozen {
+		// Dialogue hides the action prompt and highlight.
+		s.interactTarget = nil
+	} else {
 		s.handleInteraction()
 	}
 	space.ProcessRemovals()

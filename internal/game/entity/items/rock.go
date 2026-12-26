@@ -2,6 +2,7 @@ package gameitems
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/animation"
@@ -60,10 +61,12 @@ func init() {
 type RockItem struct {
 	items.BaseItem
 
-	materials *Materials
-	hits      int
-	cooldown  int
-	rewarded  bool
+	materials        *Materials
+	hits             int
+	cooldown         int
+	healthShowFrames int
+	drops            []*CollectibleItem
+	pendingDrops     []*CollectibleItem
 }
 
 // NewRockItem builds a rock from a Tiled Items layer spawn point. materials
@@ -117,18 +120,23 @@ func NewRockItem(
 	return rock, nil
 }
 
-// Update ticks the hit cooldown, grants stone when the break ends, and removes
-// the rock.
+// Update ticks the hit cooldown, removes the broken rock after its animation,
+// and advances the health bar timer.
 func (r *RockItem) Update(space body.BodiesSpace) error {
 	if r.cooldown > 0 {
 		r.cooldown--
 	}
+	if r.healthShowFrames > 0 {
+		r.healthShowFrames--
+	}
+	if len(r.pendingDrops) > 0 && space != nil {
+		for _, drop := range r.pendingDrops {
+			space.AddBody(drop)
+		}
+		r.pendingDrops = nil
+	}
 
 	if !r.IsRemoved() && r.State() == RockBroken && r.IsAnimationFinished() {
-		if !r.rewarded {
-			r.rewarded = true
-			r.materials.AddStone(RockStoneReward)
-		}
 		r.SetRemoved(true)
 	}
 
@@ -143,21 +151,18 @@ func (r *RockItem) CanInteract(player body.Collidable) bool {
 	return inInteractRange(r, player)
 }
 
-// Interact lands one mining hit when the player is in range, the cooldown is
-// over, and the Ark still needs stone.
+// Interact lands one mining hit when the player is in range and the cooldown is
+// over. A rock stays mineable when the Ark already has enough stone so the
+// player can clear it out of the way; the materials cap then grants no stone.
 func (r *RockItem) Interact(player body.Collidable) {
-	if !r.CanInteract(player) || r.cooldown > 0 || !r.materials.CanCollectStone() {
+	if !r.CanInteract(player) || r.cooldown > 0 {
 		return
 	}
-	r.hit()
+	r.hit(player)
 }
 
 // InteractionPrompt returns the action label shown while the rock is in range.
-// Once the stone requirement is met it explains why mining is blocked.
 func (r *RockItem) InteractionPrompt() string {
-	if !r.materials.CanCollectStone() {
-		return "Stone is enough for the Ark"
-	}
 	return "Mine rock"
 }
 
@@ -171,20 +176,51 @@ func (r *RockItem) Materials() *Materials {
 	return r.materials
 }
 
+// Drops returns the collectibles this rock dropped when it broke.
+func (r *RockItem) Drops() []*CollectibleItem {
+	return append([]*CollectibleItem(nil), r.drops...)
+}
+
 // hit lands one mining hit: it advances the rock aspect and breaks the rock on
-// the last hit. Stone is granted later, when the broken rock is removed.
-func (r *RockItem) hit() {
+// the last hit. The broken rock drops a stone collectible.
+func (r *RockItem) hit(player body.Collidable) {
 	r.hits++
 	r.cooldown = RockHitCooldownFrames
+	r.healthShowFrames = ResourceHealthVisibleFrames
 	r.playHitSound()
 
 	switch {
 	case r.hits >= RockHitsNeeded:
+		r.spawnStoneDrop(player)
 		r.setState(RockBroken)
+		r.healthShowFrames = 0
 	case r.hits == RockHitsNeeded-1:
 		r.setState(RockReduced)
 	default:
 		r.setState(RockCracked)
+	}
+}
+
+func (r *RockItem) spawnStoneDrop(player body.Collidable) {
+	ctx := r.TypedAppContext()
+	if ctx == nil {
+		return
+	}
+	seed := ResourceDropSeed(r)
+	positions := ResourceDropPositions(r, ResourceDropCount(seed), seed)
+	for i, pos := range positions {
+		drop, err := NewStoneCollectible(ctx, pos.X, pos.Y, fmt.Sprintf("%s_stone_drop_%d", r.ID(), i), r.materials)
+		if err != nil {
+			log.Printf("rock %q: create stone drop: %v", r.ID(), err)
+			continue
+		}
+		drop.SetPlayerStart(player)
+		r.drops = append(r.drops, drop)
+		if ctx.Space != nil {
+			ctx.Space.AddBody(drop)
+			continue
+		}
+		r.pendingDrops = append(r.pendingDrops, drop)
 	}
 }
 

@@ -80,11 +80,11 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if cow.ID() != "cow_0" {
 		t.Errorf("cow ID = %q; want cow_0", cow.ID())
 	}
-	if x, y := cow.GetPositionMin(); x != 3600 || y != 900 {
-		t.Errorf("cow spawn = (%d,%d); want (3600,900)", x, y)
+	if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
+		t.Errorf("cow spawn = (%d,%d); want (3600,704)", x, y)
 	}
-	if x, y := cow.ResetPoint(); x != 3600 || y != 900 {
-		t.Errorf("cow reset = (%d,%d); want (3600,900)", x, y)
+	if x, y := cow.ResetPoint(); x != 3600 || y != 704 {
+		t.Errorf("cow reset = (%d,%d); want (3600,704)", x, y)
 	}
 	a := cow.Animal()
 	if a.Behaviour() != animals.BehaviourSkittish || a.Use() != animals.UseMount || a.Name() != "cow" {
@@ -172,7 +172,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 		cmds.Call = false
 		if step < 3 {
 			advanceSceneUntilCowStressed(t, scene, cow)
-			if x, y := cow.GetPositionMin(); x != 3600 || y != 900 {
+			if x, y := cow.GetPositionMin(); x != 3600 || y != 704 {
 				t.Errorf("cow position after return (call %d) = (%d,%d); want reset point", step, x, y)
 			}
 		}
@@ -269,7 +269,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	if got, want := restored.Animal().StatusLabel(), "Captured"; got != want {
 		t.Errorf("re-entry cow label = %q; want %q", got, want)
 	}
-	if x, y := restored.GetPositionMin(); x != 3600 || y != 900 {
+	if x, y := restored.GetPositionMin(); x != 3600 || y != 704 {
 		t.Errorf("re-entry cow position = (%d,%d); want reset point", x, y)
 	}
 }

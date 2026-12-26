@@ -2,6 +2,7 @@ package gamehud
 
 import (
 	"image/color"
+	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/assets/font"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -16,6 +17,22 @@ const (
 	interactionPromptBottomGap = 10
 	interactionPromptActionKey = "E"
 	companionPromptActionKey   = "C"
+)
+
+// Action prompt priorities for the single bottom-center prompt slot. Lower
+// values win when several prompts are active at the same time.
+const (
+	// PromptPriorityInteraction is the scene's current interact target
+	// (talk, harvest, exit, ark deposit).
+	PromptPriorityInteraction = 0
+	// PromptPriorityHint is a keyless warning such as "Back away from the cow!".
+	PromptPriorityHint = 1
+	// PromptPriorityCapture is the animal capture prompt.
+	PromptPriorityCapture = 2
+	// PromptPriorityCompanion is the companion/mount activation prompt.
+	PromptPriorityCompanion = 3
+	// PromptPriorityCall is the animal call prompt.
+	PromptPriorityCall = 4
 )
 
 // InteractionPromptSource returns the current action label and whether a
@@ -86,8 +103,83 @@ func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 		}
 		textLabel = interactionPromptKeyText(actionKey, label)
 	}
+	drawPromptBox(screen, h.font, textLabel)
+}
+
+// PromptCandidate is one action prompt that can hold the shared action prompt
+// slot. Priority orders it against the other candidates.
+type PromptCandidate struct {
+	Priority  int
+	ActionKey string
+	Keyless   bool
+	Source    InteractionPromptSource
+}
+
+// PriorityPromptHUD draws at most one action prompt. Each frame it asks every
+// candidate for its label and draws only the active candidate with the lowest
+// Priority value. Ties keep the first candidate in the list.
+type PriorityPromptHUD struct {
+	candidates []PromptCandidate
+	font       *font.FontText
+}
+
+// NewPriorityPromptHUD builds a HUD that shows only the highest-priority
+// active prompt from candidates.
+func NewPriorityPromptHUD(candidates []PromptCandidate, fontText *font.FontText) *PriorityPromptHUD {
+	return &PriorityPromptHUD{
+		candidates: append([]PromptCandidate(nil), candidates...),
+		font:       fontText,
+	}
+}
+
+// ActivePrompt returns the formatted text of the prompt selected for display,
+// or false when no candidate is active.
+func (h *PriorityPromptHUD) ActivePrompt() (string, bool) {
+	if h == nil {
+		return "", false
+	}
+	bestPriority := math.MaxInt
+	var bestText string
+	for _, c := range h.candidates {
+		if c.Source == nil {
+			continue
+		}
+		label, ok := c.Source()
+		if !ok || label == "" || c.Priority >= bestPriority {
+			continue
+		}
+		textLabel := label
+		if !c.Keyless {
+			key := c.ActionKey
+			if key == "" {
+				key = interactionPromptActionKey
+			}
+			textLabel = interactionPromptKeyText(key, label)
+		}
+		bestPriority = c.Priority
+		bestText = textLabel
+	}
+	if bestText == "" {
+		return "", false
+	}
+	return bestText, true
+}
+
+// Draw renders the single selected prompt.
+func (h *PriorityPromptHUD) Draw(screen *ebiten.Image) {
+	if h == nil || screen == nil || h.font == nil {
+		return
+	}
+	textLabel, ok := h.ActivePrompt()
+	if !ok {
+		return
+	}
+	drawPromptBox(screen, h.font, textLabel)
+}
+
+func drawPromptBox(screen *ebiten.Image, fontText *font.FontText, textLabel string) {
 	bounds := screen.Bounds()
-	textW, textH := text.Measure(textLabel, h.font.NewFace(interactionPromptSize), 0)
+	textW, textH := text.Measure(textLabel, fontText.NewFace(interactionPromptSize), 0)
 	boxW := float32(textW) + 2*interactionPromptPadX
 	boxH := float32(textH) + 2*interactionPromptPadY
 
@@ -100,7 +192,7 @@ func (h *InteractionPromptHUD) Draw(screen *ebiten.Image) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(float64(x+interactionPromptPadX), float64(y+interactionPromptPadY))
 	op.ColorScale.ScaleWithColor(color.White)
-	h.font.Draw(screen, textLabel, interactionPromptSize, op)
+	fontText.Draw(screen, textLabel, interactionPromptSize, op)
 }
 
 func interactionPromptText(label string) string {
