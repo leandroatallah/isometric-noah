@@ -115,28 +115,6 @@ func (f FailureReaction) Valid() bool {
 	}
 }
 
-// CallMove is how a species moves after a calm call.
-type CallMove string
-
-const (
-	// CallMoveRetreatReturn walks away and returns to the reset point.
-	CallMoveRetreatReturn CallMove = "retreat_return"
-	// CallMoveAvoid moves away from Noah in the avoid state.
-	CallMoveAvoid CallMove = "avoid"
-	// CallMoveNone means the species has no call-move behaviour.
-	CallMoveNone CallMove = "none"
-)
-
-// Valid reports whether the call-move style is known.
-func (m CallMove) Valid() bool {
-	switch m {
-	case CallMoveRetreatReturn, CallMoveAvoid, CallMoveNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // SpeciesRule holds the per-species taming rule values.
 type SpeciesRule struct {
 	InteractRadius  int             `json:"interact_radius"`
@@ -144,7 +122,9 @@ type SpeciesRule struct {
 	SpookRadius     int             `json:"spook_radius"`
 	CallSteps       int             `json:"call_steps"`
 	FailureReaction FailureReaction `json:"failure_reaction"`
-	CallMove        CallMove        `json:"call_move"`
+	// CallRetreatDistance is how far the animal walks away after a calm call,
+	// in world pixels.
+	CallRetreatDistance int `json:"call_retreat_distance"`
 }
 
 // Species is one animal roster entry from species.json.
@@ -252,14 +232,12 @@ func validateSpecies(s *Species, index int) error {
 	if s.FoodSteps < 0 || s.VisionRadius < 0 || s.CalmHoldFrames < 0 {
 		return fail("wolf values must not be negative")
 	}
-	if s.Rule.InteractRadius < 0 || s.Rule.AwarenessRadius < 0 || s.Rule.SpookRadius < 0 || s.Rule.CallSteps < 0 {
+	if s.Rule.InteractRadius < 0 || s.Rule.AwarenessRadius < 0 || s.Rule.SpookRadius < 0 ||
+		s.Rule.CallSteps < 0 || s.Rule.CallRetreatDistance < 0 {
 		return fail("rule values must not be negative")
 	}
 	if s.Rule.FailureReaction != "" && !s.Rule.FailureReaction.Valid() {
 		return fail("invalid failure_reaction %q", s.Rule.FailureReaction)
-	}
-	if s.Rule.CallMove != "" && !s.Rule.CallMove.Valid() {
-		return fail("invalid call_move %q", s.Rule.CallMove)
 	}
 	switch s.TamingRule {
 	case TamingRuleCallShoutMood:
@@ -278,8 +256,8 @@ func validateSpecies(s *Species, index int) error {
 		if !s.Rule.FailureReaction.Valid() {
 			return fail("invalid failure_reaction %q", s.Rule.FailureReaction)
 		}
-		if !s.Rule.CallMove.Valid() {
-			return fail("invalid call_move %q", s.Rule.CallMove)
+		if s.Rule.CallRetreatDistance <= 0 {
+			return fail("call_retreat_distance must be positive")
 		}
 	case TamingRuleOfferFood:
 		if s.Use != UseNone {

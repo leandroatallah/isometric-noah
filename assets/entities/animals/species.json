@@ -19,7 +19,7 @@
         "spook_radius": 0,
         "call_steps": 0,
         "failure_reaction": "",
-        "call_move": ""
+        "call_retreat_distance": 0
       }
     },
     {
@@ -41,7 +41,7 @@
         "spook_radius": 80,
         "call_steps": 3,
         "failure_reaction": "knockback",
-        "call_move": "retreat_return"
+        "call_retreat_distance": 320
       }
     },
     {
@@ -63,7 +63,7 @@
         "spook_radius": 80,
         "call_steps": 3,
         "failure_reaction": "knockback",
-        "call_move": "avoid"
+        "call_retreat_distance": 640
       }
     },
     {
@@ -85,7 +85,7 @@
         "spook_radius": 80,
         "call_steps": 3,
         "failure_reaction": "charge_knockback",
-        "call_move": "retreat_return"
+        "call_retreat_distance": 320
       }
     },
     {
@@ -107,7 +107,7 @@
         "spook_radius": 0,
         "call_steps": 0,
         "failure_reaction": "knockback",
-        "call_move": "none"
+        "call_retreat_distance": 0
       }
     }
   ]

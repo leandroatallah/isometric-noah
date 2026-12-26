@@ -42,12 +42,12 @@ func validSpeciesEntry() map[string]any {
 		"vision_radius":    0,
 		"calm_hold_frames": 0,
 		"rule": map[string]any{
-			"interact_radius":  200,
-			"awareness_radius": 320,
-			"spook_radius":     80,
-			"call_steps":       3,
-			"failure_reaction": "knockback",
-			"call_move":        "retreat_return",
+			"interact_radius":       200,
+			"awareness_radius":      320,
+			"spook_radius":          80,
+			"call_steps":            3,
+			"failure_reaction":      "knockback",
+			"call_retreat_distance": 320,
 		},
 	}
 }
@@ -99,13 +99,13 @@ func TestLoadSpeciesDataAssets(t *testing.T) {
 		spook          int
 		callSteps      int
 		failure        FailureReaction
-		callMove       CallMove
+		callRetreat    int
 	}{
-		{SpeciesDog, "dog", "assets/entities/npcs/dog.json", UseCompanion, RoleNone, TamingRuleAutomatic, "", BehaviourDocile, 0, 0, 0, 0, 96, 0, 0, 0, "", ""},
-		{SpeciesCow, "cow", "assets/entities/npcs/cow.json", UseMount, RoleNone, TamingRuleCallShoutMood, "cow", BehaviourSkittish, 0.9, 0, 0, 0, 200, 320, 80, 3, FailureKnockback, CallMoveRetreatReturn},
-		{SpeciesHorse, "horse", "assets/entities/npcs/horse.json", UseMount, RoleNone, TamingRuleCallShoutMood, "horse", BehaviourSkittish, 2.0, 0, 0, 0, 200, 320, 80, 3, FailureKnockback, CallMoveAvoid},
-		{SpeciesGoat, "goat", "assets/entities/npcs/goat.json", UseCompanion, RoleBarrierBreaker, TamingRuleCallShoutMood, "goat", BehaviourSkittish, 0, 0, 0, 0, 160, 320, 80, 3, FailureChargeKnockback, CallMoveRetreatReturn},
-		{SpeciesWolf, "wolf", "assets/entities/npcs/wolf.json", UseNone, RoleNone, TamingRuleOfferFood, "", BehaviourHostile, 0, 3, 160, 180, 96, 0, 0, 0, FailureKnockback, CallMoveNone},
+		{SpeciesDog, "dog", "assets/entities/npcs/dog.json", UseCompanion, RoleNone, TamingRuleAutomatic, "", BehaviourDocile, 0, 0, 0, 0, 96, 0, 0, 0, "", 0},
+		{SpeciesCow, "cow", "assets/entities/npcs/cow.json", UseMount, RoleNone, TamingRuleCallShoutMood, "cow", BehaviourSkittish, 0.9, 0, 0, 0, 200, 320, 80, 3, FailureKnockback, 320},
+		{SpeciesHorse, "horse", "assets/entities/npcs/horse.json", UseMount, RoleNone, TamingRuleCallShoutMood, "horse", BehaviourSkittish, 2.0, 0, 0, 0, 200, 320, 80, 3, FailureKnockback, 640},
+		{SpeciesGoat, "goat", "assets/entities/npcs/goat.json", UseCompanion, RoleBarrierBreaker, TamingRuleCallShoutMood, "goat", BehaviourSkittish, 0, 0, 0, 0, 160, 320, 80, 3, FailureChargeKnockback, 320},
+		{SpeciesWolf, "wolf", "assets/entities/npcs/wolf.json", UseNone, RoleNone, TamingRuleOfferFood, "", BehaviourHostile, 0, 3, 160, 180, 96, 0, 0, 0, FailureKnockback, 0},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.id), func(t *testing.T) {
@@ -137,9 +137,9 @@ func TestLoadSpeciesDataAssets(t *testing.T) {
 					r.InteractRadius, r.AwarenessRadius, r.SpookRadius,
 					tt.interact, tt.awareness, tt.spook)
 			}
-			if r.CallSteps != tt.callSteps || r.FailureReaction != tt.failure || r.CallMove != tt.callMove {
-				t.Errorf("rule = steps %d failure %q call_move %q; want %d/%q/%q",
-					r.CallSteps, r.FailureReaction, r.CallMove, tt.callSteps, tt.failure, tt.callMove)
+			if r.CallSteps != tt.callSteps || r.FailureReaction != tt.failure || r.CallRetreatDistance != tt.callRetreat {
+				t.Errorf("rule = steps %d failure %q retreat %d; want %d/%q/%d",
+					r.CallSteps, r.FailureReaction, r.CallRetreatDistance, tt.callSteps, tt.failure, tt.callRetreat)
 			}
 		})
 	}
@@ -197,7 +197,7 @@ func TestLoadSpeciesDataRejectsMalformed(t *testing.T) {
 		}), "mount_speed must be 0"},
 		{"barrier role on mount", mutate(func(e map[string]any) { e["role"] = "barrier_breaker" }), "requires companion use"},
 		{"invalid failure", mutate(func(e map[string]any) { rule(e)["failure_reaction"] = "explode" }), "invalid failure_reaction"},
-		{"invalid call move", mutate(func(e map[string]any) { rule(e)["call_move"] = "teleport" }), "invalid call_move"},
+		{"zero call retreat", mutate(func(e map[string]any) { rule(e)["call_retreat_distance"] = 0 }), "call_retreat_distance must be positive"},
 		{"zero call steps", mutate(func(e map[string]any) { rule(e)["call_steps"] = 0 }), "call_steps must be positive"},
 		{"zero radii", mutate(func(e map[string]any) { rule(e)["spook_radius"] = 0 }), "rule radii must be positive"},
 		{"spook above interact", mutate(func(e map[string]any) { rule(e)["spook_radius"] = 250 }), "rule radii must satisfy"},
@@ -207,14 +207,14 @@ func TestLoadSpeciesDataRejectsMalformed(t *testing.T) {
 			"id": "wolf", "name": "wolf", "entity": "assets/entities/npcs/wolf.json",
 			"use": "none", "role": "none", "taming_rule": "offer_food", "variant": "",
 			"behaviour": "hostile", "mount_speed": 0,
-			"rule": map[string]any{"interact_radius": 96, "failure_reaction": "knockback", "call_move": "none"},
+			"rule": map[string]any{"interact_radius": 96, "failure_reaction": "knockback"},
 		}), "food_steps must be positive"},
 		{"wolf with mount use", speciesJSON(t, map[string]any{
 			"id": "wolf", "name": "wolf", "entity": "assets/entities/npcs/wolf.json",
 			"use": "mount", "role": "none", "taming_rule": "offer_food", "variant": "",
 			"behaviour": "hostile", "mount_speed": 1.0,
 			"food_steps": 3, "vision_radius": 160, "calm_hold_frames": 180,
-			"rule": map[string]any{"interact_radius": 96, "failure_reaction": "knockback", "call_move": "none"},
+			"rule": map[string]any{"interact_radius": 96, "failure_reaction": "knockback"},
 		}), "offer_food requires none use"},
 		{"duplicate id", speciesJSON(t, validSpeciesEntry(), validSpeciesEntry()), "duplicate id"},
 	}
@@ -291,13 +291,5 @@ func TestSpeciesEnumsValid(t *testing.T) {
 	}
 	if FailureReaction("explode").Valid() {
 		t.Error("FailureReaction(explode).Valid() = true; want false")
-	}
-	for _, move := range []CallMove{CallMoveRetreatReturn, CallMoveAvoid, CallMoveNone} {
-		if !move.Valid() {
-			t.Errorf("CallMove(%q).Valid() = false; want true", move)
-		}
-	}
-	if CallMove("teleport").Valid() {
-		t.Error("CallMove(teleport).Valid() = true; want false")
 	}
 }

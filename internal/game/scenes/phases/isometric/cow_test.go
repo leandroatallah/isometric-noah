@@ -1,6 +1,8 @@
 package gameisometricphase
 
 import (
+	"image"
+	"math"
 	"strings"
 	"testing"
 
@@ -33,28 +35,27 @@ func placePlayerTouchingCow(p isometricphasescene.Player, c *gamenpcs.WildCowNPC
 	p.SetPosition(cx-shape.Width()/2, cy-shape.Height())
 }
 
-// advanceSceneUntilCowStressed runs the scene with no input until the cow
-// finishes retreating/returning and stresses again from the nearby player.
-func advanceSceneUntilCowStressed(t *testing.T, scene *Scene, cow *gamenpcs.WildCowNPC) {
+// callAgainAfterRetreat waits until the cow stops walking away, then puts Noah
+// near it so it is stressed and can be called again.
+func callAgainAfterRetreat(
+	t *testing.T, scene *Scene, player isometricphasescene.Player, cow *gamenpcs.WildCowNPC,
+) {
 	t.Helper()
-	for frame := 0; frame < 500; frame++ {
+	for frame := range gamenpcs.CowRetreatFrames * 2 {
 		if err := scene.Update(); err != nil {
 			t.Fatalf("Update wait frame %d: %v", frame, err)
 		}
-		if cow.Animal().Mood() == animals.MoodStressed {
-			return
-		}
 	}
-	cx, cy := cow.GetPositionMin()
-	px, py := 0, 0
-	if p := scene.Player(); p != nil {
-		px, py = p.GetPositionMin()
+	if got := cow.Animal().Mood(); got != animals.MoodDocile {
+		t.Fatalf("mood with Noah left behind = %q; want docile", got)
 	}
-	frozen := false
-	if p := scene.Player(); p != nil && p.GetCharacter() != nil {
-		frozen = p.GetCharacter().Freeze()
+	placePlayerNearCow(player, cow)
+	if err := scene.Update(); err != nil {
+		t.Fatalf("Update approach: %v", err)
 	}
-	t.Fatalf("cow did not return and stress within 500 frames (mood %q cow (%d,%d) player (%d,%d) frozen %v)", cow.Animal().Mood(), cx, cy, px, py, frozen)
+	if got := cow.Animal().Mood(); got != animals.MoodStressed {
+		t.Fatalf("mood after approach = %q; want stressed", got)
+	}
 }
 
 func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
@@ -142,7 +143,7 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 	}
 
 	// Three calm calls: each call roots Noah briefly, the cow walks away and
-	// returns home, then it is stressed and callable again.
+	// stays there, and Noah must approach it again.
 	for step := 1; step <= 3; step++ {
 		cmds.Call = true
 		if err := scene.Update(); err != nil {
@@ -168,9 +169,14 @@ func TestForestCowTutorialCallFailureCapturePersistence(t *testing.T) {
 		}
 		cmds.Call = false
 		if step < 3 {
-			advanceSceneUntilCowStressed(t, scene, cow)
-			if x, y := cow.GetPositionMin(); x != 7920 || y != 1560 {
-				t.Errorf("cow position after return (call %d) = (%d,%d); want reset point", step, x, y)
+			fromX, fromY := cow.GetPositionMin()
+			callAgainAfterRetreat(t, scene, player, cow)
+			x, y := cow.GetPositionMin()
+			if d := math.Hypot(float64(x-fromX), float64(y-fromY)); d < 250 || d > 390 {
+				t.Errorf("cow walked %.0f px after call %d; want about 320", d, step)
+			}
+			if got := world.LocationAt(scene.TilemapScene().Tilemap(), x, y, ""); got != world.LocationForest {
+				t.Errorf("cow is in %q after call %d; want the forest", got, step)
 			}
 		}
 	}
@@ -320,5 +326,53 @@ func TestForestCowPartialProgressPersistsAcrossScenes(t *testing.T) {
 	}
 	if restored.Animal().Mood() != animals.MoodDocile {
 		t.Errorf("restored mood = %q; want docile (mood is runtime state)", restored.Animal().Mood())
+	}
+}
+
+// TestHorseGoesFarAwayInTheRealForest calls the horse from every side. Trees and
+// the forest edge must not keep it close to Noah or let it out of the forest.
+func TestHorseGoesFarAwayInTheRealForest(t *testing.T) {
+	for _, side := range []image.Point{{X: -150}, {X: 150}, {Y: -150}, {Y: 150}} {
+		t.Run(side.String(), func(t *testing.T) {
+			ctx, _, _ := newSessionTestContext(t)
+			ctx.DialogueManager = &mocks.MockDialogueManager{}
+			session := world.NewSession()
+			completeDogTutorialForTest(t, session)
+			cmds := input.PlayerCommands{}
+			installCommands(t, &cmds)
+			scene := newFirstForestScene(t, ctx, session)
+			scene.OnStart()
+			horses := bodiesOf[*gamenpcs.WildHorseNPC](ctx)
+			if len(horses) != 1 {
+				t.Fatalf("horses = %d; want 1", len(horses))
+			}
+			horse := horses[0]
+
+			update := func(call bool, frames int) {
+				t.Helper()
+				cmds.Call = call
+				for range frames {
+					if err := scene.Update(); err != nil {
+						t.Fatalf("Update: %v", err)
+					}
+				}
+			}
+			cx, cy := forestCowFoot(horse.WildCowNPC)
+			placePlayerFoot(scene.Player(), cx+side.X, cy+side.Y)
+			update(false, 1)
+			fromX, fromY := horse.GetPositionMin()
+			update(true, 1)
+			if got := horse.Animal().Progress().Progress; got != 1 {
+				t.Fatalf("progress = %d; want 1", got)
+			}
+			update(false, 2*gamenpcs.CowRetreatFrames)
+			x, y := horse.GetPositionMin()
+			if d := math.Hypot(float64(x-fromX), float64(y-fromY)); d < 560 {
+				t.Errorf("horse walked %.0f px; want about 640", d)
+			}
+			if got := world.LocationAt(scene.TilemapScene().Tilemap(), x, y, ""); got != world.LocationForest {
+				t.Errorf("horse at (%d,%d) is in %q; want the forest", x, y, got)
+			}
+		})
 	}
 }

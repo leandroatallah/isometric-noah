@@ -64,24 +64,3 @@ func TestKnockBackLetsNoahLeaveAnObstacle(t *testing.T) {
 		t.Errorf("position = (%d,%d); want (%d,%d)", gx, gy, x+2, y)
 	}
 }
-
-func TestBlockedReturnWalkEndsAtTheResetPoint(t *testing.T) {
-	cow, player, space, _ := newCowTestEnv(t, nil)
-	patch := newTestObstacleBody("trees", 500, 300, 100, 300, false)
-	patch.keepOut = patch.Position()
-	space.AddBody(patch)
-	cow.SetPosition(700, 400)
-	cow.RefreshCollisions()
-	cow.mode = cowModeReturn
-
-	for range 600 {
-		cow.advanceRetreat(player, space)
-		if cow.mode == cowModeNormal {
-			break
-		}
-	}
-	x, y := cow.GetPositionMin()
-	if cow.mode != cowModeNormal || x != 400 || y != 400 {
-		t.Errorf("mode = %v at (%d,%d); want normal at the reset point (400,400)", cow.mode, x, y)
-	}
-}

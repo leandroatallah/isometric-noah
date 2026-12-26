@@ -1,6 +1,7 @@
 package gameisometricphase
 
 import (
+	"image"
 	"log"
 	"math"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
@@ -196,6 +198,10 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 				ResetY:          spec.ResetY,
 				X:               spec.X,
 				Y:               spec.Y,
+				Roam:            roamArea(ts.Tilemap(), spec.X, spec.Y),
+			}
+			if species, found := r.species.ByID(animals.SpeciesID(spec.Kind)); found {
+				callCfg.RetreatDistance = species.Rule.CallRetreatDistance
 			}
 			switch spec.Kind {
 			case "horse":
@@ -670,6 +676,22 @@ func (r *animalRuntime) onDogCapture() {
 			"Get close and press C to use it as your companion.",
 		}, "bottom", 0)
 	}
+}
+
+// roamArea returns the camera area around a map point, or an empty rectangle
+// when there is none. A wild animal stays in it, so a forest animal that walks
+// away cannot end up on the farm.
+func roamArea(tm *tilemap.Tilemap, x, y int) image.Rectangle {
+	if tm == nil {
+		return image.Rectangle{}
+	}
+	for _, area := range tm.GetCameraAreas() {
+		r := image.Rect(area.X, area.Y, area.X+area.Width, area.Y+area.Height)
+		if image.Pt(x, y).In(r) {
+			return r
+		}
+	}
+	return image.Rectangle{}
 }
 
 // scheduleFoodLanding queues a food-landed event for the projectile landing

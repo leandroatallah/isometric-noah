@@ -146,26 +146,32 @@ func placeCowPlayer(c *WildCowNPC, player *cowDashPlayer, dx int) {
 	player.RefreshCollisions()
 }
 
-// advanceUntilCowStressed runs updates with no input until the cow finishes
-// its retreat/return and stresses again from the nearby player.
-func advanceUntilCowStressed(
+// callableAgain waits until the cow finishes walking away, then puts the player
+// near it so it is stressed and can be called again.
+func callableAgain(
 	t *testing.T,
 	cow *WildCowNPC,
+	player *cowDashPlayer,
 	world bodycontract.BodiesSpace,
 	cmds *input.PlayerCommands,
 ) {
 	t.Helper()
 	*cmds = input.PlayerCommands{}
-	for frame := 0; frame < 400; frame++ {
+	for range 2 * CowRetreatFrames {
 		if err := cow.Update(world); err != nil {
-			t.Fatalf("Update wait frame %d: %v", frame, err)
-		}
-		if cow.mode == cowModeNormal && cow.Animal().Mood() == animals.MoodStressed {
-			return
+			t.Fatalf("Update after retreat: %v", err)
 		}
 	}
-	t.Fatalf("cow did not return and stress within 400 frames (mode %d mood %q)",
-		cow.mode, cow.Animal().Mood())
+	if cow.Animal().Mood() != animals.MoodDocile || cow.mode != cowModeNormal {
+		t.Fatalf("after retreat mood/mode = %q/%d; want docile/normal", cow.Animal().Mood(), cow.mode)
+	}
+	placeCowPlayer(cow, player, 100)
+	if err := cow.Update(world); err != nil {
+		t.Fatalf("Update approach: %v", err)
+	}
+	if got := cow.Animal().Mood(); got != animals.MoodStressed {
+		t.Fatalf("mood after approach = %q; want stressed", got)
+	}
 }
 
 func TestWildCowNPCConstructionAndMoodCallCycle(t *testing.T) {
@@ -268,17 +274,13 @@ func TestWildCowNPCConstructionAndMoodCallCycle(t *testing.T) {
 		t.Errorf("progress with held F = %d; want 1", report.Progress)
 	}
 
-	// Release F; the cow returns home, resumes normal mood, and can be called
-	// again without the player moving.
-	advanceUntilCowStressed(t, cow, world, cmds)
-	if x, y := cow.GetPositionMin(); x != 400 || y != 400 {
-		t.Errorf("cow position after return = (%d,%d); want reset point (400,400)", x, y)
-	}
+	// Release F; the cow stays far away until Noah approaches it again.
+	callableAgain(t, cow, player, world, cmds)
 	if player.GetCharacter().Freeze() {
 		t.Error("player freeze after root ended = true; want false")
 	}
 	if approaches != 1 {
-		t.Errorf("approach callbacks after return = %d; want 1", approaches)
+		t.Errorf("approach callbacks after retreat = %d; want 1", approaches)
 	}
 	cmds.Call = true
 	if err := cow.Update(world); err != nil {
@@ -287,7 +289,7 @@ func TestWildCowNPCConstructionAndMoodCallCycle(t *testing.T) {
 	if report := a.Progress(); report.Progress != 2 || report.Complete {
 		t.Errorf("progress after call 2 = %+v; want 2/3", report)
 	}
-	advanceUntilCowStressed(t, cow, world, cmds)
+	callableAgain(t, cow, player, world, cmds)
 	cmds.Call = true
 	if err := cow.Update(world); err != nil {
 		t.Fatalf("Update call 3: %v", err)
@@ -433,7 +435,7 @@ func TestWildCowNPCFailurePathsResetKnockbackAndRetry(t *testing.T) {
 			cow.SetOnCapture(func() { captures++ })
 			a := cow.Animal()
 
-			// Build one saved call step and let the cow return home stressed.
+			// Build one saved call step, then stress the cow near its reset point.
 			placeCowPlayer(cow, player, 100)
 			if err := cow.Update(world); err != nil {
 				t.Fatalf("Update near: %v", err)
@@ -442,7 +444,10 @@ func TestWildCowNPCFailurePathsResetKnockbackAndRetry(t *testing.T) {
 			if err := cow.Update(world); err != nil {
 				t.Fatalf("Update call: %v", err)
 			}
-			advanceUntilCowStressed(t, cow, world, cmds)
+			callableAgain(t, cow, player, world, cmds)
+			cow.SetPosition(400, 400)
+			cow.RefreshCollisions()
+			placeCowPlayer(cow, player, 100)
 			if got := a.Progress().Progress; got != 1 {
 				t.Fatalf("setup progress = %d; want 1", got)
 			}

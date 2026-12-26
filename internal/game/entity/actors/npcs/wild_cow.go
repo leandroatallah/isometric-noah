@@ -1,6 +1,7 @@
 package gamenpcs
 
 import (
+	"image"
 	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
@@ -28,16 +29,16 @@ const (
 	GoatChargeHitPx = 16.0
 	// CowCallRootFrames is how long the player is rooted after a calm call.
 	CowCallRootFrames = 60
-	// CowRetreatFrames is how long the cow walks away after a calm call.
-	CowRetreatFrames = 40
-	// CowRetreatSpeed is the cow's retreat pace in world pixels per frame.
-	CowRetreatSpeed = 4.0
-	// CowRetreatMargin is how far past awareness the cow retreats.
-	CowRetreatMargin = 48.0
-	// CowReturnSpeed is the cow's walk-home pace in world pixels per frame.
-	CowReturnSpeed = 3.0
-	// wildCowWanderRadius is how far the calm wild cow wanders from its reset
-	// point, in world pixels.
+	// CowRetreatDistance is the default distance, in world pixels, a call/mood
+	// animal walks away after a calm call. species.json sets it per species.
+	CowRetreatDistance = 320
+	// CowRetreatFrames is how long a full retreat takes. Every species uses the
+	// same time, so an animal that goes farther also moves faster.
+	CowRetreatFrames = 80
+	// cowRetreatProbePx is the step used to look for a free retreat path.
+	cowRetreatProbePx = 16
+	// wildCowWanderRadius is how far the calm wild cow wanders from its home
+	// spot, in world pixels.
 	wildCowWanderRadius = 48.0
 	// wildCowWanderSpeed is the calm cow's wander pace in world pixels per frame.
 	wildCowWanderSpeed = 1.0
@@ -47,7 +48,6 @@ const (
 
 	wildCowWanderStopPx    = 4.0
 	wildCowWanderMaxFrames = 120
-	cowReturnStopPx        = 4.0
 	cowCallPromptText      = "Call cow"
 	cowHintText            = "Back away from the cow!"
 )
@@ -57,7 +57,6 @@ type cowMode int
 const (
 	cowModeNormal cowMode = iota
 	cowModeRetreat
-	cowModeReturn
 	cowModeCharge
 )
 
@@ -94,6 +93,12 @@ type WildCowConfig struct {
 	// FailureReaction selects knockback (cow, horse) or charge_knockback
 	// (goat).
 	FailureReaction animals.FailureReaction
+	// RetreatDistance is how far the animal walks away after a calm call, in
+	// world pixels. Zero uses CowRetreatDistance.
+	RetreatDistance int
+	// Roam limits where the animal walks, so it cannot leave its region. An
+	// empty rectangle means no limit besides the map edges.
+	Roam image.Rectangle
 	// Wolf tuning fields; ignored by call/mood species.
 	FoodSteps      int
 	VisionRadius   int
@@ -102,7 +107,8 @@ type WildCowConfig struct {
 
 // WildCowNPC is a map animal cow with a mood, a call taming rule, failure
 // reset, and explicit capture. A calm call roots the player briefly, while the
-// cow walks away and then returns to its reset point.
+// cow walks away. It stays where it stops, so the player must approach again.
+// Only a failed attempt sends it back to its reset point.
 type WildCowNPC struct {
 	*isoactor.IsoCharacter
 
@@ -117,13 +123,16 @@ type WildCowNPC struct {
 	interactRadius  float64
 	spookRadius     float64
 	resetX, resetY  int
+	homeX, homeY    int // wander center: the reset point or the last retreat spot
+	roam            image.Rectangle
+	retreatDistance float64
 	callHeld        bool
 	shoutHeld       bool
 	approach        bool
 	mode            cowMode
 	retreatFrames   int
-	retreatDX       float64
-	retreatDY       float64
+	retreatX        int
+	retreatY        int
 	chargeFrames    int
 	chargeDX        float64
 	chargeDY        float64
@@ -153,7 +162,8 @@ type WildHorseNPC struct{ *WildCowNPC }
 type WildGoatNPC struct{ *WildCowNPC }
 
 // NewWildHorseNPC builds a wild horse using the shared call/mood rule. A
-// horse avoids Noah after a calm call and moves at mount speed when ridden.
+// horse behaves like the cow but walks farther away after a calm call, and it
+// moves at mount speed when ridden.
 func NewWildHorseNPC(
 	ctx *app.AppContext,
 	cfg isometrickit.IsoConfig,
@@ -242,6 +252,11 @@ func NewWildCowNPC(
 		resetX, resetY = spec.X, spec.Y
 	}
 
+	retreatDistance := spec.RetreatDistance
+	if retreatDistance <= 0 {
+		retreatDistance = CowRetreatDistance
+	}
+
 	if store != nil {
 		if store.AnimalCaptured(spec.ID) {
 			if sr, ok := spec.Rule.(stepRule); ok {
@@ -278,6 +293,10 @@ func NewWildCowNPC(
 		spookRadius:     float64(spec.SpookRadius),
 		resetX:          resetX,
 		resetY:          resetY,
+		homeX:           resetX,
+		homeY:           resetY,
+		roam:            spec.Roam,
+		retreatDistance: float64(retreatDistance),
 		rng:             seed,
 	}
 	if input.CommandsReader != nil {
@@ -499,7 +518,7 @@ func (c *WildCowNPC) updateNormal(
 			if !awareness || complete {
 				c.animal.SetMood(animals.MoodDocile)
 			} else if callEdge {
-				c.call(player)
+				c.call(player, space)
 			}
 		case animals.MoodHostile:
 			if !awareness {
@@ -518,7 +537,7 @@ func (c *WildCowNPC) updateNormal(
 	}
 }
 
-func (c *WildCowNPC) call(player body.Collidable) {
+func (c *WildCowNPC) call(player body.Collidable, space body.BodiesSpace) {
 	if c.animal == nil || c.animal.Lifecycle() != animals.LifecycleWild {
 		return
 	}
@@ -547,23 +566,69 @@ func (c *WildCowNPC) call(player body.Collidable) {
 		return
 	}
 
-	// Root the player briefly so the cow can walk away and come back.
+	// Root the player briefly so the cow can walk away.
 	c.startRoot(player, CowCallRootFrames, 0, 0)
 
-	ux, uy := 1.0, 0.0
-	if player != nil {
-		dx, dy := footGap(player, c)
-		if d := math.Hypot(dx, dy); d > 0 {
-			ux, uy = dx/d, dy/d
-		}
-	}
-	c.retreatDX, c.retreatDY = ux, uy
-	c.retreatFrames = CowRetreatFrames
+	c.retreatX, c.retreatY = c.pickRetreatTarget(player, space)
+	c.retreatFrames = 2 * CowRetreatFrames // time limit; a free path takes half
 	c.mode = cowModeRetreat
 }
 
+// pickRetreatTarget returns the spot a calm call sends the animal to. It
+// prefers straight away from the player and turns aside when something is in
+// the way. When every direction is blocked it takes the longest free one.
+func (c *WildCowNPC) pickRetreatTarget(player body.Collidable, space body.BodiesSpace) (int, int) {
+	away := 0.0
+	if player != nil {
+		dx, dy := footGap(player, c)
+		if dx != 0 || dy != 0 {
+			away = math.Atan2(dy, dx)
+		}
+	}
+	x, y := c.GetPositionMin()
+	bestX, bestY, best := x, y, 0.0
+	for _, turn := range []float64{0, 30, -30, 60, -60, 90, -90} {
+		sin, cos := math.Sincos(away + turn*math.Pi/180)
+		for walked := 0.0; walked < c.retreatDistance; {
+			walked = math.Min(walked+cowRetreatProbePx, c.retreatDistance)
+			nx := x + int(math.Round(cos*walked))
+			ny := y + int(math.Round(sin*walked))
+			if lx, ly := c.limitToRoam(space, nx, ny); lx != nx || ly != ny || !canAnimalOccupy(space, c, nx, ny) {
+				break
+			}
+			if walked > best {
+				bestX, bestY, best = nx, ny, walked
+			}
+		}
+		if best >= c.retreatDistance {
+			break
+		}
+	}
+	return bestX, bestY
+}
+
+// limitToRoam keeps a target position inside the map and the roam area.
+func (c *WildCowNPC) limitToRoam(space body.BodiesSpace, x, y int) (int, int) {
+	x, y = clampBodyPosition(space, c, x, y)
+	if c.roam.Empty() {
+		return x, y
+	}
+	shape := c.GetShape()
+	x = max(c.roam.Min.X, min(x, c.roam.Max.X-shape.Width()))
+	y = max(c.roam.Min.Y, min(y, c.roam.Max.Y-shape.Height()))
+	return x, y
+}
+
+// walkTo moves the animal one step inside its roam area, around obstacles, and
+// reports whether it moved.
+func (c *WildCowNPC) walkTo(space body.BodiesSpace, x, y int) bool {
+	x, y = c.limitToRoam(space, x, y)
+	x, y = moveAnimalPosition(space, c, x, y)
+	return stepAnimal(c, x, y)
+}
+
 // advanceMoodMovement moves the cow by mood. It never moves toward the player:
-// calm cows wander near their reset point, stressed cows stay still, and
+// calm cows wander near their home spot, stressed cows stay still, and
 // hostile cows run directly away from the player. Tame and captured cows stay
 // still.
 func (c *WildCowNPC) advanceMoodMovement(player body.Collidable, space body.BodiesSpace) {
@@ -599,8 +664,7 @@ func (c *WildCowNPC) advanceWander(player body.Collidable, space body.BodiesSpac
 		c.wanderFrames = 0
 		return
 	}
-	nx, ny = moveAnimalPosition(space, c, nx, ny)
-	if !stepAnimal(c, nx, ny) {
+	if !c.walkTo(space, nx, ny) {
 		c.wanderFrames = 0
 	}
 	c.wanderFrames--
@@ -611,8 +675,8 @@ func (c *WildCowNPC) pickWanderTarget() {
 	offsetX := int(c.rng>>16)%(int(wildCowWanderRadius)*2+1) - int(wildCowWanderRadius)
 	c.rng = c.rng*1664525 + 1013904223
 	offsetY := int(c.rng>>16)%(int(wildCowWanderRadius)*2+1) - int(wildCowWanderRadius)
-	c.wanderTargetX = c.resetX + offsetX
-	c.wanderTargetY = c.resetY + offsetY
+	c.wanderTargetX = c.homeX + offsetX
+	c.wanderTargetY = c.homeY + offsetY
 	c.wanderFrames = wildCowWanderMaxFrames
 }
 
@@ -638,52 +702,43 @@ func (c *WildCowNPC) advanceFlee(player body.Collidable, space body.BodiesSpace)
 	x, y := c.GetPositionMin()
 	nx := x + int(math.Round(ux*wildCowFleeSpeed))
 	ny := y + int(math.Round(uy*wildCowFleeSpeed))
-	nx, ny = moveAnimalPosition(space, c, nx, ny)
-	stepAnimal(c, nx, ny)
+	c.walkTo(space, nx, ny)
 }
 
+// advanceRetreat walks the animal to its retreat spot. It stops early when
+// something new blocks the way.
 func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpace) {
-	switch c.mode {
-	case cowModeRetreat:
-		distance := c.gapDistance(player)
-		c.retreatFrames--
-		if c.retreatFrames <= 0 || distance > c.awarenessRadius+CowRetreatMargin {
-			c.mode = cowModeReturn
-			return
-		}
-		x, y := c.GetPositionMin()
-		nx := x + int(math.Round(c.retreatDX*CowRetreatSpeed))
-		ny := y + int(math.Round(c.retreatDY*CowRetreatSpeed))
-		nx, ny = moveAnimalPosition(space, c, nx, ny)
-		stepAnimal(c, nx, ny)
-	case cowModeReturn:
-		x, y := c.GetPositionMin()
-		dx := float64(c.resetX - x)
-		dy := float64(c.resetY - y)
-		dist := math.Hypot(dx, dy)
-		if dist <= cowReturnStopPx {
-			c.finishReturn(player)
-			return
-		}
-		step := math.Min(CowReturnSpeed, dist)
-		nx := x + int(math.Round(dx/dist*step))
-		ny := y + int(math.Round(dy/dist*step))
-		nx, ny = moveAnimalPosition(space, c, nx, ny)
-		if !stepAnimal(c, nx, ny) {
-			// An obstacle blocks the way home. Snap back, as a failed attempt
-			// does, so the animal can be called again.
-			c.finishReturn(player)
-		}
+	x, y := c.GetPositionMin()
+	dx, dy := float64(c.retreatX-x), float64(c.retreatY-y)
+	dist := math.Hypot(dx, dy)
+	c.retreatFrames--
+	if dist == 0 || c.retreatFrames <= 0 {
+		c.finishRetreat(player)
+		return
+	}
+	step := math.Min(c.retreatDistance/CowRetreatFrames, dist)
+	if !c.walkTo(space, x+int(math.Round(dx/dist*step)), y+int(math.Round(dy/dist*step))) {
+		c.finishRetreat(player)
 	}
 }
 
-func (c *WildCowNPC) finishReturn(player body.Collidable) {
-	c.SetPosition(c.resetX, c.resetY)
-	c.RefreshCollisions()
+// finishRetreat makes the current spot the animal's new home. A player who
+// followed it into the spook radius does not count as a new scare.
+func (c *WildCowNPC) finishRetreat(player body.Collidable) {
+	c.homeX, c.homeY = c.GetPositionMin()
+	c.wanderFrames = 0
 	c.mode = cowModeNormal
 	if player != nil {
 		c.wasInSpook = c.gapDistance(player) <= c.spookRadius
 	}
+}
+
+// returnToReset puts the animal back on its reset point after a failure.
+func (c *WildCowNPC) returnToReset() {
+	c.homeX, c.homeY = c.resetX, c.resetY
+	c.wanderFrames = 0
+	c.SetPosition(c.resetX, c.resetY)
+	c.RefreshCollisions()
 }
 
 func clampBodyPosition(space body.BodiesSpace, b body.Collidable, x, y int) (int, int) {
@@ -746,9 +801,9 @@ func (c *WildCowNPC) failAttempt(player body.Collidable, space body.BodiesSpace)
 		}
 		return
 	}
-	c.SetPosition(c.resetX, c.resetY)
-	c.RefreshCollisions()
+	// Push Noah away from where the animal stood, before it moves.
 	c.startKnockback(player, space)
+	c.returnToReset()
 }
 
 // advanceCharge moves the goat toward Noah during a failed-attempt charge,
@@ -768,8 +823,7 @@ func (c *WildCowNPC) advanceCharge(player body.Collidable, space body.BodiesSpac
 		return
 	}
 	c.startKnockback(player, space)
-	c.SetPosition(c.resetX, c.resetY)
-	c.RefreshCollisions()
+	c.returnToReset()
 	c.halt()
 	c.mode = cowModeNormal
 	c.wasInSpook = false

@@ -181,13 +181,15 @@ Return the animal to the farm
   Both are edge-triggered, so holding the key does not repeat the action. They
   work inside an animal's interaction radius, so Noah does not need to touch
   the animal. A wrong action can spook an animal.
-- **Call rule (cow):** The wild cow is docile while Noah is far. When Noah
+- **Call rule (cow and horse):** Both follow the same rule. The wild cow is docile while Noah is far. When Noah
   walks into its awareness radius, the cow becomes stressed. Pressing call
   while the cow is stressed and inside the interaction radius calms it back to
   docile and counts one step (`call_1`, `call_2`, `call_3`). Noah is briefly
-  rooted for one second while the cow walks away, then the cow returns to its
-  reset point and resumes its normal pattern, so Noah can approach and call
-  again. After three calm calls the cow is tame. Calling while the cow is
+  rooted for one second while the cow walks away. It does not come back: it
+  stays in its new spot, so Noah must follow it, approach, and call again. The
+  cow goes a bit far; the horse goes twice as far, so it is harder to tame. The
+  goat walks away like the cow. Trees and the forest edge turn them aside, and
+  they never leave the forest on their own. After three calm calls the cow is tame. Calling while the cow is
   docile or out of range does nothing. Shouting at the cow startles it and
   counts as a failure. Status labels and tutorial text show mood and prompts,
   not the number of calls needed.
@@ -282,8 +284,8 @@ Return the animal to the farm
    tameable animal. It is calm while Noah is far (wandering near
    its reset point) and becomes stressed when he approaches calmly (staying
    still). Noah presses call (`F`) inside its interaction radius to calm it.
-   Noah is rooted briefly while the cow walks away and returns to its reset
-   point, then he can call again. Dashing in, stepping too close, or pressing
+   Noah is rooted briefly while the cow walks away and stays in a new spot,
+   then he follows it and calls again. Dashing in, stepping too close, or pressing
    shout (`G`) makes the cow hostile: Noah is knocked back, the cow resets to
    its reset point and runs away from Noah, and the call progress clears. Noah
    moves out of range and tries again. After three calm calls the cow shows
