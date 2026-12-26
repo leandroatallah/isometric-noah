@@ -76,7 +76,7 @@ func TestBarrierBreakWithFarmGoat(t *testing.T) {
 	}
 	atBarrier()
 	step(input.PlayerCommands{Interact: true})
-	if session.BarrierBroken("barrier_forest_0") {
+	if session.BarrierBroken("barrier_deep_forest") {
 		t.Fatal("barrier broke without a goat")
 	}
 	step(input.PlayerCommands{})
@@ -114,14 +114,14 @@ func TestBarrierBreakWithFarmGoat(t *testing.T) {
 	step(input.PlayerCommands{Interact: true})
 	atBarrier()
 	step(input.PlayerCommands{Interact: true})
-	if session.BarrierBroken("barrier_forest_0") {
+	if session.BarrierBroken("barrier_deep_forest") {
 		t.Fatal("held E broke the barrier")
 	}
 	step(input.PlayerCommands{})
 	atBarrier()
 	step(input.PlayerCommands{Interact: true})
 	step(input.PlayerCommands{})
-	if !session.BarrierBroken("barrier_forest_0") {
+	if !session.BarrierBroken("barrier_deep_forest") {
 		t.Fatal("broken barrier not saved in session")
 	}
 	if got := len(barrierBodies(ctx)); got != 0 {

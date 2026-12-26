@@ -261,7 +261,7 @@ func TestCheckpointValidation(t *testing.T) {
 		{"active animal in the farm area", checkpoint{Map: "farm", Active: "dog_0"}, "sends it home"},
 		{"active animal without a use", checkpoint{Map: "deep_forest", Active: "wolf_0"}, "cannot follow"},
 		{"off the floor", checkpoint{Map: "farm", Near: "dog_0", Offset: []int{0, -5000}}, "outside the floor"},
-		{"inside the barrier", checkpoint{Map: "farm", Near: "barrier_forest_0", Offset: []int{64, 64}}, "inside obstacle"},
+		{"inside the barrier", checkpoint{Map: "farm", Near: "barrier_deep_forest", Offset: []int{64, 64}}, "inside obstacle"},
 		{"companion inside a tree patch", checkpoint{
 			Map: "farm", Near: "dog_0", Offset: []int{-360, -300}, Active: "dog_0",
 		}, "stuck in the tree patch"},
@@ -324,7 +324,7 @@ func TestLoadCheckpointResetsTheSession(t *testing.T) {
 			t.Fatal("setup deposit failed")
 		}
 		game.session.Materials.AddStone(1)
-		game.session.MarkBarrierBroken("barrier_forest_0")
+		game.session.MarkBarrierBroken("barrier_deep_forest")
 		game.session.UseFood()
 
 		x, y := game.load(t, cp).Player().GetPositionMin()
@@ -340,7 +340,7 @@ func TestLoadCheckpointResetsTheSession(t *testing.T) {
 		if !materials.CanCollectWood() || !materials.CanCollectStone() {
 			t.Error("collection is blocked after the reset")
 		}
-		if game.session.BarrierBroken("barrier_forest_0") || game.session.Food() != world.DefaultFoodCount {
+		if game.session.BarrierBroken("barrier_deep_forest") || game.session.Food() != world.DefaultFoodCount {
 			t.Error("barrier or food state survived the reset")
 		}
 		if game.session.CurrentLocation() != world.LocationForest {

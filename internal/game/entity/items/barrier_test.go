@@ -80,6 +80,9 @@ func TestBarrierItemInteract(t *testing.T) {
 				t.Errorf("outline = %v; want %v", got, want)
 			}
 			player := newProbeBody(tt.x, tt.y)
+			if got := barrier.InteractionPrompt(); got != "Clear brambles" {
+				t.Errorf("InteractionPrompt = %q; want Clear brambles", got)
+			}
 			if got := barrier.CanInteract(player); got != tt.wantBreak {
 				t.Fatalf("CanInteract = %v; want %v", got, tt.wantBreak)
 			}

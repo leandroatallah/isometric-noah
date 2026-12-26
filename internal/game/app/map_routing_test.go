@@ -130,9 +130,9 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, it := range items {
 		counts[it.ItemType]++
 	}
-	if len(items) != 64 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 8 ||
+	if len(items) != 67 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 11 ||
 		counts["barrier"] != 1 {
-		t.Errorf("items = %d (%v); want 64 (44 TREE + 11 ROCK + 8 TREE_AREA + 1 barrier)", len(items), counts)
+		t.Errorf("items = %d (%v); want 67 (44 TREE + 11 ROCK + 11 TREE_AREA + 1 barrier)", len(items), counts)
 	}
 
 	spawns := tm.GetSpawnPoints()
@@ -329,7 +329,8 @@ func TestEachWildAnimalLivesOnItsAgreedMap(t *testing.T) {
 }
 
 // TestDeepForestEntranceIsClear walks a straight line from the goat's clearing
-// to the entrance and checks floor, trees, and other items along the way.
+// to the entrance. Only the brambles may stand in the way, between the return
+// spot and the exit, so a return never leaves Noah behind them.
 func TestDeepForestEntranceIsClear(t *testing.T) {
 	hub := loadWorldMap(t, hubMapPath)
 	exits := hub.GetExits()
@@ -347,7 +348,8 @@ func TestDeepForestEntranceIsClear(t *testing.T) {
 	if gap := exit.X - exit.Width/2 - sx; gap <= 0 || gap > 2*hub.Tilewidth {
 		t.Errorf("return spot is %d px before the entrance; want it beside it", gap)
 	}
-	const goatX, halfLane = 11392, 128
+	const goatX = 11392
+	halfLane := exit.Height / 2
 	if exit.X <= goatX {
 		t.Errorf("entrance x = %d; want it east of the goat", exit.X)
 	}
@@ -360,6 +362,14 @@ func TestDeepForestEntranceIsClear(t *testing.T) {
 		}
 	}
 	for _, item := range hub.GetItemsPositionID() {
+		if item.BodyID == "barrier_deep_forest" {
+			brambles := image.Rect(item.X, item.Y, item.X+hub.Tilewidth, item.Y+hub.Tileheight)
+			if brambles.Min.X <= sx || brambles.Max.X > exit.X-exit.Width/2 ||
+				brambles.Min.Y != lane.Min.Y || brambles.Max.Y != lane.Max.Y {
+				t.Errorf("brambles %v do not fill the lane %v between the return spot and the exit", brambles, lane)
+			}
+			continue
+		}
 		r := image.Rect(item.X, item.Y, item.X+max(item.Width, 1), item.Y+max(item.Height, 1))
 		if r.Overlaps(lane) {
 			t.Errorf("%s at %v blocks the lane %v", item.ItemType, r, lane)
@@ -540,7 +550,7 @@ func TestAssembledMapsAuthorRequiredMarkersAndWalkablePositions(t *testing.T) {
 		for _, item := range hub.GetItemsPositionID() {
 			counts[item.ItemType]++
 		}
-		if counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 8 {
+		if counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 11 {
 			t.Errorf("hub harvestable items = %v; want 44 TREE + 11 ROCK + 8 TREE_AREA", counts)
 		}
 		for _, ex := range hub.GetExits() {

@@ -300,6 +300,24 @@
                  "width":1280,
                  "x":2048,
                  "y":1536
+                }, 
+                {
+                 "height":0,
+                 "id":286,
+                 "name":"Food",
+                 "point":true,
+                 "properties":[
+                        {
+                         "name":"item_type",
+                         "type":"string",
+                         "value":"food"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":2800,
+                 "y":1200
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -379,7 +397,7 @@
          "y":0
         }],
  "nextlayerid":10,
- "nextobjectid":286,
+ "nextobjectid":287,
  "orientation":"isometric",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

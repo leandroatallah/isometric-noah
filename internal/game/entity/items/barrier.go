@@ -143,7 +143,7 @@ func (b *BarrierItem) Interact(player body.Collidable) {
 
 // InteractionPrompt returns the barrier prompt.
 func (b *BarrierItem) InteractionPrompt() string {
-	return "Break barrier"
+	return "Clear brambles"
 }
 
 // InteractionOutlineRect makes the highlight trace the barrier's tile.
