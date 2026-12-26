@@ -337,6 +337,10 @@ type ItemPosition struct {
 	Width, Height int
 	ItemType      string
 	ID            string
+	// BodyID is the authored body_id, or "" when ID was auto-generated.
+	BodyID string
+	// RequiredRole is the authored required_role property, if any.
+	RequiredRole string
 }
 
 func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
@@ -375,7 +379,7 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 			}
 			itemType = fmt.Sprintf("%d", tilesetSourceID(ts, gid))
 		}
-		var id string
+		var id, requiredRole string
 		for _, p := range obj.Properties {
 			if p.Name == "body_id" {
 				id = p.Value
@@ -383,13 +387,17 @@ func (t *Tilemap) GetItemsPositionID() []*ItemPosition {
 			if p.Name == "item_type" {
 				itemType = p.Value
 			}
+			if p.Name == "required_role" {
+				requiredRole = p.Value
+			}
 		}
 
+		bodyID := id
 		if id == "" {
 			id = fmt.Sprintf("ITEM_%s_%d", itemType, itemCount)
 			itemCount++
 		}
-		res = append(res, &ItemPosition{X: x16, Y: y16, Width: ww, Height: wh, ItemType: itemType, ID: id})
+		res = append(res, &ItemPosition{X: x16, Y: y16, Width: ww, Height: wh, ItemType: itemType, ID: id, BodyID: bodyID, RequiredRole: requiredRole})
 	}
 
 	return res

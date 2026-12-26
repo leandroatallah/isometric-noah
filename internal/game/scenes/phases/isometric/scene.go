@@ -269,8 +269,18 @@ func initSceneActors(
 	}
 	// Items come from the Tiled Items layer. Point nodes and area items share
 	// the session materials counter the HUD reads every frame.
+	itemMap := gameitems.InitItemMapWithSession(ctx, session.Materials, session)
+	if tm := ts.Tilemap(); tm != nil {
+		barriers, err := gameitems.ParseBarriers(tm.GetItemsPositionID())
+		if err != nil {
+			log.Fatal(err)
+		}
+		itemMap[gameitems.BarrierType] = gameitems.NewBarrierFactory(ctx, barriers, session, func(role animals.Role) bool {
+			return scene != nil && scene.runtime.companionHasRole(role)
+		})
+	}
 	itemFactory := items.NewItemAreaFactory(
-		gameitems.InitItemMapWithSession(ctx, session.Materials, session),
+		itemMap,
 		gameitems.InitItemAreaMapWithMaterials(ctx, session.Materials),
 	)
 	if err := enginescene.InitItems(ts, itemFactory); err != nil {

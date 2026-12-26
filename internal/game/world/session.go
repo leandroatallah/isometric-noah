@@ -96,6 +96,7 @@ type Session struct {
 	animalProgress map[string]int
 	activeAnimal   string
 	talkedNPCs     map[string]bool
+	brokenBarriers map[string]bool
 	food           int
 	throwItem      ThrowItem
 }
@@ -115,6 +116,7 @@ func NewSession() *Session {
 		animalRecords:  make(map[string]*AnimalRecord),
 		animalProgress: make(map[string]int),
 		talkedNPCs:     make(map[string]bool),
+		brokenBarriers: make(map[string]bool),
 		food:           DefaultFoodCount,
 		throwItem:      ThrowItemRock,
 	}
@@ -469,6 +471,27 @@ func (s *Session) NPCTalked(id string) bool {
 		return false
 	}
 	return s.talkedNPCs[id]
+}
+
+// MarkBarrierBroken records that the barrier was broken. It rejects nil
+// sessions and empty IDs without mutating state.
+func (s *Session) MarkBarrierBroken(id string) bool {
+	if s == nil || id == "" {
+		return false
+	}
+	if s.brokenBarriers == nil {
+		s.brokenBarriers = make(map[string]bool)
+	}
+	s.brokenBarriers[id] = true
+	return true
+}
+
+// BarrierBroken reports whether the barrier was broken in this session.
+func (s *Session) BarrierBroken(id string) bool {
+	if s == nil || id == "" {
+		return false
+	}
+	return s.brokenBarriers[id]
 }
 
 // Food returns the current food count.

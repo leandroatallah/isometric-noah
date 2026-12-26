@@ -28,7 +28,7 @@ file.** Update it when a story moves to `active/` or `done/`.
 |---|---|---|
 | `098-define-animal-species-and-roles` | backlog (design record) | Design decision record in SPEC.md: 5 species (dog, cow, horse, goat, wolf), uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099–104 |
 | `099-animal-species-data-and-8dir-sprites` | done | Species JSON, typed loader, 32x32 4-dir idle+walk final art for 5 species, dog/cow art update, remove hurt/die |
-| `100-barrier-breaker-role-and-barrier-items` | backlog | Shared role model, barrier `Items` parsing, `E` break with active goat companion, persistent broken barriers in session |
+| `100-barrier-breaker-role-and-barrier-items` | done | Shared role model, barrier `Items` parsing, `E` break with active goat companion, persistent broken barriers in session |
 | `101-throw-item-cycle-and-food` | done | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
 | `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
@@ -41,8 +41,8 @@ design spec.
 
 ## Next
 
-`099`, `101`, `102`, and `103` are done. Start `100-barrier-breaker-role-and-barrier-items` next;
-`104-animal-map-examples-and-forest-expansion` needs `100`. Horse, goat, and wolf markers
+`099`–`103` are done. Next is `104-animal-map-examples-and-forest-expansion`. `100` already added one barrier (`barrier_forest_0`) and a reachable goat to the main farm map; `104` must not duplicate them.
+Horse, goat, and wolf markers
 are already placed in the forest at empty floor areas (the map-marker part of `104` landed early).
 
 ---

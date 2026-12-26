@@ -29,6 +29,8 @@ Edit sources in `.agents/` only, then regenerate. Lefthook does this on commit.
 
 Three lanes: fast (small), medium (normal feature), full (new contract, package, or state machine).
 
+The agent picks the lane from the request; the user does not need to name it. State the chosen lane in one line before starting. If scope grows, say so and switch lanes.
+
 Full pipeline: Story Architect → Spec Engineer → Implementer → Gatekeeper.
 Human reviews `USER_STORY.md` after Story Architect before Spec Engineer writes `SPEC.md`.
 

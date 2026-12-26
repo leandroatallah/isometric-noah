@@ -323,6 +323,9 @@ func (r *animalRuntime) spawnFarmRoster(
 
 		marker := farmDogKey
 		offsetX := farmFallbackDogOffsetX
+		// Horse and goat share the cow and dog markers, so they spawn beside
+		// the marker instead of on top of its owner.
+		markerOffsetX := 0
 		switch kind {
 		case "cow":
 			marker = farmCowKey
@@ -330,12 +333,16 @@ func (r *animalRuntime) spawnFarmRoster(
 		case "horse":
 			marker = farmCowKey
 			offsetX = farmFallbackHorseOffsetX
+			markerOffsetX = farmFallbackHorseOffsetX
 		case "goat":
 			marker = farmDogKey
 			offsetX = farmFallbackGoatOffsetX
+			markerOffsetX = farmFallbackGoatOffsetX
 		}
 		sx, sy, found := tm.GetSpawnPointPosition(marker)
-		if !found {
+		if found {
+			sx += markerOffsetX
+		} else {
 			baseX, baseY := farmFallbackAnchor(tm, iso)
 			sx, sy = baseX+offsetX, baseY
 		}
@@ -353,7 +360,7 @@ func (r *animalRuntime) spawnFarmRoster(
 			log.Printf("create farm animal %q: %v", record.ID, err)
 			continue
 		}
-		entry := &mapAnimalEntry{id: record.ID, npc: npc, farm: true}
+		entry := &mapAnimalEntry{id: record.ID, kind: kind, npc: npc, farm: true}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
 		r.entries = append(r.entries, entry)
 		npc.SetOnFrame(func(player body.Collidable) {
@@ -411,7 +418,7 @@ func (r *animalRuntime) enterFarm(
 	if r == nil || r.session == nil {
 		return
 	}
-	r.removeCompanionDog(ts)
+	r.removeCompanion(ts)
 	syncMountedPlayer(r.session, iso, r)
 	r.pruneDepartedWildEntries(ts)
 	r.spawnFarmRoster(ts, iso, newlyHomed)
@@ -532,10 +539,28 @@ func (r *animalRuntime) onFarmHomecoming(newlyHomed []world.AnimalRecord) {
 	r.feedbackFrames = tutorialFeedbackFrames
 }
 
-// removeCompanionDog clears the active companion follower (dog or goat) when a
-// mount takes the single active slot. Farm animals and wild map animals are
+// companionHasRole reports whether the session's active companion belongs to a
+// species with the requested utility role.
+func (r *animalRuntime) companionHasRole(role animals.Role) bool {
+	if r == nil || r.session == nil {
+		return false
+	}
+	slot := r.session.Companion()
+	if slot.Kind != world.CompanionAnimal || !r.session.AnimalActive(slot.AnimalID) {
+		return false
+	}
+	id, ok := animals.SpeciesForAnimalID(slot.AnimalID)
+	if !ok {
+		return false
+	}
+	species, found := r.species.ByID(id)
+	return found && species.HasRole(role)
+}
+
+// removeCompanion clears the active companion follower (dog or goat) when
+// another animal takes the single active slot. Farm animals and wild map animals are
 // different actor types, so they are never touched.
-func (r *animalRuntime) removeCompanionDog(ts *scene.TilemapScene) {
+func (r *animalRuntime) removeCompanion(ts *scene.TilemapScene) {
 	if r == nil {
 		return
 	}
@@ -790,7 +815,7 @@ func (r *animalRuntime) activate(
 		}
 	}
 	if use == animals.UseMount {
-		r.removeCompanionDog(ts)
+		r.removeCompanion(ts)
 		syncMountedPlayer(r.session, iso, r)
 		if r.session != nil && r.session.CurrentLocation() == world.LocationHub {
 			// The farm roster keeps every inactive owned animal visible:
@@ -801,6 +826,7 @@ func (r *animalRuntime) activate(
 		return
 	}
 	if use == animals.UseCompanion && (entry.id == world.DogCompanionID || entry.kind == "goat") {
+		r.removeCompanion(ts)
 		if ts != nil && iso != nil {
 			spawnCompanion(r.ctx, ts, r.session, iso)
 		}

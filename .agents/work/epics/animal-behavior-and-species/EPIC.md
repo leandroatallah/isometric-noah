@@ -57,10 +57,10 @@ sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 |---|---|---|
 | `098-define-animal-species-and-roles` | backlog (design record) | Decision spec: 5 species, uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099–104 |
 | `099-animal-species-data-and-8dir-sprites` | done | Species JSON, typed loader, 5 species art and entity JSON updates, remove hurt/die |
-| `100-barrier-breaker-role-and-barrier-items` | backlog | Shared role model, barrier Items parsing, `E` break with active goat companion, session broken barriers |
-| `101-throw-item-cycle-and-food` | backlog | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
-| `102-shared-call-mood-rule-horse-and-goat` | backlog | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
-| `103-wolf-food-taming` | backlog | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
+| `100-barrier-breaker-role-and-barrier-items` | done | Shared role model, barrier Items parsing, `E` break with active goat companion, session broken barriers |
+| `101-throw-item-cycle-and-food` | done | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
+| `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
+| `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
 | `104-animal-map-examples-and-forest-expansion` | backlog | Example barriers and food pickups in current maps, forest size increase if needed, map validation tests |
 
 ## Out of Scope

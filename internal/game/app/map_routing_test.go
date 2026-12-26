@@ -126,8 +126,9 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 	for _, it := range items {
 		counts[it.ItemType]++
 	}
-	if len(items) != 62 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 {
-		t.Errorf("items = %d (%v); want 62 (44 TREE + 11 ROCK + 7 TREE_AREA)", len(items), counts)
+	if len(items) != 63 || counts["TREE"] != 44 || counts["ROCK"] != 11 || counts["TREE_AREA"] != 7 ||
+		counts["barrier"] != 1 {
+		t.Errorf("items = %d (%v); want 63 (44 TREE + 11 ROCK + 7 TREE_AREA + 1 barrier)", len(items), counts)
 	}
 
 	spawns := tm.GetSpawnPoints()
@@ -343,8 +344,8 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 	for _, marker := range hub.GetAnimals() {
 		hubAnimals[marker.ID] = marker
 	}
-	if len(hubAnimals) != 2 {
-		t.Errorf("hub Animals = %+v; want combined forest dog and cow markers", hub.GetAnimals())
+	if len(hubAnimals) != 3 {
+		t.Errorf("hub Animals = %+v; want combined forest dog, cow, and goat markers", hub.GetAnimals())
 	}
 	if hubDog, ok := hubAnimals["dog_0"]; !ok || hubDog.X != 12288 || hubDog.Y != 704 {
 		t.Errorf("hub dog_0 = %+v ok=%v; want (12288,704)", hubDog, ok)

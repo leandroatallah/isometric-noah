@@ -1,0 +1,27 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 256,
+      "height": 128
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/barrier/barrier-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 128
+          }
+        ]
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 4
+  },
+  "stats": {}
+}
