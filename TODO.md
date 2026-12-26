@@ -1,6 +1,2 @@
-- BUG: Sometimes a NPC move without changing the sprite direction.
 - By default Animals should not enter between threes
-- BUG: Thrown food can "land" while still in the air. `runtime.update()` keeps counting down during pause and dialogue (`internal/game/scenes/phases/isometric/scene.go`, `Scene.Update`). Found by code reading, not reproduced.
-- BUG: `Q` still cycles the throw item while the game is paused (same `Scene.Update`). Found by code reading, not reproduced.
-- BUG: When two farm animals stand close, one `C` press can activate both and the last one wins. Spawn overlap is fixed, but they can still wander together. Found by code reading, not reproduced.
 - Add a animation to goat breaking objects

@@ -93,6 +93,16 @@ func isoDirectionResolver(cfg isometric.IsoConfig, moveSkill *kitskills.IsoMovem
 	}
 }
 
+// FaceWorldVector turns the character toward a world-space vector. Actors that
+// move by position use it, because their velocity stays zero. A zero vector
+// keeps the current facing.
+func (c *IsoCharacter) FaceWorldVector(dx, dy float64) {
+	sx, sy := c.cfg.ScreenVectorFromWorld(dx, dy)
+	if dir, ok := animation.Direction8FromScreenVector(sx, sy); ok {
+		c.SetDirection(dir)
+	}
+}
+
 // SetMovementRootedSource installs a predicate that suppresses translation
 // while still letting movement input rotate the character's facing.
 func (c *IsoCharacter) SetMovementRootedSource(source func() bool) {

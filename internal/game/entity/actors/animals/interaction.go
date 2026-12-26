@@ -50,6 +50,27 @@ type Interaction struct {
 	store        Store
 	captureHeld  bool
 	activateHeld bool
+	activateGate func() bool
+}
+
+// SetActivationGate installs a predicate that must allow a companion-action
+// press before this animal responds. Scenes use it so one press reaches only
+// one animal. A nil gate allows every press.
+func (i *Interaction) SetActivationGate(gate func() bool) {
+	if i == nil {
+		return
+	}
+	i.activateGate = gate
+}
+
+// DistanceTo returns the center-to-center world distance to the player.
+func (i *Interaction) DistanceTo(player body.Collidable) float64 {
+	if i == nil || i.body == nil || player == nil {
+		return math.Inf(1)
+	}
+	ax, ay := bodyCenter(i.body)
+	px, py := bodyCenter(player)
+	return math.Hypot(ax-px, ay-py)
 }
 
 // ActionResult reports which explicit edge action occurred this frame.
@@ -239,7 +260,7 @@ func (i *Interaction) HandleInput(player body.Collidable, cmds input.PlayerComma
 			return result
 		}
 	}
-	if activateEdge {
+	if activateEdge && (i.activateGate == nil || i.activateGate()) {
 		result.Activated = i.TryActivateUse(player)
 	}
 	return result
