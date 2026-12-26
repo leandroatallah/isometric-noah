@@ -9,15 +9,20 @@ file.** Update it when a story moves to `active/` or `done/`.
 098-define-animal-species-and-roles (design record, done when implemented split is accepted)
   └─► 099-animal-species-data-and-8dir-sprites
         ├─► 100-barrier-breaker-role-and-barrier-items
-        │     └─► 104-animal-map-examples-and-forest-expansion
         ├─► 101-throw-item-cycle-and-food
-        │     ├─► 103-wolf-food-taming
-        │     └─► 104-animal-map-examples-and-forest-expansion
+        │     └─► 103-wolf-food-taming
         └─► 102-shared-call-mood-rule-horse-and-goat
               └─► 103-wolf-food-taming
+
+100 + 103
+  └─► 106-wolf-obstacles-and-farm-roster
+        └─► 107-deep-forest-travel
+              └─► 104-animal-map-examples-and-forest-expansion
 ```
 
-`098` holds the full decision spec; code, art, and map changes land in `099`–`104`.
+`098` holds the original decision spec; code, art, and map changes land in
+`099`–`107`. The deep forest decisions below replace `098` section 8 and its
+"no new species markers" rule.
 `099` is the dependency for every other implementation story.
 
 ---
@@ -32,18 +37,28 @@ file.** Update it when a story moves to `active/` or `done/`.
 | `101-throw-item-cycle-and-food` | done | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
 | `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
-| `104-animal-map-examples-and-forest-expansion` | backlog | Example barriers and food pickups in current maps, forest size increase if needed, map validation tests |
+| `106-wolf-obstacles-and-farm-roster` | backlog | Wolf respects obstacles, captured wolf lives at the farm, homecoming text names the animal |
+| `107-deep-forest-travel` | backlog | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
+| `104-animal-map-examples-and-forest-expansion` | backlog | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
 
-Story folders `098`–`104` are in `backlog/` with full scopes; `098` holds the
+Finished stories are in `done/`; the others are in `backlog/`. `098` holds the
 design spec.
 
 ---
 
 ## Next
 
-`099`–`103` are done. Next is `104-animal-map-examples-and-forest-expansion`. `100` already added one barrier (`barrier_forest_0`) and a reachable goat to the main farm map; `104` must not duplicate them.
-Horse, goat, and wolf markers
-are already placed in the forest at empty floor areas (the map-marker part of `104` landed early).
+`099`–`103` are done. Build `106`, then `107`, then `104`. The game stays
+playable after each one.
+
+Decisions from 2026-12-26:
+
+- The first forest is an area of the farm map: dog, cow, goat, horse.
+- `noah-forest.tmj` becomes the deep forest: wolf now, harder animals later.
+- Brambles block the deep forest entrance, and only the goat clears them.
+- Noah returns beside the entrance with his companion. Animals go home only
+  when he walks into the farm area.
+- A captured wolf wanders at the farm with no companion use.
 
 ---
 
@@ -54,5 +69,6 @@ Future stories not yet written. One line each.
 - Speed boost shared role.
 - Regrowing barrier type (default barriers stay persistent).
 - Real food source from the house or a plot unlock.
-- Map spawn markers for new species.
-- More dangerous animals such as bears and lions with deeper rules.
+- Side pocket with food behind a second bramble barrier.
+- Food from trees.
+- More dangerous deep forest animals such as bears and lions, with deeper rules.

@@ -97,7 +97,9 @@ Return the animal to the farm
   ridden home; entering the farm without riding an unmounted captured cow
   resets its capture and saved taming progress instead of homing it.
 - **Arriving at the farm:** Entering the farm clears the active companion/mount
-  selection and restores the full owned roster wandering at the farm. A newly
+  selection and restores the full owned roster wandering at the farm. Only
+  walking into the farm area counts as arriving: Noah keeps his companion or
+  mount when he returns from the deep forest to the first forest. A newly
   captured animal delivered home (the mounted cow or the homed dog) triggers a
   one-shot homecoming dialogue and positive feedback on its first farm arrival
   (the tutorial dog keeps its existing tutorial completion feedback). The cow
@@ -134,6 +136,14 @@ Return the animal to the farm
 - **Streamlined roles:** Not every animal has a unique active skill. Many
   species share utility roles such as breaking barriers or increasing movement
   speed, while some have no companion or mount use at all.
+- **Goat (barrier breaker):** The goat is a companion that clears bramble
+  barriers. Noah presses `E` near the brambles while the goat is his active
+  companion. No other animal can clear them.
+- **Horse mount:** The horse is faster than Noah on foot. Brambles stay
+  cleared, so Noah can leave the goat at the farm and ride the horse on later
+  deep forest trips.
+- **Wolf (capture-only):** The wolf has no companion or mount use. After
+  capture it wanders calmly at the farm with the other animals.
 - **Tutorial cow mount:** The cow is slow while ridden and exists as a
   one-purpose return mount: Noah rides it home to the farm after capture. It is
   not intended as a useful traversal upgrade in later phases. While the cow is
@@ -191,6 +201,11 @@ Return the animal to the farm
   shouting no longer makes it hostile, so Noah can walk into the interaction
   radius and press `E` to capture it. There is no punishing Game Over screen
   and no death loop.
+- **Offer-food rule (wolf):** The wolf is hostile when Noah is close and can
+  knock him back. Call (`F`) calms it for a short time. Noah then throws food
+  (`X`) inside its vision radius, and the wolf walks over to eat. After three
+  meals it is tame, and Noah presses `E` near it to capture it. If the wolf
+  cannot reach the food, that meal does not count.
 - **Taming rules as event-driven interfaces:** Capture/taming mechanics are
   interchangeable. Rules such as calling, shouting, moving an animal into a
   specific area, offering the correct food, or solving an environmental puzzle
@@ -223,6 +238,25 @@ Return the animal to the farm
 - **Plot events:** The Ark site also stages scripted story events, such as Noah
   speaking with God or neighbors coming to taunt him, alongside construction
   and animal progression.
+
+### 5.5 Forest Regions and Bramble Barriers
+
+- **First forest:** The forest area of the farm map holds the starting animals:
+  dog, cow, goat, and horse. Noah walks there from the farm.
+- **Deep forest:** A separate map for harder animals. It starts with the wolf;
+  more dangerous animals can join later. Each wild animal lives in one region
+  only.
+- **Bramble barrier:** Thorny brambles block the deep forest entrance, on the
+  east side of the first forest. Noah cannot walk around them or cut them
+  himself. The goat clears them. The dog tutorial and the goat are required
+  to pass; the cow and horse are optional.
+- **No dead ends:** Every first-forest animal stays reachable while the
+  brambles stand, so the player always has a way to get the goat.
+- **Lasting change:** Cleared brambles never grow back during the session.
+- **Travel:** Noah enters with `E` at the entrance and returns to the same spot,
+  with his companion or mount.
+- **Food:** Noah can pick up food in the deep forest. Later ideas are side
+  pockets with food behind more brambles, and food from trees.
 
 ## 6. MVP / First Level Architecture
 

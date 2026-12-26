@@ -6,7 +6,7 @@ Expand the MVP animal system beyond the dog and cow into a small roster with
 shared and distinct behaviours: 5 species (dog, cow, horse, goat, wolf), a
 shared utility role (`barrier_breaker`), food and throw-item selection, a shared
 call/shout mood taming rule with species differences, a food-offer taming rule
-for the wolf, and example barrier/food objects in the current maps.
+for the wolf, and a deep forest behind a bramble barrier for harder animals.
 
 This epic builds on the completed [Isometric Noah — MVP](../isometric-noah/EPIC.md)
 loop. The design decisions live in story `098`'s `SPEC.md`.
@@ -40,9 +40,15 @@ loop. The design decisions live in story `098`'s `SPEC.md`.
   counting one of 3 steps; food outside the radius is ignored and still used
   up. After 3 steps, `E` near the wolf captures it. All timing uses frame
   counters, not wall clock.
-- Current maps include at least one example barrier and one food pickup on valid
-  `Floor` tiles. The forest map grows if needed. Map validation tests cover the
-  new objects. No new species spawn markers are added in this batch.
+- The first forest (an area of the farm map) has the dog, cow, goat, and horse.
+  The deep forest (`noah-forest.tmj`) is its own location and has the wolf.
+- Thorny brambles block the deep forest entrance until the goat clears them.
+  Noah cannot walk around them, and every first-forest animal stays reachable.
+- Noah returns from the deep forest beside the entrance and keeps his companion
+  or mount. Animals go home only when he walks into the farm area.
+- A captured wolf wanders calmly at the farm and has no companion use.
+- The deep forest has one food pickup. Map tests check that barriers and food
+  sit on valid `Floor` tiles and that barrier IDs are unique across maps.
 - Existing dog tutorial, cow return flow, map routing, and scene tests stay
   green. All gameplay rules are covered by deterministic tests.
 - Taming failure is knockback and reset, never Game Over. Physics and gameplay
@@ -50,8 +56,8 @@ loop. The design decisions live in story `098`'s `SPEC.md`.
 
 ## Child Stories
 
-Full story scopes live in `.agents/work/backlog/` (`098`–`104`), and the
-sequencing lives in [`ROADMAP.md`](ROADMAP.md).
+Full story scopes live in `.agents/work/backlog/` and `.agents/work/done/`
+(`098`–`107`), and the sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 
 | Story | Status | Notes |
 |---|---|---|
@@ -61,14 +67,17 @@ sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 | `101-throw-item-cycle-and-food` | done | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
 | `102-shared-call-mood-rule-horse-and-goat` | done | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |
 | `103-wolf-food-taming` | done | Capture-only wolf, hostile/F calm flow, food walk inside vision radius, 3-step offer rule, `E` capture |
-| `104-animal-map-examples-and-forest-expansion` | backlog | Example barriers and food pickups in current maps, forest size increase if needed, map validation tests |
+| `106-wolf-obstacles-and-farm-roster` | backlog | Wolf respects obstacles, captured wolf lives at the farm, homecoming text names the animal |
+| `107-deep-forest-travel` | backlog | Deep forest location, entrance and return trip with companion, animals moved to their agreed maps |
+| `104-animal-map-examples-and-forest-expansion` | backlog | Bramble barrier at the deep forest entrance, one food pickup, map validation tests |
 
 ## Out of Scope
 
 - Speed boost shared role
 - Regrowing barriers (default barriers stay persistent)
 - Real food source from the house or a plot unlock
-- Map spawn markers for new species
+- Side pockets with food behind brambles
+- Food from trees
 - More dangerous animals such as bears and lions
 - Save/load across sessions
 

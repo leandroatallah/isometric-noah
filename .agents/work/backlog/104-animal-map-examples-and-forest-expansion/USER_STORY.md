@@ -1,22 +1,42 @@
 # 104-animal-map-examples-and-forest-expansion
 
 ## As a...
-Player and developer
+Player
 
 ## I want...
-Example barrier objects and food pickups in the current maps, with enough room in the forest.
+Thorny brambles to block the deep forest until my goat clears them, and food to find on the other side.
 
 ## So that...
-The barrier breaker and food systems have real map examples to test and play.
+The goat has a clear purpose, and taming it opens the way to harder animals.
 
 ## Acceptance Criteria
-- [ ] Add at least one example barrier object (`Items` layer, `item_type = "barrier"`, `required_role = "barrier_breaker"`) and at least one food pickup (`item_type = "food"`) to current maps.
-- [ ] Place a clear barrier path and food spot in the forest map. Increase the forest map size if needed.
-- [ ] All example objects sit on valid `Floor` tiles, outside obstacles and exits.
-- [ ] Add map validation tests like the existing `NpcSpawns` checks.
-- [ ] Do not add new species spawn markers or spawn new animals in maps.
-- [ ] Existing map routing and scene tests stay green.
+
+### Brambles
+- [ ] The barrier looks like a thorny bramble thicket instead of a wooden crate. The pixel art matches the current style and tile footprint.
+- [ ] The prompt says "Clear brambles". The break rules from story `100` do not change.
+- [ ] Move the existing barrier to the deep forest entrance and rename its ID to `barrier_deep_forest`. The farm map keeps exactly one barrier.
+- [ ] While the brambles stand, Noah cannot reach or use the deep forest exit. `Obstacles` close the gaps between trees, so he cannot walk around or chop a way past.
+- [ ] After the goat clears the brambles, the exit works. They stay cleared for the session, also after a trip to the deep forest, so Noah can return with the horse or alone.
+- [ ] The dog, cow, goat, and horse are all reachable while the brambles stand.
+- [ ] Noah's return spot does not overlap the brambles.
+
+### Food
+- [ ] Add one food pickup in the deep forest, near the wolf but outside its vision radius.
+
+### Map checks
+- [ ] Barriers and food pickups sit on `Floor` tiles, outside obstacles and exits. Check every map.
+- [ ] Barrier IDs are unique across all maps.
+- [ ] A test proves the exit is unreachable with the brambles and reachable without them.
+- [ ] A test proves the four first-forest animals are reachable from the farm with the brambles standing.
+- [ ] Update tests that expect the old barrier ID, position, or item counts. Map routing and scene tests stay green.
 
 ## Notes
-See `../098-define-animal-species-and-roles/SPEC.md` section 8.
-Depends on stories 100 and 101.
+Lane: medium. Build last, after `106` and `107`.
+
+- Rewritten 2026-12-26. The first version asked for example objects and a bigger forest map. Story `100` already added a barrier, and the deep forest map has enough room. The folder keeps its old name.
+- Tree patches do not block Noah: he can walk between trunks or chop them. Only `Obstacles` seal a path.
+- The food pickup comes back when the map reloads. This is accepted while Noah starts with 99 food.
+- Story `105-debug-checkpoints` uses `barrier_forest_0` in its "After goat" checkpoint. If it is merged, update the checkpoint file to the new barrier ID.
+- F2 still jumps past the brambles for testing.
+
+Playtest: walk to the entrance without the goat and try to get around the brambles. Then bring the goat, press `E`, and enter the deep forest.
