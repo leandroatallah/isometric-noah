@@ -60,6 +60,8 @@ const (
 	foodLandingFrames        = 36
 	farmFallbackHorseOffsetX = -144
 	farmFallbackGoatOffsetX  = 144
+	farmFallbackWolfOffsetX  = -216
+	farmMarkerWolfOffsetX    = -144
 
 	tutorialCaptureFeedback  = "Great job! Dog captured!"
 	tutorialActivateFeedback = "Tutorial complete! Your dog is your companion."
@@ -74,10 +76,6 @@ const (
 	cowTutorialMoodTask    = "Watch the cow's mood"
 	cowTutorialCaptureTask = "Capture the cow [E]"
 	cowTutorialCallTask    = "Call the cow [F]"
-
-	cowHomecomingDialogueTitle = "The cow is home!"
-	cowHomecomingDialogueBody  = "It will stay on the farm now."
-	cowHomecomingBanner        = "Cow joined the farm!"
 
 	farmDogID  = world.DogCompanionID
 	farmCowID  = world.CowMountID
@@ -333,7 +331,7 @@ func (r *animalRuntime) spawnFarmRoster(
 
 		marker := farmDogKey
 		offsetX := farmFallbackDogOffsetX
-		// Horse and goat share the cow and dog markers, so they spawn beside
+		// Horse, goat, and wolf share the cow and dog markers, so they spawn beside
 		// the marker instead of on top of its owner.
 		markerOffsetX := 0
 		switch kind {
@@ -348,6 +346,10 @@ func (r *animalRuntime) spawnFarmRoster(
 			marker = farmDogKey
 			offsetX = farmFallbackGoatOffsetX
 			markerOffsetX = farmFallbackGoatOffsetX
+		case "wolf":
+			marker = farmDogKey
+			offsetX = farmFallbackWolfOffsetX
+			markerOffsetX = farmMarkerWolfOffsetX
 		}
 		sx, sy, found := tm.GetSpawnPointPosition(marker)
 		if found {
@@ -459,7 +461,8 @@ func farmKindForRecord(record world.AnimalRecord) (string, bool) {
 		return "", false
 	}
 	switch species {
-	case animals.SpeciesDog, animals.SpeciesCow, animals.SpeciesHorse, animals.SpeciesGoat:
+	case animals.SpeciesDog, animals.SpeciesCow, animals.SpeciesHorse, animals.SpeciesGoat,
+		animals.SpeciesWolf:
 		return string(species), true
 	default:
 		return "", false
@@ -471,8 +474,7 @@ func (r *animalRuntime) onSpeciesCapture(kind string) {
 	if r == nil {
 		return
 	}
-	title := strings.ToUpper(kind[:1]) + kind[1:]
-	r.feedbackText = "Great job! " + title + " captured!"
+	r.feedbackText = "Great job! " + capitalize(kind) + " captured!"
 	r.feedbackFrames = tutorialFeedbackFrames
 }
 
@@ -497,26 +499,44 @@ func (r *animalRuntime) hasEntry(id string) bool {
 	return false
 }
 
+// onFarmHomecoming shows a one-shot dialogue and banner naming the animals that
+// just came home. The dog is left out: it has its own tutorial feedback.
 func (r *animalRuntime) onFarmHomecoming(newlyHomed []world.AnimalRecord) {
-	homecoming := false
+	var kinds []string
 	for _, record := range newlyHomed {
-		kind, ok := farmKindForRecord(record)
-		if ok && kind != "dog" {
-			homecoming = true
-			break
+		if kind, ok := farmKindForRecord(record); ok && kind != "dog" {
+			kinds = append(kinds, kind)
 		}
 	}
-	if !homecoming {
+	if len(kinds) == 0 {
 		return
 	}
-	if r.ctx != nil && r.ctx.DialogueManager != nil {
-		r.ctx.DialogueManager.ShowMessages([]string{
-			cowHomecomingDialogueTitle,
-			cowHomecomingDialogueBody,
-		}, "bottom", 0)
+	names := joinNames(kinds)
+	title, body := "The "+names+" is home!", "It will stay on the farm now."
+	if len(kinds) > 1 {
+		title, body = "The "+names+" are home!", "They will stay on the farm now."
 	}
-	r.feedbackText = cowHomecomingBanner
+	if r.ctx != nil && r.ctx.DialogueManager != nil {
+		r.ctx.DialogueManager.ShowMessages([]string{title, body}, "bottom", 0)
+	}
+	r.feedbackText = capitalize(names) + " joined the farm!"
 	r.feedbackFrames = tutorialFeedbackFrames
+}
+
+// joinNames lists names as "a", "a and b", or "a, b and c".
+func joinNames(names []string) string {
+	last := len(names) - 1
+	if last <= 0 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:last], ", ") + " and " + names[last]
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return ""
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // companionHasRole reports whether the session's active companion belongs to a

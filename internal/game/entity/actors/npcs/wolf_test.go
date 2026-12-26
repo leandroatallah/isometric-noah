@@ -1,6 +1,7 @@
 package gamenpcs
 
 import (
+	"image"
 	"os"
 	"testing"
 
@@ -66,9 +67,9 @@ func newWolfTestEnv(t *testing.T) *wolfTestEnv {
 	return &wolfTestEnv{wolf: wolf, player: player, store: store, cmds: &cmds, space: sp}
 }
 
-func (e *wolfTestEnv) placePlayerNear(dx, dy int) {
+func (e *wolfTestEnv) placePlayerNear(dx int) {
 	x, y := e.wolf.GetPositionMin()
-	e.player.SetPosition(x+dx, y+dy)
+	e.player.SetPosition(x+dx, y)
 }
 
 func TestWildWolfFoodOutsideVisionIgnoredAndInsideCountsStep(t *testing.T) {
@@ -109,7 +110,7 @@ func TestWildWolfFoodOutsideVisionIgnoredAndInsideCountsStep(t *testing.T) {
 		t.Errorf("stored progress = %d; want 3", got)
 	}
 
-	env.placePlayerNear(30, 0)
+	env.placePlayerNear(30)
 	env.cmds.Interact = true
 	if err := env.wolf.Update(env.space); err != nil {
 		t.Fatalf("wolf Update capture: %v", err)
@@ -121,7 +122,7 @@ func TestWildWolfFoodOutsideVisionIgnoredAndInsideCountsStep(t *testing.T) {
 
 func TestWildWolfCalmAndHostileKnockback(t *testing.T) {
 	env := newWolfTestEnv(t)
-	env.placePlayerNear(60, 0)
+	env.placePlayerNear(60)
 	env.cmds.Call = true
 	if err := env.wolf.Update(env.space); err != nil {
 		t.Fatalf("wolf Update calm: %v", err)
@@ -134,7 +135,7 @@ func TestWildWolfCalmAndHostileKnockback(t *testing.T) {
 	}
 
 	env2 := newWolfTestEnv(t)
-	env2.placePlayerNear(10, 0)
+	env2.placePlayerNear(10)
 	if err := env2.wolf.Update(env2.space); err != nil {
 		t.Fatalf("wolf Update hostile: %v", err)
 	}
@@ -143,5 +144,110 @@ func TestWildWolfCalmAndHostileKnockback(t *testing.T) {
 	}
 	if env2.wolf.rootFrames != CowKnockbackFrames {
 		t.Errorf("knockback root frames = %d; want %d", env2.wolf.rootFrames, CowKnockbackFrames)
+	}
+}
+
+func TestWildWolfRespectsObstacles(t *testing.T) {
+	// The wolf starts at (400,400) with a 32x32 body. Every obstacle stands
+	// on its right side, across the whole vision radius.
+	wall := image.Rect(440, 100, 480, 700)
+	keepOutWall := func() *testObstacleBody {
+		zone := newTestObstacleBody("tree_area", wall.Min.X, wall.Min.Y, wall.Dx(), wall.Dy(), false)
+		zone.keepOut = wall
+		return zone
+	}
+	solidWall := func() *testObstacleBody {
+		return newTestObstacleBody("rock", wall.Min.X, wall.Min.Y, wall.Dx(), wall.Dy(), true)
+	}
+	tests := []struct {
+		name     string
+		obstacle func() *testObstacleBody
+		food     bool
+		blocked  bool
+	}{
+		{name: "free chase", blocked: false},
+		{name: "chase blocked by solid body", obstacle: solidWall, blocked: true},
+		{name: "chase blocked by tree patch", obstacle: keepOutWall, blocked: true},
+		{name: "free food walk", food: true, blocked: false},
+		{name: "food walk blocked by solid body", obstacle: solidWall, food: true, blocked: true},
+		{name: "food walk blocked by tree patch", obstacle: keepOutWall, food: true, blocked: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newWolfTestEnv(t)
+			if tt.obstacle != nil {
+				env.space.AddBody(tt.obstacle())
+			}
+			if tt.food {
+				fx, fy := footAnchor(env.wolf)
+				env.wolf.OnFoodLanded(fx+120, fy)
+			} else {
+				env.placePlayerNear(90)
+			}
+			for frame := range WolfApproachMaxFrames {
+				if err := env.wolf.Update(env.space); err != nil {
+					t.Fatalf("wolf Update: %v", err)
+				}
+				if tt.blocked && env.wolf.Position().Overlaps(wall) {
+					t.Fatalf("frame %d: wolf %v entered obstacle %v", frame, env.wolf.Position(), wall)
+				}
+			}
+			x, _ := env.wolf.GetPositionMin()
+			if x <= 400 {
+				t.Errorf("wolf x = %d; want it to walk toward the target", x)
+			}
+			if passed := x+32 > wall.Min.X; passed == tt.blocked {
+				t.Errorf("wolf x = %d, reached the wall area = %v; want %v", x, passed, !tt.blocked)
+			}
+		})
+	}
+}
+
+func TestWildWolfGivesUpOnUnreachableFood(t *testing.T) {
+	env := newWolfTestEnv(t)
+	env.space.AddBody(newTestObstacleBody("rock", 440, 100, 40, 600, true))
+	fx, fy := footAnchor(env.wolf)
+	env.wolf.OnFoodLanded(fx+120, fy)
+
+	for range WolfApproachMaxFrames - 1 {
+		if err := env.wolf.Update(env.space); err != nil {
+			t.Fatalf("wolf Update: %v", err)
+		}
+	}
+	if !env.wolf.eating {
+		t.Fatal("wolf gave up before the frame limit")
+	}
+	if err := env.wolf.Update(env.space); err != nil {
+		t.Fatalf("wolf Update at limit: %v", err)
+	}
+	if env.wolf.eating {
+		t.Fatal("wolf still walks to unreachable food after the frame limit")
+	}
+	if got := env.wolf.Animal().Progress().Progress; got != 0 {
+		t.Errorf("progress after unreachable food = %d; want 0", got)
+	}
+
+	// Hostile again: Noah in reach gets knocked back.
+	env.placePlayerNear(10)
+	if err := env.wolf.Update(env.space); err != nil {
+		t.Fatalf("wolf Update hostile: %v", err)
+	}
+	if env.wolf.rootFrames != CowKnockbackFrames {
+		t.Errorf("knockback frames = %d; want %d (hostile again)", env.wolf.rootFrames, CowKnockbackFrames)
+	}
+
+	// The next landing gets a fresh frame limit and still counts when reached.
+	fx, fy = footAnchor(env.wolf)
+	env.wolf.OnFoodLanded(fx-60, fy)
+	for range WolfApproachMaxFrames + WolfEatFrames {
+		if err := env.wolf.Update(env.space); err != nil {
+			t.Fatalf("wolf Update second food: %v", err)
+		}
+		if !env.wolf.eating {
+			break
+		}
+	}
+	if got := env.wolf.Animal().Progress().Progress; got != 1 {
+		t.Errorf("progress after reachable food = %d; want 1", got)
 	}
 }

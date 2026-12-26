@@ -47,6 +47,7 @@ func TestNewFarmAnimalNPCConfigAndPrompts(t *testing.T) {
 		{name: "dog companion", kind: "dog", id: "dog_0", use: animals.UseCompanion, wantPrompt: "Activate companion", wantFrame: 32},
 		{name: "cow mount", kind: "cow", id: "cow_0", use: animals.UseMount, wantPrompt: "Ride mount", wantFrame: 32},
 		{name: "capture-only cow", kind: "cow", id: "cow_1", use: animals.UseNone, wantPrompt: "", wantFrame: 32},
+		{name: "capture-only wolf", kind: "wolf", id: "wolf_0", use: animals.UseNone, wantPrompt: "", wantFrame: 32},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

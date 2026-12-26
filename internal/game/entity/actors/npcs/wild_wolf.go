@@ -27,6 +27,9 @@ const (
 	WolfChaseSpeed = 1.5
 	// WolfApproachSpeed is the pace while walking to landed food.
 	WolfApproachSpeed = 2.0
+	// WolfApproachMaxFrames is how long the wolf tries to reach landed food before
+	// it gives up. Food at the edge of the default vision radius takes about 115.
+	WolfApproachMaxFrames = 180
 	// WolfEatFrames is how long the wolf eats at the food point.
 	WolfEatFrames = 30
 	// WolfFoodReachPx is the gap at which the wolf starts eating.
@@ -53,6 +56,7 @@ type WildWolfNPC struct {
 	ateAtFood       bool
 	foodX, foodY    int
 	eatFrames       int
+	approachFrames  int
 	attackCooldown  int
 	callHeld        bool
 	shoutHeld       bool
@@ -199,6 +203,7 @@ func (w *WildWolfNPC) OnFoodLanded(x, y int) {
 	w.ateAtFood = false
 	w.foodX, w.foodY = x, y
 	w.eatFrames = 0
+	w.approachFrames = WolfApproachMaxFrames
 	w.calmRemaining = 0
 }
 
@@ -337,6 +342,12 @@ func (w *WildWolfNPC) advanceEating(space body.BodiesSpace) {
 			w.eatFrames = WolfEatFrames
 			return
 		}
+		w.approachFrames--
+		if w.approachFrames <= 0 {
+			// The food is unreachable: give up without counting a step.
+			w.eating = false
+			return
+		}
 		step := math.Min(WolfApproachSpeed, dist)
 		w.stepBy(dx/dist*step, dy/dist*step, space)
 		return
@@ -367,7 +378,7 @@ func (w *WildWolfNPC) stepBy(dx, dy float64, space body.BodiesSpace) {
 	x, y := w.GetPositionMin()
 	nx := x + int(math.Round(dx))
 	ny := y + int(math.Round(dy))
-	nx2, ny2 := clampBodyPosition(space, w, nx, ny)
+	nx2, ny2 := moveAnimalPosition(space, w, nx, ny)
 	if nx2 != x || ny2 != y {
 		w.SetPosition(nx2, ny2)
 		w.RefreshCollisions()

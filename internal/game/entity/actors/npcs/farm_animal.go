@@ -47,7 +47,7 @@ const (
 type FarmAnimalConfig struct {
 	ID       string
 	Name     string
-	Kind     string // "dog" or "cow"
+	Kind     string // "dog", "cow", "horse", "goat", or "wolf"
 	Use      animals.UseKind
 	Location string
 	X, Y     int
@@ -92,6 +92,8 @@ func NewFarmAnimalNPC(
 		spritePath = horseSprite
 	case "goat":
 		spritePath = goatSprite
+	case "wolf":
+		spritePath = wolfSprite
 	default:
 		return nil, fmt.Errorf("unknown farm animal kind %q", spec.Kind)
 	}
@@ -151,7 +153,7 @@ func NewFarmAnimalNPC(
 	return npc, nil
 }
 
-// newFarmCharacter loads a dog or cow character with no player movement skill.
+// newFarmCharacter loads a farm animal character with no player movement skill.
 func newFarmCharacter(
 	ctx *app.AppContext,
 	cfg isometrickit.IsoConfig,
