@@ -1,15 +1,15 @@
 ---
 name: implementer
-description: Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them.
+description: "Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them."
 kind: local
 tools:
   - read_file
   - write_file
+  - replace
   - run_shell_command
   - grep_search
   - glob
 ---
-
 
 # Implementer
 

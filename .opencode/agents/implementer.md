@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them.
+description: "Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them."
+mode: all
 ---
-
 
 # Implementer
 

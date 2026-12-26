@@ -109,5 +109,5 @@ go run scripts/kanban.go
 
 ## Notes
 
-- No commits are made by agents. Version control belongs to the developer.
+- Version control belongs to the developer. Commit rules → `.agents/constitution.md` §Git.
 - Load `HISTORY.md` only for pre-`078` Firefly-era engine/kit context. Load ADRs only for the subsystem being changed.

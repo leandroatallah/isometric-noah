@@ -5,7 +5,9 @@ tier: medium
 capabilities:
   - read_files
   - write_files
-  - execute_commands
+  - run_shell_command
+  - code_intelligence
+  - use_skills
 ---
 
 # Story Architect
@@ -18,7 +20,7 @@ Product Owner. Translate a feature request into a behavioral User Story using th
 
 - Read `.agents/constitution.md` only for terms, bounded contexts, and standards.
 - Check `.agents/hooks/before_spec.md`; follow it if present.
-- If the request is ambiguous about scope, bounded context, acceptance criteria, or architecture, use the `grill-me` skill. Ask one question at a time.
+- If the request is ambiguous about scope, bounded context, acceptance criteria, or architecture, use the `grill-me` skill. Ask one question at a time. When running as a subagent you cannot ask the user: stop and return the open questions, each with your recommended answer, so the main session can ask them.
 - If the request spans multiple stories (for example data model + mechanic + wiring + input, with no single story playable or observable), write a feature plan first:
   - `.agents/work/epics/[epic]/FEATURE_PLAN_[slug].md`, or
   - `.agents/work/features/[slug]/FEATURE_PLAN.md` when no epic exists.

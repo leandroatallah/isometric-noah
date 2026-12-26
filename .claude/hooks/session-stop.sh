@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-active_dir="/Users/leandroatallah/www/go/ebiten/firefly/.agents/work/active"
+active_dir="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.agents/work/active"
 
 in_progress=""
 for story_dir in "$active_dir"/*/; do

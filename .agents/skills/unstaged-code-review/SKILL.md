@@ -45,4 +45,4 @@ refactor(i18n): extract T() fallback logic
 
 - One concern per commit — avoid mixing features, fixes, and tests
 - Keep commit messages under 72 characters
-- Never commit on behalf of the user — only suggest
+- Suggest commits; create them only when the user explicitly asks

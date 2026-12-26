@@ -1,13 +1,15 @@
 ---
 name: spec-engineer
-description: Technical Designer. Turns a human-approved User Story into SPEC.md and NOTES.md in .agents/work/active/.
+description: "Technical Designer. Turns a human-approved User Story into SPEC.md and NOTES.md in .agents/work/active/."
 kind: local
 tools:
   - read_file
   - write_file
+  - replace
   - run_shell_command
+  - grep_search
+  - glob
 ---
-
 
 # Spec Engineer
 

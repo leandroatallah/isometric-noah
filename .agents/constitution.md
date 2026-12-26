@@ -120,8 +120,9 @@ in advance.
 - Every story maps to a feature branch: `[ID]-[short-kebab-description]`
   (e.g., `85-noah-actor`).
 - Branch is created before any code is written.
-- No commits are made by agents. The developer owns all version control
-  operations.
+- The developer owns version control. Agents commit or stage only when the user
+  explicitly asks; each request covers that commit only. Never push or merge
+  unless asked.
 - No `Co-Authored-By` or similar AI attribution trailers in commit messages.
 
 ## Coverage Goal

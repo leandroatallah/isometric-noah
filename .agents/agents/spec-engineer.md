@@ -5,7 +5,8 @@ tier: high
 capabilities:
   - read_files
   - write_files
-  - execute_commands
+  - run_shell_command
+  - code_intelligence
 ---
 
 # Spec Engineer

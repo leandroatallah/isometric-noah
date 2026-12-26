@@ -1,8 +1,8 @@
 ---
 name: gatekeeper
-description: Validator. Verifies spec compliance, Red-Green cycle, coverage delta, docs, and lint before closing a story.
+description: "Validator. Verifies spec compliance, Red-Green cycle, coverage delta, docs, and lint before closing a story."
+mode: all
 ---
-
 
 # Gatekeeper
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd /Users/leandroatallah/www/go/ebiten/firefly
+cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
 WORK=".agents/work"
 status=""
 for lane in backlog active; do

@@ -28,13 +28,13 @@ build-wasm:
 	@bash scripts/build_wasm.sh
 
 sync-skills:
-	@bash scripts/setup-skill-symlinks.sh
+	@bash scripts/sync-skills.sh
 
 sync-agents:
 	@bash scripts/sync-agents.sh
 
 setup:
-	@bash scripts/setup-skill-symlinks.sh
+	@bash scripts/sync-skills.sh
 	@lefthook install 2>/dev/null || $(HOME)/go/bin/lefthook install
 	@echo "Git hooks installed."
 

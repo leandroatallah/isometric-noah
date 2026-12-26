@@ -6,6 +6,7 @@ capabilities:
   - read_files
   - write_files
   - run_shell_command
+  - code_intelligence
 ---
 
 # Gatekeeper

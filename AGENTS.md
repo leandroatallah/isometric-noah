@@ -18,6 +18,13 @@
 
 `game` → `kit` → `engine`. Engine must not import kit or game; kit must not import game.
 
+## Generated Files
+
+Edit sources in `.agents/` only, then regenerate. Lefthook does this on commit.
+
+- Agents: `.agents/agents/` → `make sync-agents` → `.claude/`, `.gemini/`, `.kiro/`, `.opencode/`
+- Skills: `.agents/skills/` → `make sync-skills` → symlinks in `.claude/`, `.kiro/` (OpenCode and Gemini read `.agents/skills/` directly)
+
 ## Workflow
 
 Full pipeline: Story Architect → Spec Engineer → Implementer → Gatekeeper.
@@ -31,7 +38,7 @@ See `.agents/WORKFLOW.md`.
 
 - Read `.agents/constitution.md` before changing gameplay, contracts, or tests.
 - Run `go test ./...` and `golangci-lint run ./...`.
-- Never commit or stage files. No AI attribution trailers.
+- Commit or stage only when the user explicitly asks; each request covers that commit only. Never push or merge unless asked. No AI attribution trailers.
 
 ## Story Scripts
 

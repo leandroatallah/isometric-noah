@@ -1,10 +1,9 @@
 ---
 name: implementer
-description: Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them.
-tools: Read, Write, Bash, Grep, Glob
+description: "Implementation Specialist. Generates mocks when contracts change, writes failing tests, then production code to pass them."
+tools: Read, Write, Edit, Bash, Grep, Glob
 model: opus
 ---
-
 
 # Implementer
 
