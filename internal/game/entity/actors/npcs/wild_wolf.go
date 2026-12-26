@@ -433,7 +433,7 @@ func (w *WildWolfNPC) advanceRoot(player body.Collidable, space body.BodiesSpace
 	x, y := player.GetPositionMin()
 	nx := x + int(math.Round(w.rootDX))
 	ny := y + int(math.Round(w.rootDY))
-	nx, ny = clampBodyPosition(space, player, nx, ny)
+	nx, ny = knockBackPosition(space, player, nx, ny)
 	player.SetPosition(nx, ny)
 	if refresher, ok := player.(interface{ RefreshCollisions() }); ok {
 		refresher.RefreshCollisions()

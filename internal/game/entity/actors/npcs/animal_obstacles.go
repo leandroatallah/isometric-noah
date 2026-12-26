@@ -82,6 +82,51 @@ func moveAnimalPosition(space body.BodiesSpace, b body.Collidable, nx, ny int) (
 	return x, y
 }
 
+// knockBackPosition limits a push on Noah to the map bounds and stops it at
+// obstacles, sliding along one axis when the full step is blocked. Animal-only
+// zones do not apply, because Noah can walk between trees.
+func knockBackPosition(space body.BodiesSpace, b body.Collidable, nx, ny int) (int, int) {
+	x, y := b.GetPositionMin()
+	nx, ny = clampBodyPosition(space, b, nx, ny)
+	for _, p := range []image.Point{{X: nx, Y: ny}, {X: nx, Y: y}, {X: x, Y: ny}} {
+		if !entersObstacle(space, b, p.Sub(image.Pt(x, y))) {
+			return p.X, p.Y
+		}
+	}
+	return x, y
+}
+
+// entersObstacle reports whether moving b by delta overlaps an obstructive body
+// that b does not overlap yet. Ignoring current overlaps lets b move out.
+func entersObstacle(space body.BodiesSpace, b body.Collidable, delta image.Point) bool {
+	if space == nil {
+		return false
+	}
+	rects := animalCollisionRects(b)
+	overlaps := func(other image.Rectangle, by image.Point) bool {
+		for _, r := range rects {
+			if r.Add(by).Overlaps(other) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, other := range space.Bodies() {
+		if other == nil || other.ID() == b.ID() || !other.IsObstructive() {
+			continue
+		}
+		if removed, ok := other.(removableBody); ok && removed.IsRemoved() {
+			continue
+		}
+		for _, rect := range animalCollisionRects(other) {
+			if overlaps(rect, delta) && !overlaps(rect, image.Point{}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // steppingAnimal is an animal actor that moves by position instead of velocity.
 type steppingAnimal interface {
 	body.Collidable

@@ -1,2 +1,3 @@
 - By default Animals should not enter between threes
 - Add a animation to goat breaking objects
+- BUG: A dog or goat activated while Noah stands between trees cannot leave the tree patch, so it stops following until the map reloads (`internal/game/entity/actors/npcs/dog_companion.go`, `DogCompanion.Update`). Undo a step only when the previous position was free, or spawn it on the nearest free spot. Found by code reading, not reproduced.

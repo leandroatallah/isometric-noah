@@ -662,19 +662,27 @@ func (c *WildCowNPC) advanceRetreat(player body.Collidable, space body.BodiesSpa
 		dy := float64(c.resetY - y)
 		dist := math.Hypot(dx, dy)
 		if dist <= cowReturnStopPx {
-			c.SetPosition(c.resetX, c.resetY)
-			c.RefreshCollisions()
-			c.mode = cowModeNormal
-			if player != nil {
-				c.wasInSpook = c.gapDistance(player) <= c.spookRadius
-			}
+			c.finishReturn(player)
 			return
 		}
 		step := math.Min(CowReturnSpeed, dist)
 		nx := x + int(math.Round(dx/dist*step))
 		ny := y + int(math.Round(dy/dist*step))
 		nx, ny = moveAnimalPosition(space, c, nx, ny)
-		stepAnimal(c, nx, ny)
+		if !stepAnimal(c, nx, ny) {
+			// An obstacle blocks the way home. Snap back, as a failed attempt
+			// does, so the animal can be called again.
+			c.finishReturn(player)
+		}
+	}
+}
+
+func (c *WildCowNPC) finishReturn(player body.Collidable) {
+	c.SetPosition(c.resetX, c.resetY)
+	c.RefreshCollisions()
+	c.mode = cowModeNormal
+	if player != nil {
+		c.wasInSpook = c.gapDistance(player) <= c.spookRadius
 	}
 }
 
@@ -802,7 +810,7 @@ func (c *WildCowNPC) advanceRoot(player body.Collidable, space body.BodiesSpace)
 		x, y := player.GetPositionMin()
 		nx := x + int(math.Round(c.rootDX))
 		ny := y + int(math.Round(c.rootDY))
-		nx, ny = clampBodyPosition(space, player, nx, ny)
+		nx, ny = knockBackPosition(space, player, nx, ny)
 		player.SetPosition(nx, ny)
 		if refresher, ok := player.(interface{ RefreshCollisions() }); ok {
 			refresher.RefreshCollisions()
