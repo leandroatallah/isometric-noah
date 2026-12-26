@@ -84,6 +84,9 @@ func DefaultCompanionSlot() CompanionSlot {
 	return CompanionSlot{Kind: CompanionDog}
 }
 
+// startPosition is an exact world position for the next scene start.
+type startPosition struct{ x, y int }
+
 // Session holds state that survives scene and location swaps.
 type Session struct {
 	Materials *gameitems.Materials
@@ -91,6 +94,7 @@ type Session struct {
 
 	location       Location
 	pendingSpawn   string
+	pendingStart   *startPosition
 	companion      CompanionSlot
 	animalRecords  map[string]*AnimalRecord
 	animalProgress map[string]int
@@ -171,6 +175,44 @@ func (s *Session) TakePendingSpawn() string {
 	name := s.pendingSpawn
 	s.pendingSpawn = ""
 	return name
+}
+
+// SetPendingStart stores an exact world position (left edge and foot line) for
+// the next scene start. It takes priority over the pending spawn marker.
+func (s *Session) SetPendingStart(x, y int) {
+	if s == nil {
+		return
+	}
+	s.pendingStart = &startPosition{x: x, y: y}
+}
+
+// TakePendingStart returns and clears the pending start position.
+func (s *Session) TakePendingStart() (x, y int, ok bool) {
+	if s == nil || s.pendingStart == nil {
+		return 0, 0, false
+	}
+	start := *s.pendingStart
+	s.pendingStart = nil
+	return start.x, start.y, true
+}
+
+// Reset returns the whole session to its NewSession state. The Materials and
+// Ark pointers are kept, because scenes and HUDs hold on to them.
+func (s *Session) Reset() {
+	if s == nil {
+		return
+	}
+	materials, progress := s.Materials, s.Ark
+	*s = *NewSession()
+	if materials != nil {
+		materials.Reset()
+		s.Materials = materials
+	}
+	if progress != nil {
+		progress.Reset()
+		s.Ark = progress
+	}
+	s.Ark.SyncLimits(s.Materials)
 }
 
 // Companion returns the active companion slot. A fresh session has no active
@@ -323,6 +365,12 @@ func (s *Session) AnimalHomed(id string) bool {
 func (s *Session) DogTutorialComplete() bool {
 	record, ok := s.AnimalRecord(DogCompanionID)
 	return ok && record.Captured && record.Activated && record.Homed
+}
+
+// WildAnimalUnlocked reports whether a wild animal of the species appears at
+// the location. Forest animals other than the dog wait for the dog tutorial.
+func (s *Session) WildAnimalUnlocked(species animals.SpeciesID, loc Location) bool {
+	return species == animals.SpeciesDog || loc != LocationForest || s.DogTutorialComplete()
 }
 
 // CowReturnRequiresMount reports whether the cow was captured but has not

@@ -63,7 +63,7 @@ sector. There are no punishing Game Over screens.
 | Throw rock | Hold `X`, release to throw |
 | Pause | `Esc` |
 | Debug flag overlay | `F1` |
-| Debug action menu (complete Ark instantly) | `F7` |
+| Debug action menu (complete Ark instantly, start from a checkpoint) | `F7` |
 
 Jump and companion ability are part of the roadmap and are not wired into the
 demo yet.

@@ -250,3 +250,34 @@ func sceneContains(ctx *app.AppContext, want body.Collidable) bool {
 	}
 	return false
 }
+
+func TestFullOnStart_SpawnPositionOverridesMarkers(t *testing.T) {
+	tests := []struct {
+		name string
+		ok   bool
+		want image.Point
+	}{
+		{name: "exact position wins", ok: true, want: image.Pt(500, 700-48)},
+		{name: "not set falls back to the marker", ok: false, want: image.Pt(8200, 2100-48)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			player := newSpawnTestActor()
+			scene, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
+				Ctx: newFullStartContext(t, spawnTestMap(true)),
+				PlayerFactory: func(*app.AppContext) (isometricphasescene.Player, error) {
+					return player, nil
+				},
+				SpawnPointName: func() string { return "from_hub" },
+				SpawnPosition:  func() (int, int, bool) { return 500, 700, tt.ok },
+			})
+			if err != nil {
+				t.Fatalf("NewWithOptions: %v", err)
+			}
+			scene.OnStart()
+			if got := player.Pos.Min; got != tt.want {
+				t.Errorf("player position = %v; want %v", got, tt.want)
+			}
+		})
+	}
+}

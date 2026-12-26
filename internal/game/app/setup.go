@@ -103,7 +103,11 @@ func Setup(assets fs.FS) error {
 	appContext.ProjectileManager = projManager
 
 	worldSession := world.NewSession()
-	appContext.ActionMenu = newDebugActionMenu(appContext, worldSession)
+	checkpoints, err := loadCheckpoints(assets)
+	if err != nil {
+		log.Printf("debug checkpoints disabled: %v", err)
+	}
+	appContext.ActionMenu = newDebugActionMenu(appContext, worldSession, checkpoints)
 	sceneFactory := scene.NewDefaultSceneFactory(gamescene.InitSceneMapWithSession(appContext, worldSession))
 	sceneFactory.SetAppContext(appContext)
 
@@ -135,7 +139,7 @@ func Setup(assets fs.FS) error {
 		appContext.ResetTransientState()
 		// ResetTransientState clears transient action menus; reinstall the
 		// game's persistent debug actions before entering the jumped scene.
-		appContext.ActionMenu = newDebugActionMenu(appContext, worldSession)
+		appContext.ActionMenu = newDebugActionMenu(appContext, worldSession, checkpoints)
 		appContext.GoToCurrentPhaseScene(nil, true)
 	})
 

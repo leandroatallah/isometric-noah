@@ -62,6 +62,10 @@ type Options struct {
 	// SpawnPointName optionally resolves the spawn marker for this start. It is
 	// called once on OnStart; empty or missing markers fall back to PlayerStart.
 	SpawnPointName func() string
+	// SpawnPosition optionally overrides the spawn with an exact world position
+	// (left edge and foot line). It is called once on OnStart; ok = false falls
+	// back to SpawnPointName.
+	SpawnPosition func() (x, y int, ok bool)
 }
 
 // NewWithOptions creates an IsoPhaseScene from the provided options.
@@ -87,6 +91,7 @@ func NewWithOptions(opts Options) (*IsoPhaseScene, error) {
 	s.playerFactory = opts.PlayerFactory
 	s.initActors = opts.InitActors
 	s.spawnPointName = opts.SpawnPointName
+	s.spawnPosition = opts.SpawnPosition
 	s.rebootScene = opts.RebootSceneType
 	s.menuScene = opts.MenuSceneType
 	s.debugDrawHook = opts.DebugDrawHook

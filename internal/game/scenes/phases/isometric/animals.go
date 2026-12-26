@@ -9,7 +9,6 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
 	"github.com/boilerplate/ebiten-template/internal/engine/input"
-	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
@@ -153,12 +152,12 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 	if ts == nil || ts.Tilemap() == nil {
 		return
 	}
-	location := ""
+	var location world.Location
 	if r.session != nil {
-		location = string(r.session.CurrentLocation())
+		location = r.session.CurrentLocation()
 	}
 	for _, marker := range ts.Tilemap().GetAnimals() {
-		markerLocation := animalMarkerLocation(ts.Tilemap(), marker, location)
+		markerLocation := string(world.LocationAt(ts.Tilemap(), marker.X, marker.Y, location))
 		spec, ok := gamenpcs.ParseMapAnimalMarker(marker, markerLocation)
 		if !ok {
 			log.Printf("skip malformed animal marker %q", marker.ID)
@@ -167,8 +166,7 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		if r.hasEntry(spec.ID) {
 			continue
 		}
-		if spec.Kind != "dog" && spec.Location == string(world.LocationForest) &&
-			(r.session == nil || !r.session.DogTutorialComplete()) {
+		if !r.session.WildAnimalUnlocked(animals.SpeciesID(spec.Kind), world.Location(spec.Location)) {
 			continue
 		}
 		if r.session != nil {
@@ -387,36 +385,6 @@ func (r *animalRuntime) spawnFarmRoster(
 		}
 	}
 	r.onFarmHomecoming(newlyHomed)
-}
-
-func worldLocationForCameraArea(id string) (world.Location, bool) {
-	switch id {
-	case "farm":
-		return world.LocationHub, true
-	case "forest":
-		return world.LocationForest, true
-	case "ark_site":
-		return world.LocationArkSite, true
-	default:
-		return "", false
-	}
-}
-
-// animalMarkerLocation resolves a combined-map marker's area location from its
-// camera area, falling back to the current session location on single-area maps.
-func animalMarkerLocation(tm *tilemap.Tilemap, marker tilemap.MarkerPoint, fallback string) string {
-	if tm != nil {
-		for _, area := range tm.GetCameraAreas() {
-			if marker.X < area.X || marker.X >= area.X+area.Width ||
-				marker.Y < area.Y || marker.Y >= area.Y+area.Height {
-				continue
-			}
-			if loc, ok := worldLocationForCameraArea(area.ID); ok {
-				return string(loc)
-			}
-		}
-	}
-	return fallback
 }
 
 // enterFarm applies hub arrival in the combined walkable map without swapping
