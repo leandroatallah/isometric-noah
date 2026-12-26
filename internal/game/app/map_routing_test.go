@@ -113,8 +113,8 @@ func TestHubMapKeepsSandboxAndAddsRoutingData(t *testing.T) {
 		name string
 		x, y int
 	}{
-		{name: "farm_dog", x: 8117, y: 3536},
-		{name: "farm_cow", x: 8440, y: 3200},
+		{name: "farm_dog", x: 8000, y: 2500},
+		{name: "farm_cow", x: 8080, y: 2400},
 	} {
 		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
 			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",
@@ -257,8 +257,8 @@ func TestArkSiteMapAuthorsArkLandmark(t *testing.T) {
 func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 	forest := loadWorldMap(t, forestMapPath)
 	animals := forest.GetAnimals()
-	if len(animals) != 2 {
-		t.Fatalf("forest Animals = %+v; want dog and cow markers", animals)
+	if len(animals) != 5 {
+		t.Fatalf("forest Animals = %+v; want dog, cow, horse, goat, and wolf markers", animals)
 	}
 	byID := map[string]tilemap.MarkerPoint{}
 	for _, marker := range animals {
@@ -304,6 +304,40 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 		}
 	}
 
+	checks := []struct {
+		id    string
+		x, y  int
+		props map[string]string
+	}{
+		{"horse_0", 5000, 1150, map[string]string{
+			"body_id": "horse_0", "animal_type": "HORSE", "behaviour": "skittish", "use": "mount",
+			"taming_rule": "call", "call_steps": "call_1,call_2,call_3", "awareness_radius": "320",
+			"interact_radius": "200", "spook_radius": "80", "reset_x": "5000", "reset_y": "1150",
+		}},
+		{"goat_0", 1400, 1200, map[string]string{
+			"body_id": "goat_0", "animal_type": "GOAT", "behaviour": "skittish", "use": "companion",
+			"taming_rule": "call", "call_steps": "call_1,call_2,call_3", "awareness_radius": "320",
+			"interact_radius": "160", "spook_radius": "80", "reset_x": "1400", "reset_y": "1200",
+		}},
+		{"wolf_0", 6000, 1250, map[string]string{
+			"body_id": "wolf_0", "animal_type": "WOLF", "behaviour": "hostile", "use": "none",
+			"taming_rule": "offer_food", "food_steps": "3", "vision_radius": "160",
+			"calm_hold_frames": "180", "interact_radius": "96",
+		}},
+	}
+	for _, check := range checks {
+		marker, ok := byID[check.id]
+		if !ok || marker.X != check.x || marker.Y != check.y {
+			t.Errorf("forest %s marker = %+v ok=%v; want (%d,%d)", check.id, marker, ok, check.x, check.y)
+			continue
+		}
+		for key, want := range check.props {
+			if got := marker.Properties[key]; got != want {
+				t.Errorf("forest %s property %s = %q; want %q", check.id, key, got, want)
+			}
+		}
+	}
+
 	hub := loadWorldMap(t, hubMapPath)
 	hubAnimals := map[string]tilemap.MarkerPoint{}
 	for _, marker := range hub.GetAnimals() {
@@ -315,9 +349,9 @@ func TestForestMapAuthorsTutorialDogAndCowAndHubKeepsCow(t *testing.T) {
 	if hubDog, ok := hubAnimals["dog_0"]; !ok || hubDog.X != 12288 || hubDog.Y != 704 {
 		t.Errorf("hub dog_0 = %+v ok=%v; want (12288,704)", hubDog, ok)
 	}
-	if hubCow, ok := hubAnimals["cow_0"]; !ok || hubCow.X != 9488 || hubCow.Y != 900 ||
-		hubCow.Properties["reset_x"] != "9488" || hubCow.Properties["reset_y"] != "900" {
-		t.Errorf("hub cow_0 = %+v ok=%v; want (9488,900) with matching reset", hubCow, ok)
+	if hubCow, ok := hubAnimals["cow_0"]; !ok || hubCow.X != 7920 || hubCow.Y != 1560 ||
+		hubCow.Properties["reset_x"] != "7920" || hubCow.Properties["reset_y"] != "1560" {
+		t.Errorf("hub cow_0 = %+v ok=%v; want (7920,1560) with matching reset", hubCow, ok)
 	}
 	var forestHubExit *tilemap.ExitPoint
 	for i := range forest.GetExits() {

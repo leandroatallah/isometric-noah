@@ -110,6 +110,15 @@ func (c *IsoCharacter) SetScreenSpeed(pxPerFrame float64) {
 	}
 }
 
+// ScreenSpeed returns the horizontal-axis screen speed override in pixels per
+// frame. Zero means the body's Speed is used.
+func (c *IsoCharacter) ScreenSpeed() float64 {
+	if c == nil || c.moveSkill == nil {
+		return 0
+	}
+	return c.moveSkill.ScreenSpeed()
+}
+
 // SetVerticalSpeedFactor scales vertical movement relative to horizontal. 1 is
 // equal screen speed; the default is the map's TileH/TileW foreshortening.
 func (c *IsoCharacter) SetVerticalSpeedFactor(factor float64) {

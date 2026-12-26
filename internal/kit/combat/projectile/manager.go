@@ -38,13 +38,25 @@ func getRockImg() *ebiten.Image {
 	return img
 }
 
+// getFoodImg creates a small red-orange food morsel for thrown food.
+func getFoodImg() *ebiten.Image {
+	img := ebiten.NewImage(4, 4)
+	vector.FillRect(img, 0, 0, 4, 4, color.RGBA{R: 214, G: 68, B: 68, A: 255}, false)
+	vector.FillRect(img, 1, 0, 2, 1, color.RGBA{R: 244, G: 140, B: 120, A: 255}, false)
+	return img
+}
+
 // projectileImage returns the draw image and its dimensions for a projectile.
-// Non-rock projectiles keep the original white 2x1 bullet.
+// Non-rock and non-food projectiles keep the original white 2x1 bullet.
 func projectileImage(p *projectile) (*ebiten.Image, int, int) {
-	if p.visual == RockVisual {
+	switch p.visual {
+	case RockVisual:
 		return getRockImg(), RockWidth, RockHeight
+	case FoodVisual:
+		return getFoodImg(), 4, 4
+	default:
+		return getDefaultBulletImg(), 2, 1
 	}
-	return getDefaultBulletImg(), 2, 1
 }
 
 // Manager handles the lifecycle of all projectiles in the game.
@@ -166,7 +178,8 @@ func (m *Manager) Spawn(cfg interface{}, x16, y16, vx16, vy16 int, owner interfa
 // preset (size, damage, visual, VFX, finite lifetime).
 func (m *Manager) SpawnProjectile(projectileType string, x16, y16, vx16, vy16, damage int, owner interface{}) {
 	cfg := ProjectileConfig{Width: 2, Height: 1, Damage: damage}
-	if projectileType == ProjectileTypeRock {
+	switch projectileType {
+	case ProjectileTypeRock:
 		if damage <= 0 {
 			damage = RockDamage
 		}
@@ -175,6 +188,18 @@ func (m *Manager) SpawnProjectile(projectileType string, x16, y16, vx16, vy16, d
 			Height:         RockHeight,
 			Damage:         damage,
 			Visual:         RockVisual,
+			ImpactEffect:   RockImpactEffect,
+			DespawnEffect:  RockDespawnEffect,
+			LifetimeFrames: RockLifetimeFrames,
+			Parabolic:      true,
+			LaunchHeight:   RockLaunchHeight,
+		}
+	case ProjectileTypeFood:
+		cfg = ProjectileConfig{
+			Width:          4,
+			Height:         4,
+			Damage:         0,
+			Visual:         FoodVisual,
 			ImpactEffect:   RockImpactEffect,
 			DespawnEffect:  RockDespawnEffect,
 			LifetimeFrames: RockLifetimeFrames,

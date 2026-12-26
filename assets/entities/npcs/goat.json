@@ -1,0 +1,61 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/goat/goat-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/goat/goat-idle-e.png" },
+          "se": { "path": "assets/images/goat/goat-idle-se.png" },
+          "ne": { "path": "assets/images/goat/goat-idle-ne.png" },
+          "n": { "path": "assets/images/goat/goat-idle-n.png" }
+        }
+      },
+      "walk": {
+        "path": "assets/images/goat/goat-walk.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/goat/goat-walk-e.png" },
+          "se": { "path": "assets/images/goat/goat-walk-se.png" },
+          "ne": { "path": "assets/images/goat/goat-walk-ne.png" },
+          "n": { "path": "assets/images/goat/goat-walk-n.png" }
+        }
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 6,
+    "skills": {
+      "movement": {
+        "enabled": true,
+        "mode": "eight_dir"
+      }
+    }
+  },
+  "stats": {
+    "health": 3,
+    "speed": 3,
+    "max_speed": 3
+  }
+}

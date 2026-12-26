@@ -2,11 +2,13 @@ package gameisometricphase
 
 import (
 	"log"
+	"strings"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/data/config"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors"
+	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	"github.com/boilerplate/ebiten-template/internal/engine/scene"
 	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	gamenpcs "github.com/boilerplate/ebiten-template/internal/game/entity/actors/npcs"
@@ -21,7 +23,8 @@ import (
 // gameplay contracts to the kit.
 type Scene struct {
 	*isometricphasescene.IsoPhaseScene
-	runtime *animalRuntime
+	runtime        *animalRuntime
+	throwCycleHeld bool
 }
 
 // animalNPC is the shared runtime view of a map-spawned animal actor.
@@ -40,12 +43,24 @@ type animalNPC interface {
 
 type mapAnimalEntry struct {
 	id     string
+	kind   string
 	npc    animalNPC
 	cow    bool
+	farm   bool
 	cancel func()
 }
 
+type pendingFoodLanding struct {
+	x, y   int
+	frames int
+}
+
 const (
+	// foodLandingFrames matches the thrown food projectile flight lifetime.
+	foodLandingFrames        = 36
+	farmFallbackHorseOffsetX = -144
+	farmFallbackGoatOffsetX  = 144
+
 	tutorialCaptureFeedback  = "Great job! Dog captured!"
 	tutorialActivateFeedback = "Tutorial complete! Your dog is your companion."
 	tutorialFeedbackFrames   = 180
@@ -86,6 +101,9 @@ type animalRuntime struct {
 	cowApproachDone      bool
 	feedbackText         string
 	feedbackFrames       int
+	foodLandings         []pendingFoodLanding
+	species              animals.SpeciesData
+	areaLocation         world.Location
 }
 
 func newAnimalRuntime(
@@ -95,12 +113,20 @@ func newAnimalRuntime(
 ) *animalRuntime {
 	overlay := animals.NewStatusOverlay(cfg, 0)
 	overlay.SetAlwaysVisible(true)
-	return &animalRuntime{
+	runtime := &animalRuntime{
 		ctx:     ctx,
 		session: session,
 		cfg:     cfg,
 		overlay: overlay,
 	}
+	if ctx != nil && ctx.Assets != nil {
+		if data, err := animals.LoadSpeciesData(ctx.Assets, animals.SpeciesDataPath); err == nil {
+			runtime.species = data
+		} else {
+			log.Printf("load species data: %v", err)
+		}
+	}
+	return runtime
 }
 
 // initAnimals parses the map's Animals layer and creates one actor per valid
@@ -120,12 +146,16 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		location = string(r.session.CurrentLocation())
 	}
 	for _, marker := range ts.Tilemap().GetAnimals() {
-		spec, ok := gamenpcs.ParseMapAnimalMarker(marker, location)
+		markerLocation := animalMarkerLocation(ts.Tilemap(), marker, location)
+		spec, ok := gamenpcs.ParseMapAnimalMarker(marker, markerLocation)
 		if !ok {
 			log.Printf("skip malformed animal marker %q", marker.ID)
 			continue
 		}
-		if spec.Kind == "cow" && spec.Location == string(world.LocationForest) &&
+		if r.hasEntry(spec.ID) {
+			continue
+		}
+		if spec.Kind != "dog" && spec.Location == string(world.LocationForest) &&
 			(r.session == nil || !r.session.DogTutorialComplete()) {
 			continue
 		}
@@ -140,11 +170,12 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		}
 		var npc animalNPC
 		switch spec.Kind {
-		case "cow":
-			cow, err := gamenpcs.NewWildCowNPC(r.ctx, r.cfg, gamenpcs.WildCowConfig{
+		case "cow", "horse", "goat":
+			callCfg := gamenpcs.WildCowConfig{
 				ID:              spec.ID,
 				Location:        spec.Location,
 				Name:            spec.Name,
+				Kind:            spec.Kind,
 				Behaviour:       spec.Behaviour,
 				Use:             spec.Use,
 				Rule:            spec.Rule,
@@ -155,12 +186,51 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 				ResetY:          spec.ResetY,
 				X:               spec.X,
 				Y:               spec.Y,
+			}
+			switch spec.Kind {
+			case "horse":
+				horse, err := gamenpcs.NewWildHorseNPC(r.ctx, r.cfg, callCfg, r.session)
+				if err != nil {
+					log.Printf("create map animal %q: %v", spec.ID, err)
+					continue
+				}
+				npc = horse
+			case "goat":
+				callCfg.FailureReaction = animals.FailureChargeKnockback
+				goat, err := gamenpcs.NewWildGoatNPC(r.ctx, r.cfg, callCfg, r.session)
+				if err != nil {
+					log.Printf("create map animal %q: %v", spec.ID, err)
+					continue
+				}
+				npc = goat
+			default:
+				callNPC, err := gamenpcs.NewWildCowNPC(r.ctx, r.cfg, callCfg, r.session)
+				if err != nil {
+					log.Printf("create map animal %q: %v", spec.ID, err)
+					continue
+				}
+				npc = callNPC
+			}
+		case "wolf":
+			wolf, err := gamenpcs.NewWildWolfNPC(r.ctx, r.cfg, gamenpcs.WildCowConfig{
+				ID:             spec.ID,
+				Location:       spec.Location,
+				Name:           spec.Name,
+				Behaviour:      spec.Behaviour,
+				Use:            spec.Use,
+				Rule:           spec.Rule,
+				InteractRadius: spec.InteractRadius,
+				VisionRadius:   spec.VisionRadius,
+				CalmHoldFrames: spec.CalmHoldFrames,
+				FoodSteps:      spec.FoodSteps,
+				X:              spec.X,
+				Y:              spec.Y,
 			}, r.session)
 			if err != nil {
 				log.Printf("create map animal %q: %v", spec.ID, err)
 				continue
 			}
-			npc = cow
+			npc = wolf
 		default:
 			dog, err := gamenpcs.NewWildDogNPC(r.ctx, r.cfg, gamenpcs.WildDogConfig{
 				ID:           spec.ID,
@@ -178,7 +248,7 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 			}
 			npc = dog
 		}
-		entry := &mapAnimalEntry{id: spec.ID, npc: npc, cow: spec.Kind == "cow"}
+		entry := &mapAnimalEntry{id: spec.ID, kind: spec.Kind, npc: npc, cow: spec.Kind == "cow"}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
 		r.entries = append(r.entries, entry)
 		if spec.ID == world.DogCompanionID {
@@ -187,19 +257,24 @@ func (r *animalRuntime) initAnimals(ts *scene.TilemapScene, iso *isometricphases
 		npc.SetOnFrame(func(player body.Collidable) {
 			r.overlay.Update(player)
 		})
-		if entry.cow {
+		switch {
+		case entry.cow:
 			npc.SetOnApproach(func() {
 				r.onCowApproach()
 			})
 			npc.SetOnCapture(func() {
 				r.onCowCapture()
 			})
-		} else {
+		case spec.Kind == "dog":
 			npc.SetOnApproach(func() {
 				r.onDogApproach(entry)
 			})
 			npc.SetOnCapture(func() {
 				r.onDogCapture()
+			})
+		case spec.Kind == "horse" || spec.Kind == "goat":
+			npc.SetOnCapture(func() {
+				r.onSpeciesCapture(spec.Kind)
 			})
 		}
 		npc.SetOnActivated(func() {
@@ -248,9 +323,16 @@ func (r *animalRuntime) spawnFarmRoster(
 
 		marker := farmDogKey
 		offsetX := farmFallbackDogOffsetX
-		if kind == "cow" {
+		switch kind {
+		case "cow":
 			marker = farmCowKey
 			offsetX = farmFallbackCowOffsetX
+		case "horse":
+			marker = farmCowKey
+			offsetX = farmFallbackHorseOffsetX
+		case "goat":
+			marker = farmDogKey
+			offsetX = farmFallbackGoatOffsetX
 		}
 		sx, sy, found := tm.GetSpawnPointPosition(marker)
 		if !found {
@@ -271,7 +353,7 @@ func (r *animalRuntime) spawnFarmRoster(
 			log.Printf("create farm animal %q: %v", record.ID, err)
 			continue
 		}
-		entry := &mapAnimalEntry{id: record.ID, npc: npc}
+		entry := &mapAnimalEntry{id: record.ID, npc: npc, farm: true}
 		entry.cancel = r.overlay.Track(npc.Animal(), npc)
 		r.entries = append(r.entries, entry)
 		npc.SetOnFrame(func(player body.Collidable) {
@@ -288,15 +370,123 @@ func (r *animalRuntime) spawnFarmRoster(
 	r.onFarmHomecoming(newlyHomed)
 }
 
-func farmKindForRecord(record world.AnimalRecord) (string, bool) {
-	switch record.ID {
-	case farmDogID:
-		return "dog", true
-	case farmCowID:
-		return "cow", true
+func worldLocationForCameraArea(id string) (world.Location, bool) {
+	switch id {
+	case "farm":
+		return world.LocationHub, true
+	case "forest":
+		return world.LocationForest, true
+	case "ark_site":
+		return world.LocationArkSite, true
 	default:
 		return "", false
 	}
+}
+
+// animalMarkerLocation resolves a combined-map marker's area location from its
+// camera area, falling back to the current session location on single-area maps.
+func animalMarkerLocation(tm *tilemap.Tilemap, marker tilemap.MarkerPoint, fallback string) string {
+	if tm != nil {
+		for _, area := range tm.GetCameraAreas() {
+			if marker.X < area.X || marker.X >= area.X+area.Width ||
+				marker.Y < area.Y || marker.Y >= area.Y+area.Height {
+				continue
+			}
+			if loc, ok := worldLocationForCameraArea(area.ID); ok {
+				return string(loc)
+			}
+		}
+	}
+	return fallback
+}
+
+// enterFarm applies hub arrival in the combined walkable map without swapping
+// scenes: stale wild actors are removed, the owned roster spawns, and newly
+// unlocked forest animals appear.
+func (r *animalRuntime) enterFarm(
+	ts *scene.TilemapScene,
+	iso *isometricphasescene.IsoPhaseScene,
+	newlyHomed []world.AnimalRecord,
+) {
+	if r == nil || r.session == nil {
+		return
+	}
+	r.removeCompanionDog(ts)
+	syncMountedPlayer(r.session, iso, r)
+	r.pruneDepartedWildEntries(ts)
+	r.spawnFarmRoster(ts, iso, newlyHomed)
+	r.initAnimals(ts, iso)
+}
+
+// pruneDepartedWildEntries drops wild map actors that are now homed or whose
+// un-homed capture was reset on farm arrival, freeing their IDs for the farm
+// roster or a fresh wild respawn.
+func (r *animalRuntime) pruneDepartedWildEntries(ts *scene.TilemapScene) {
+	if r == nil || r.session == nil {
+		return
+	}
+	var space body.BodiesSpace
+	if ts != nil {
+		space = ts.PhysicsSpace()
+	}
+	if space == nil && r.ctx != nil {
+		space = r.ctx.Space
+	}
+	kept := make([]*mapAnimalEntry, 0, len(r.entries))
+	for _, entry := range r.entries {
+		if entry == nil {
+			continue
+		}
+		if entry.farm {
+			kept = append(kept, entry)
+			continue
+		}
+		remove := r.session.AnimalHomed(entry.id)
+		if !remove && entry.npc != nil && entry.npc.Animal() != nil {
+			_, recorded := r.session.AnimalRecord(entry.id)
+			remove = !recorded && entry.npc.Animal().Lifecycle() == animals.LifecycleCaptured
+		}
+		if !remove {
+			kept = append(kept, entry)
+			continue
+		}
+		if entry.cancel != nil {
+			entry.cancel()
+			entry.cancel = nil
+		}
+		if entry.npc != nil {
+			if space != nil {
+				space.RemoveBody(entry.npc)
+			}
+			if r.ctx != nil && r.ctx.ActorManager != nil {
+				r.ctx.ActorManager.Unregister(entry.npc)
+			}
+		}
+	}
+	r.entries = kept
+}
+
+func farmKindForRecord(record world.AnimalRecord) (string, bool) {
+	species, ok := animals.SpeciesForAnimalID(record.ID)
+	if !ok {
+		return "", false
+	}
+	switch species {
+	case animals.SpeciesDog, animals.SpeciesCow, animals.SpeciesHorse, animals.SpeciesGoat:
+		return string(species), true
+	default:
+		return "", false
+	}
+}
+
+// onSpeciesCapture shows the feedback banner for a captured horse or goat.
+func (r *animalRuntime) onSpeciesCapture(kind string) {
+	if r == nil {
+		return
+	}
+	title := strings.ToUpper(kind[:1]) + kind[1:]
+	r.feedbackText = "Great job! " + title + " captured!"
+	r.feedbackFrames = tutorialFeedbackFrames
 }
 
 func farmFallbackAnchor(tm interface{ GetPlayerStartPosition() (int, int, bool) }, iso *isometricphasescene.IsoPhaseScene) (int, int) {
@@ -342,9 +532,9 @@ func (r *animalRuntime) onFarmHomecoming(newlyHomed []world.AnimalRecord) {
 	r.feedbackFrames = tutorialFeedbackFrames
 }
 
-// removeCompanionDog clears the previously active dog follower when a mount
-// takes the single active slot. It never touches the hub farm roster dog or a
-// wild map dog that merely shares the stable dog_0 ID.
+// removeCompanionDog clears the active companion follower (dog or goat) when a
+// mount takes the single active slot. Farm animals and wild map animals are
+// different actor types, so they are never touched.
 func (r *animalRuntime) removeCompanionDog(ts *scene.TilemapScene) {
 	if r == nil {
 		return
@@ -357,18 +547,21 @@ func (r *animalRuntime) removeCompanionDog(ts *scene.TilemapScene) {
 		space = r.ctx.Space
 	}
 	if space != nil {
-		var dogs []body.Collidable
+		var dogs []*gamenpcs.DogCompanion
 		for _, b := range space.Bodies() {
 			dog, ok := b.(*gamenpcs.DogCompanion)
-			if ok && dog.ID() == world.DogCompanionID {
-				dogs = append(dogs, b)
+			if ok && dog.ID() != "" {
+				dogs = append(dogs, dog)
 			}
 		}
 		for _, dog := range dogs {
 			space.RemoveBody(dog)
+			if r.ctx != nil && r.ctx.ActorManager != nil {
+				r.ctx.ActorManager.Unregister(dog)
+			}
 		}
 	}
-	if r.ctx != nil && r.ctx.ActorManager != nil {
+	if space == nil && r.ctx != nil && r.ctx.ActorManager != nil {
 		if actor, found := r.ctx.ActorManager.Find(world.DogCompanionID); found {
 			if _, isCompanion := actor.(*gamenpcs.DogCompanion); isCompanion {
 				r.ctx.ActorManager.Unregister(actor)
@@ -448,14 +641,44 @@ func (r *animalRuntime) onDogCapture() {
 	}
 }
 
-// update advances timed tutorial feedback. Scenes call it once per frame.
-func (r *animalRuntime) update() {
-	if r == nil || r.feedbackFrames <= 0 {
+// scheduleFoodLanding queues a food-landed event for the projectile landing
+// frame. The runtime ticks it with frame counters, not wall clock.
+func (r *animalRuntime) scheduleFoodLanding(x, y int) {
+	if r == nil {
 		return
 	}
-	r.feedbackFrames--
-	if r.feedbackFrames == 0 {
-		r.feedbackText = ""
+	r.foodLandings = append(r.foodLandings, pendingFoodLanding{x: x, y: y, frames: foodLandingFrames})
+}
+
+// update advances timed tutorial feedback and pending food landings. Scenes
+// call it once per frame.
+func (r *animalRuntime) update() {
+	if r == nil {
+		return
+	}
+	if r.feedbackFrames > 0 {
+		r.feedbackFrames--
+		if r.feedbackFrames == 0 {
+			r.feedbackText = ""
+		}
+	}
+	for i := 0; i < len(r.foodLandings); {
+		landing := &r.foodLandings[i]
+		landing.frames--
+		if landing.frames > 0 {
+			i++
+			continue
+		}
+		x, y := landing.x, landing.y
+		if r.ctx != nil && r.ctx.EventManager != nil {
+			r.ctx.EventManager.Publish(animals.FoodLandedEvent{X: x, Y: y})
+		}
+		for _, entry := range r.entries {
+			if listener, ok := entry.npc.(interface{ OnFoodLanded(x, y int) }); ok {
+				listener.OnFoodLanded(x, y)
+			}
+		}
+		r.foodLandings = append(r.foodLandings[:i], r.foodLandings[i+1:]...)
 	}
 }
 
@@ -568,7 +791,7 @@ func (r *animalRuntime) activate(
 	}
 	if use == animals.UseMount {
 		r.removeCompanionDog(ts)
-		syncMountedPlayer(r.session, iso)
+		syncMountedPlayer(r.session, iso, r)
 		if r.session != nil && r.session.CurrentLocation() == world.LocationHub {
 			// The farm roster keeps every inactive owned animal visible:
 			// replacing a companion dog with the mount (or another active
@@ -577,11 +800,11 @@ func (r *animalRuntime) activate(
 		}
 		return
 	}
-	if entry.id == world.DogCompanionID {
+	if use == animals.UseCompanion && (entry.id == world.DogCompanionID || entry.kind == "goat") {
 		if ts != nil && iso != nil {
 			spawnCompanion(r.ctx, ts, r.session, iso)
 		}
-		syncMountedPlayer(r.session, iso)
+		syncMountedPlayer(r.session, iso, r)
 		if r.session != nil && r.session.CurrentLocation() == world.LocationHub {
 			r.spawnFarmRoster(ts, iso, nil)
 		}

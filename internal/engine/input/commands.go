@@ -19,6 +19,7 @@ type PlayerCommands struct {
 	CompanionAction bool
 	Call            bool
 	Shout           bool
+	ThrowItemCycle  bool
 }
 
 // ReadPlayerCommands returns the default keyboard mapping.
@@ -41,6 +42,7 @@ func ReadPlayerCommands() PlayerCommands {
 		CompanionAction: isKeyPressed(ebiten.KeyC),
 		Call:            isKeyPressed(ebiten.KeyF),
 		Shout:           isKeyPressed(ebiten.KeyG),
+		ThrowItemCycle:  isKeyPressed(ebiten.KeyQ),
 	}
 }
 

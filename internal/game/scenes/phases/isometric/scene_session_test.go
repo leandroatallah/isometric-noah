@@ -154,8 +154,8 @@ func TestSessionHubSceneWiresCompanionExitsLandmarksAndMaterials(t *testing.T) {
 	if dogs := bodiesOf[*gamenpcs.WildDogNPC](ctx); len(dogs) != 1 {
 		t.Errorf("hub wild dogs = %d; want 1 (combined map authors the forest dog)", len(dogs))
 	}
-	if cows := bodiesOf[*gamenpcs.WildCowNPC](ctx); len(cows) != 1 {
-		t.Errorf("hub wild cows = %d; want 1 (combined map authors the forest cow)", len(cows))
+	if cows := bodiesOf[*gamenpcs.WildCowNPC](ctx); len(cows) != 0 {
+		t.Errorf("hub wild cows = %d; want 0 (combined map forest cow gated until dog tutorial)", len(cows))
 	}
 	if scene.Player() == nil {
 		t.Fatal("scene player is nil")

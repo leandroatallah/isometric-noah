@@ -186,10 +186,20 @@ func TestCowSpriteSheetsMatchFrameCell(t *testing.T) {
 		}
 		checkCowSheet(t, root, state, asset.Path, cell, want)
 		if len(asset.Directions) != 4 {
-			t.Errorf("%s directions = %d; want 4 (se, s, ne, n)", state, len(asset.Directions))
+			t.Errorf("%s directions = %d; want 4 (e, se, ne, n)", state, len(asset.Directions))
 		}
-		for name, dir := range asset.Directions {
+		for _, name := range []string{"e", "se", "ne", "n"} {
+			dir, ok := asset.Directions[name]
+			if !ok {
+				t.Errorf("%s missing direction %q", state, name)
+				continue
+			}
 			checkCowSheet(t, root, state+"/"+name, dir.Path, cell, want)
+		}
+	}
+	for _, banned := range []string{"hurt", "die"} {
+		if _, ok := data.Sprites.Assets[banned]; ok {
+			t.Errorf("cow state %q must be removed", banned)
 		}
 	}
 }

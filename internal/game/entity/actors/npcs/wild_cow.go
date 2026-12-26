@@ -19,6 +19,13 @@ const (
 	CowKnockbackFrames = 12
 	// CowKnockbackStepPx is the world-pixel push per frame during knockback.
 	CowKnockbackStepPx = 2
+	// GoatChargeFrames is how long the goat charges Noah before knocking him
+	// back and resetting.
+	GoatChargeFrames = 18
+	// GoatChargeSpeed is the goat's charge pace in world pixels per frame.
+	GoatChargeSpeed = 6.0
+	// GoatChargeHitPx is the gap at which the charge connects.
+	GoatChargeHitPx = 16.0
 	// CowCallRootFrames is how long the player is rooted after a calm call.
 	CowCallRootFrames = 60
 	// CowRetreatFrames is how long the cow walks away after a calm call.
@@ -51,6 +58,7 @@ const (
 	cowModeNormal cowMode = iota
 	cowModeRetreat
 	cowModeReturn
+	cowModeCharge
 )
 
 // stepRule is the optional rule extension used to restore saved progress and
@@ -81,6 +89,15 @@ type WildCowConfig struct {
 	SpookRadius     int
 	ResetX, ResetY  int
 	X, Y            int
+	// Kind is the species kind: cow, horse, or goat. Empty defaults to cow.
+	Kind string
+	// FailureReaction selects knockback (cow, horse) or charge_knockback
+	// (goat).
+	FailureReaction animals.FailureReaction
+	// Wolf tuning fields; ignored by call/mood species.
+	FoodSteps      int
+	VisionRadius   int
+	CalmHoldFrames int
 }
 
 // WildCowNPC is a map animal cow with a mood, a call taming rule, failure
@@ -89,6 +106,9 @@ type WildCowConfig struct {
 type WildCowNPC struct {
 	*isoactor.IsoCharacter
 
+	kind            string
+	name            string
+	failureReaction animals.FailureReaction
 	animal          *animals.Animal
 	interaction     *animals.Interaction
 	store           animals.Store
@@ -104,6 +124,9 @@ type WildCowNPC struct {
 	retreatFrames   int
 	retreatDX       float64
 	retreatDY       float64
+	chargeFrames    int
+	chargeDX        float64
+	chargeDY        float64
 	wasInSpook      bool
 	wanderTargetX   int
 	wanderTargetY   int
@@ -119,6 +142,54 @@ type WildCowNPC struct {
 	activated       bool
 }
 
+// WildCallMoodNPC is the shared call/mood wild animal type for cow, horse, and
+// goat.
+type WildCallMoodNPC = WildCowNPC
+
+// WildHorseNPC is the wild horse actor built on the shared call/mood actor.
+type WildHorseNPC struct{ *WildCowNPC }
+
+// WildGoatNPC is the wild goat actor built on the shared call/mood actor.
+type WildGoatNPC struct{ *WildCowNPC }
+
+// NewWildHorseNPC builds a wild horse using the shared call/mood rule. A
+// horse avoids Noah after a calm call and moves at mount speed when ridden.
+func NewWildHorseNPC(
+	ctx *app.AppContext,
+	cfg isometrickit.IsoConfig,
+	spec WildCowConfig,
+	store animals.Store,
+) (*WildHorseNPC, error) {
+	spec.Kind = string(animals.SpeciesHorse)
+	if spec.Name == "" {
+		spec.Name = "horse"
+	}
+	inner, err := NewWildCowNPC(ctx, cfg, spec, store)
+	if err != nil {
+		return nil, err
+	}
+	return &WildHorseNPC{WildCowNPC: inner}, nil
+}
+
+// NewWildGoatNPC builds a wild goat using the shared call/mood rule. The goat
+// charges and knocks back Noah on a failed attempt.
+func NewWildGoatNPC(
+	ctx *app.AppContext,
+	cfg isometrickit.IsoConfig,
+	spec WildCowConfig,
+	store animals.Store,
+) (*WildGoatNPC, error) {
+	spec.Kind = string(animals.SpeciesGoat)
+	if spec.Name == "" {
+		spec.Name = "goat"
+	}
+	inner, err := NewWildCowNPC(ctx, cfg, spec, store)
+	if err != nil {
+		return nil, err
+	}
+	return &WildGoatNPC{WildCowNPC: inner}, nil
+}
+
 // NewWildCowNPC builds a tameable cow from a Tiled marker spec. Captured
 // session records restore a calm captured cow; partial progress restores the
 // rule without restarting the wild loop.
@@ -128,14 +199,33 @@ func NewWildCowNPC(
 	spec WildCowConfig,
 	store animals.Store,
 ) (*WildCowNPC, error) {
-	cow, err := newCowCharacter(ctx, cfg, spec.X, spec.Y, spec.ID)
+	kind := spec.Kind
+	if kind == "" {
+		kind = "cow"
+	}
+	spritePath := cowSprite
+	switch kind {
+	case "horse":
+		spritePath = horseSprite
+	case "goat":
+		spritePath = goatSprite
+	}
+	cow, err := newAnimalCharacter(ctx, cfg, spritePath, spec.X, spec.Y, spec.ID)
 	if err != nil {
 		return nil, err
 	}
 
 	name := spec.Name
 	if name == "" {
-		name = "cow"
+		name = kind
+	}
+	failureReaction := spec.FailureReaction
+	if failureReaction == "" {
+		if kind == "goat" {
+			failureReaction = animals.FailureChargeKnockback
+		} else {
+			failureReaction = animals.FailureKnockback
+		}
 	}
 	animal := animals.NewAnimal(animals.Config{
 		ID:        spec.ID,
@@ -177,6 +267,9 @@ func NewWildCowNPC(
 	seed := uint32(spec.X*31+spec.Y*17+len(spec.ID)*7) | 1
 	npc := &WildCowNPC{
 		IsoCharacter:    cow,
+		kind:            kind,
+		name:            name,
+		failureReaction: failureReaction,
 		animal:          animal,
 		interaction:     interaction,
 		store:           store,
@@ -287,7 +380,7 @@ func (c *WildCowNPC) CallPrompt(player body.Collidable) string {
 	if !c.canCall(player) {
 		return ""
 	}
-	return cowCallPromptText
+	return "Call " + c.name
 }
 
 // Hint returns the back-away hint while the wild cow is hostile and the
@@ -302,7 +395,7 @@ func (c *WildCowNPC) Hint(player body.Collidable) string {
 	if c.gapDistance(player) > c.awarenessRadius {
 		return ""
 	}
-	return cowHintText
+	return "Back away from the " + c.name + "!"
 }
 
 func (c *WildCowNPC) canCall(player body.Collidable) bool {
@@ -347,7 +440,9 @@ func (c *WildCowNPC) Update(space body.BodiesSpace) error {
 
 	wild := c.animal != nil && c.animal.Lifecycle() == animals.LifecycleWild
 	if wild && player != nil && !c.Immobile() {
-		if c.mode != cowModeNormal {
+		if c.mode == cowModeCharge {
+			c.advanceCharge(player, space)
+		} else if c.mode != cowModeNormal {
 			c.advanceRetreat(player, space)
 		} else {
 			c.updateNormal(player, space, cmds, callEdge, shoutEdge)
@@ -597,21 +692,24 @@ func clampBodyPosition(space body.BodiesSpace, b body.Collidable, x, y int) (int
 	if provider == nil {
 		return x, y
 	}
-	bounds, ok := provider.GetCameraBounds()
-	if !ok {
+	// Isometric camera bounds are projected screen-space coordinates, not
+	// world-space limits. Clamp wandering animals to the tilemap's world
+	// dimensions instead so they stay near their map spawn markers.
+	width, height := provider.GetTilemapWidth(), provider.GetTilemapHeight()
+	if width <= 0 || height <= 0 {
 		return x, y
 	}
 	shape := b.GetShape()
-	maxX := bounds.Max.X - shape.Width()
-	maxY := bounds.Max.Y - shape.Height()
-	if x < bounds.Min.X {
-		x = bounds.Min.X
+	maxX := width - shape.Width()
+	maxY := height - shape.Height()
+	if x < 0 {
+		x = 0
 	}
 	if x > maxX {
 		x = maxX
 	}
-	if y < bounds.Min.Y {
-		y = bounds.Min.Y
+	if y < 0 {
+		y = 0
 	}
 	if y > maxY {
 		y = maxY
@@ -633,11 +731,49 @@ func (c *WildCowNPC) failAttempt(player body.Collidable, space body.BodiesSpace)
 	c.animal.SetMood(animals.MoodHostile)
 	c.mode = cowModeNormal
 	c.retreatFrames = 0
+	c.halt()
+	c.wasInSpook = false
+	if c.failureReaction == animals.FailureChargeKnockback && player != nil {
+		c.mode = cowModeCharge
+		c.chargeFrames = GoatChargeFrames
+		dx, dy := footGap(c, player)
+		if dist := math.Hypot(dx, dy); dist > 0 {
+			c.chargeDX, c.chargeDY = dx/dist, dy/dist
+		} else {
+			c.chargeDX, c.chargeDY = 1, 0
+		}
+		return
+	}
+	c.SetPosition(c.resetX, c.resetY)
+	c.RefreshCollisions()
+	c.startKnockback(player, space)
+}
+
+// advanceCharge moves the goat toward Noah during a failed-attempt charge,
+// then knocks him back and resets the goat to its spawn point.
+func (c *WildCowNPC) advanceCharge(player body.Collidable, space body.BodiesSpace) {
+	if player == nil {
+		c.mode = cowModeNormal
+		return
+	}
+	x, y := c.GetPositionMin()
+	nx := x + int(math.Round(c.chargeDX*GoatChargeSpeed))
+	ny := y + int(math.Round(c.chargeDY*GoatChargeSpeed))
+	nx, ny = clampBodyPosition(space, c, nx, ny)
+	if nx != x || ny != y {
+		c.SetPosition(nx, ny)
+		c.RefreshCollisions()
+	}
+	c.chargeFrames--
+	if c.chargeFrames > 0 && c.gapDistance(player) > GoatChargeHitPx {
+		return
+	}
+	c.startKnockback(player, space)
 	c.SetPosition(c.resetX, c.resetY)
 	c.RefreshCollisions()
 	c.halt()
+	c.mode = cowModeNormal
 	c.wasInSpook = false
-	c.startKnockback(player, space)
 }
 
 func (c *WildCowNPC) startKnockback(player body.Collidable, _ body.BodiesSpace) {

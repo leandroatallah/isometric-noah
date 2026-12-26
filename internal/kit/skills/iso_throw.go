@@ -57,6 +57,8 @@ type IsoThrowSkill struct {
 	holdFrames        int
 	cooldown          int
 	releaseRootFrames int
+	throwConfig       func() (projectileType string, damage int, allowed bool)
+	onRelease         func(projectileType string, landingX, landingY int)
 }
 
 // NewIsoThrowSkill creates a throw skill that spawns rocks through spawner.
@@ -69,6 +71,19 @@ func NewIsoThrowSkill(spawner ProjectileSpawner) *IsoThrowSkill {
 	}
 	s.SetState(skill.StateReady)
 	return s
+}
+
+// SetThrowConfig installs the per-frame throw settings. The function returns
+// the projectile type, the damage, and whether a throw is allowed. A nil
+// function keeps the default rock throw.
+func (s *IsoThrowSkill) SetThrowConfig(fn func() (projectileType string, damage int, allowed bool)) {
+	s.throwConfig = fn
+}
+
+// SetOnRelease installs a callback called after a successful throw release
+// with the projectile type and the world-pixel landing point.
+func (s *IsoThrowSkill) SetOnRelease(fn func(projectileType string, landingX, landingY int)) {
+	s.onRelease = fn
 }
 
 // SetProjection configures the isometric tile geometry used to turn the
@@ -168,6 +183,9 @@ func (s *IsoThrowSkill) HandleInput(b body.MovableCollidable, model physicsmovem
 			return
 		}
 		if !s.held {
+			if !s.throwAllowed() {
+				return
+			}
 			s.held = true
 			s.holdFrames = 1
 			return
@@ -186,7 +204,7 @@ func (s *IsoThrowSkill) HandleInput(b body.MovableCollidable, model physicsmovem
 	if !ThrowHasMinHold(frames, timing.TPS()) {
 		return
 	}
-	if s.throwRock(b, frames) {
+	if s.throwProjectile(b, frames) {
 		s.cooldown = ThrowCooldownFrames(timing.TPS())
 		s.releaseRootFrames = ThrowReleaseRootFrames(timing.TPS())
 	}
@@ -197,8 +215,23 @@ func (s *IsoThrowSkill) cancelCharge() {
 	s.holdFrames = 0
 }
 
-func (s *IsoThrowSkill) throwRock(b body.MovableCollidable, holdFrames int) bool {
+func (s *IsoThrowSkill) throwAllowed() bool {
+	if s.throwConfig == nil {
+		return true
+	}
+	_, _, allowed := s.throwConfig()
+	return allowed
+}
+
+func (s *IsoThrowSkill) throwProjectile(b body.MovableCollidable, holdFrames int) bool {
 	if s.projectiles == nil || b == nil {
+		return false
+	}
+	projectileType, damage, allowed := kitcombatprojectile.ProjectileTypeRock, kitcombatprojectile.RockDamage, true
+	if s.throwConfig != nil {
+		projectileType, damage, allowed = s.throwConfig()
+	}
+	if !allowed {
 		return false
 	}
 
@@ -213,12 +246,12 @@ func (s *IsoThrowSkill) throwRock(b body.MovableCollidable, holdFrames int) bool
 	vy16 := int(math.Round(worldY * unit / lifetime))
 
 	x16, y16 := b.GetPosition16()
-	s.projectiles.SpawnProjectile(
-		kitcombatprojectile.ProjectileTypeRock,
-		x16, y16, vx16, vy16,
-		kitcombatprojectile.RockDamage,
-		b,
-	)
+	s.projectiles.SpawnProjectile(projectileType, x16, y16, vx16, vy16, damage, b)
+	if s.onRelease != nil {
+		landX := fp16.From16(x16 + vx16*kitcombatprojectile.RockLifetimeFrames)
+		landY := fp16.From16(y16 + vy16*kitcombatprojectile.RockLifetimeFrames)
+		s.onRelease(projectileType, landX, landY)
+	}
 	return true
 }
 

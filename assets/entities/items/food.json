@@ -1,0 +1,27 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/food/food-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": 10,
+            "y": 20,
+            "width": 12,
+            "height": 8
+          }
+        ]
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 4
+  },
+  "stats": {}
+}

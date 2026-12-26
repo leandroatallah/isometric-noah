@@ -19,8 +19,8 @@
           }
         ],
         "directions": {
+          "e": { "path": "assets/images/cow/cow-idle-e.png" },
           "se": { "path": "assets/images/cow/cow-idle-se.png" },
-          "s": { "path": "assets/images/cow/cow-idle-s.png" },
           "ne": { "path": "assets/images/cow/cow-idle-ne.png" },
           "n": { "path": "assets/images/cow/cow-idle-n.png" }
         }
@@ -37,35 +37,11 @@
           }
         ],
         "directions": {
+          "e": { "path": "assets/images/cow/cow-walk-e.png" },
           "se": { "path": "assets/images/cow/cow-walk-se.png" },
-          "s": { "path": "assets/images/cow/cow-walk-s.png" },
           "ne": { "path": "assets/images/cow/cow-walk-ne.png" },
           "n": { "path": "assets/images/cow/cow-walk-n.png" }
         }
-      },
-      "hurt": {
-        "path": "assets/images/cow/cow-hurt.png",
-        "loop": false,
-        "collision_rect": [
-          {
-            "x": -48,
-            "y": 0,
-            "width": 128,
-            "height": 64
-          }
-        ]
-      },
-      "die": {
-        "path": "assets/images/cow/cow-die.png",
-        "loop": false,
-        "collision_rect": [
-          {
-            "x": -48,
-            "y": 0,
-            "width": 128,
-            "height": 64
-          }
-        ]
       }
     },
     "facing_direction": 0,

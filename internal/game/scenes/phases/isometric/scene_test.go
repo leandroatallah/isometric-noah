@@ -62,8 +62,8 @@ func TestDemoTilemapSpawnsNPCs(t *testing.T) {
 		name string
 		x, y int
 	}{
-		{name: "farm_dog", x: 8117, y: 3536},
-		{name: "farm_cow", x: 8440, y: 3200},
+		{name: "farm_dog", x: 8000, y: 2500},
+		{name: "farm_cow", x: 8080, y: 2400},
 	} {
 		if x, y, ok := tm.GetSpawnPointPosition(want.name); !ok || x != want.x || y != want.y {
 			t.Errorf("hub spawn %q = (%d,%d,%v); want (%d,%d,true)",

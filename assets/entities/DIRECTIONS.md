@@ -56,9 +56,9 @@ Add a `directions` map to the state. The keys are the facing names above.
 }
 ```
 
-Each sheet uses the same frame size as the state's `body_rect` (32 px for Noah,
-24 px for the dog) and the same frame count as the base sheet, so the animation
-stays in step.
+Each sheet uses the same frame size as the state's `body_rect` (32 px for Noah
+and all animal species) and the same frame count as the base sheet, so the
+animation stays in step.
 
 An unknown key stops the load with an error, so typos are caught at startup.
 
@@ -72,21 +72,11 @@ die 4 frames):
 No `s` sheet is needed: the front view in `noah-idle.png` / `noah-walk.png` is
 already the `s` facing, so `s` uses that sheet as its fallback.
 
-Dog (24×24 cells, 6 walk frames, 4 idle frames):
+Animals (dog, cow, horse, goat, wolf; 32×32 cells, 6 walk frames, 4 idle
+frames; 4 direction sheets `e`, `se`, `ne`, `n`):
 
-- `assets/images/dog/dog-{idle,walk}-{se,s,ne,n}.png` — done
+- `assets/images/{species}/{species}-{idle,walk}.png` — base front (`s`) view
+- `assets/images/{species}/{species}-{idle,walk}-{e,se,ne,n}.png` — drawn facings
 
-The dog art is a side view that faces east, so `dog-idle.png` / `dog-walk.png`
-already are the `e` facing, and `w` is that sheet flipped. The dog needs its own
-`s` sheet because a side view is not a front view.
-
-Cow (32×32 cells, 6 walk frames, 4 idle frames):
-
-- `assets/images/cow/cow-{idle,walk}-{se,s,ne,n}.png` — done
-
-The cow follows the same rule as the dog: the base sheet is the east view, so
-`e` and `w` use `cow-idle.png` / `cow-walk.png`, and `s` has its own sheet.
-`cow-hurt.png` and `cow-die.png` stay single sheets.
-
-Until the files and the `directions` blocks exist, the actors keep their current
-single-sheet sprite.
+The animal base sheet is the front (`s`) view. `w`, `sw` and `nw` reuse the
+mirror facing flipped. Animals have no `hurt` or `die` sheets.

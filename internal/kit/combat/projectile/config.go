@@ -6,6 +6,9 @@ import enginecombat "github.com/boilerplate/ebiten-template/internal/kit/combat"
 // ProjectileTypeRock is the projectile type used by Noah's throw skill.
 const ProjectileTypeRock = "rock"
 
+// ProjectileTypeFood is the thrown food item used for wolf taming.
+const ProjectileTypeFood = "food"
+
 // Rock projectile tuning. The skill layer shares RockLifetimeFrames so a rock
 // launched at a given speed travels exactly the intended distance.
 const (
@@ -13,6 +16,7 @@ const (
 	RockHeight          = 3
 	RockDamage          = 1
 	RockVisual          = "rock"
+	FoodVisual          = "food"
 	RockImpactEffect    = "rock_impact"
 	RockDespawnEffect   = "rock_despawn"
 	RockLifetimeFrames  = 36

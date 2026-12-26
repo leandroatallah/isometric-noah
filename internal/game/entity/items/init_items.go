@@ -34,6 +34,12 @@ func InitItemMap(ctx *app.AppContext) items.ItemMap[items.Item] {
 // InitItemMapWithMaterials builds the item factories so every resource node
 // grants material to the same shared counter.
 func InitItemMapWithMaterials(ctx *app.AppContext, materials *Materials) items.ItemMap[items.Item] {
+	return InitItemMapWithSession(ctx, materials, nil)
+}
+
+// InitItemMapWithSession builds the item factories with shared session
+// counters, including food pickups.
+func InitItemMapWithSession(ctx *app.AppContext, materials *Materials, food FoodStore) items.ItemMap[items.Item] {
 	if materials == nil {
 		materials = NewMaterials()
 	}
@@ -53,6 +59,9 @@ func InitItemMapWithMaterials(ctx *app.AppContext, materials *Materials) items.I
 		},
 		RockType: func(x, y int, id string) items.Item {
 			return itemFactoryOrFatal(NewRockItem(ctx, x, y, id, materials))
+		},
+		FoodType: func(x, y int, id string) items.Item {
+			return itemFactoryOrFatal(NewFoodPickupItem(ctx, x, y, id, food))
 		},
 	}
 	return itemMap

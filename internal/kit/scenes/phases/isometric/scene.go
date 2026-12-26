@@ -57,6 +57,7 @@ type projectedProjectileDrawer interface {
 // cameraArea pairs a Tiled camera-area world rect with its projected
 // screen-space bounding box used for camera clamping.
 type cameraArea struct {
+	id     string
 	world  image.Rectangle
 	bounds image.Rectangle
 }
@@ -222,6 +223,15 @@ func (s *IsoPhaseScene) IsoConfig() isometrickit.IsoConfig {
 // camera was supplied at construction).
 func (s *IsoPhaseScene) Camera() *enginecamera.Controller {
 	return s.camera
+}
+
+// CurrentCameraAreaID returns the authored ID of the camera area currently
+// containing the player, or "" when the map has no active camera area.
+func (s *IsoPhaseScene) CurrentCameraAreaID() string {
+	if s == nil || s.cameraAreaIndex < 0 || s.cameraAreaIndex >= len(s.cameraAreas) {
+		return ""
+	}
+	return s.cameraAreas[s.cameraAreaIndex].id
 }
 
 // Player returns the active player actor, or nil before one is constructed.
@@ -828,7 +838,7 @@ func (s *IsoPhaseScene) initCameraAreas() {
 		if !ok {
 			continue
 		}
-		s.cameraAreas = append(s.cameraAreas, cameraArea{world: world, bounds: bounds})
+		s.cameraAreas = append(s.cameraAreas, cameraArea{id: area.ID, world: world, bounds: bounds})
 	}
 }
 

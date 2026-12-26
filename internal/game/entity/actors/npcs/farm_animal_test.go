@@ -44,7 +44,7 @@ func TestNewFarmAnimalNPCConfigAndPrompts(t *testing.T) {
 		wantPrompt string
 		wantFrame  int
 	}{
-		{name: "dog companion", kind: "dog", id: "dog_0", use: animals.UseCompanion, wantPrompt: "Activate companion", wantFrame: 24},
+		{name: "dog companion", kind: "dog", id: "dog_0", use: animals.UseCompanion, wantPrompt: "Activate companion", wantFrame: 32},
 		{name: "cow mount", kind: "cow", id: "cow_0", use: animals.UseMount, wantPrompt: "Ride mount", wantFrame: 32},
 		{name: "capture-only cow", kind: "cow", id: "cow_1", use: animals.UseNone, wantPrompt: "", wantFrame: 32},
 	}
@@ -207,16 +207,16 @@ func TestFarmAnimalNPCWandersDeterministicallyInsideRadius(t *testing.T) {
 }
 
 type farmBoundsDimensions struct {
-	bounds image.Rectangle
+	width, height int
 }
 
-func (d farmBoundsDimensions) GetTilemapWidth() int  { return 4096 }
-func (d farmBoundsDimensions) GetTilemapHeight() int { return 4096 }
+func (d farmBoundsDimensions) GetTilemapWidth() int  { return d.width }
+func (d farmBoundsDimensions) GetTilemapHeight() int { return d.height }
 func (d farmBoundsDimensions) GetCameraBounds() (image.Rectangle, bool) {
-	return d.bounds, true
+	return image.Rectangle{}, false
 }
 
-func TestFarmAnimalNPCClampsToCameraBounds(t *testing.T) {
+func TestFarmAnimalNPCClampsToTilemapBounds(t *testing.T) {
 	ctx := newFarmTestContext(t)
 	cfg := isometrickit.IsoConfig{TileW: 256, TileH: 128, Scale: 0.25}
 	npc, err := NewFarmAnimalNPC(ctx, cfg, FarmAnimalConfig{
@@ -226,13 +226,12 @@ func TestFarmAnimalNPCClampsToCameraBounds(t *testing.T) {
 		t.Fatalf("NewFarmAnimalNPC: %v", err)
 	}
 	world := space.NewSpace()
-	world.SetTilemapDimensionsProvider(farmBoundsDimensions{
-		bounds: image.Rect(100, 100, 400, 400),
-	})
+	world.SetTilemapDimensionsProvider(farmBoundsDimensions{width: 400, height: 400})
+	npc.SetPosition(-100, -100)
 	npc.clampInSpace(world)
 	x, y := npc.GetPositionMin()
-	if x != 100 || y != 100 {
-		t.Errorf("low clamp position = (%d,%d); want (100,100)", x, y)
+	if x != 0 || y != 0 {
+		t.Errorf("low clamp position = (%d,%d); want (0,0)", x, y)
 	}
 	shape := npc.GetShape()
 	npc.SetPosition(1000, 1000)

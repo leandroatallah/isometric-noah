@@ -73,6 +73,15 @@ func (s *IsoMovementSkill) SetScreenSpeed(pxPerFrame float64) {
 	s.screenSpeed = pxPerFrame
 }
 
+// ScreenSpeed returns the current horizontal-axis screen speed override in
+// pixels per frame. Zero means the body Speed is used.
+func (s *IsoMovementSkill) ScreenSpeed() float64 {
+	if s == nil {
+		return 0
+	}
+	return s.screenSpeed
+}
+
 // SetVerticalSpeedFactor scales vertical movement relative to horizontal. 1
 // makes every screen direction equally fast; TileH/TileW (the default for an
 // isometric projection) gives physically constant ground speed. Values <= 0

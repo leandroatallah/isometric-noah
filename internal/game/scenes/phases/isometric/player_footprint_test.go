@@ -25,7 +25,7 @@ type isoFootprintCase struct {
 func isoFootprintCases() []isoFootprintCase {
 	return []isoFootprintCase{
 		{name: "noah", path: gameplayer.NoahSpritePath, spriteWidth: 32},
-		{name: "dog", path: "assets/entities/npcs/dog.json", spriteWidth: 24},
+		{name: "dog", path: "assets/entities/npcs/dog.json", spriteWidth: 32},
 	}
 }
 

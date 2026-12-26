@@ -9,6 +9,7 @@ import (
 	"github.com/boilerplate/ebiten-template/internal/engine/app"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/actors/npcs"
 	"github.com/boilerplate/ebiten-template/internal/engine/entity/items"
+	"github.com/boilerplate/ebiten-template/internal/engine/input"
 	bodyphysics "github.com/boilerplate/ebiten-template/internal/engine/physics/body"
 	"github.com/boilerplate/ebiten-template/internal/engine/render/tilemap"
 	enginescene "github.com/boilerplate/ebiten-template/internal/engine/scene"
@@ -57,6 +58,11 @@ func NewIsometricPhaseSceneWithSession(
 	materials := session.Materials
 	resourceHUD := gamehud.NewResourcesHUD(materials, ctx.Font)
 	arkHUD := gamehud.NewArkHUD(session.Ark, ctx.Font)
+	throwItemHUD := gamehud.NewThrowItemHUD(
+		func() string { return string(session.SelectedThrowItem()) },
+		session.Food,
+		ctx.Font,
+	)
 
 	runtime := newAnimalRuntime(ctx, session, IsoConfig)
 	var scene *Scene
@@ -141,8 +147,10 @@ func NewIsometricPhaseSceneWithSession(
 	})
 
 	kitScene, err := isometricphasescene.NewWithOptions(isometricphasescene.Options{
-		Ctx:            ctx,
-		PlayerFactory:  newIsoPlayer,
+		Ctx: ctx,
+		PlayerFactory: func(playerCtx *app.AppContext) (isometricphasescene.Player, error) {
+			return newIsoPlayerWithSession(playerCtx, session, runtime)
+		},
 		IsoConfig:      IsoConfig,
 		SpawnPointName: session.TakePendingSpawn,
 		InitActors: func(ts *enginescene.TilemapScene) {
@@ -152,6 +160,7 @@ func NewIsometricPhaseSceneWithSession(
 		},
 		DrawOverlay: func(screen *ebiten.Image) {
 			resourceHUD.Draw(screen)
+			throwItemHUD.Draw(screen)
 			arkHUD.Draw(screen)
 			interactionHUD.Draw(screen)
 			capturePromptHUD.Draw(screen)
@@ -171,6 +180,9 @@ func NewIsometricPhaseSceneWithSession(
 	isoScene = kitScene
 	runtime.iso = kitScene
 	scene = &Scene{IsoPhaseScene: kitScene, runtime: runtime}
+	if input.CommandsReader != nil {
+		scene.throwCycleHeld = input.CommandsReader().ThrowItemCycle
+	}
 	return scene
 }
 
@@ -182,10 +194,47 @@ func (s *Scene) Update() error {
 	if err := s.IsoPhaseScene.Update(); err != nil {
 		return err
 	}
+	s.syncCombinedArea()
 	if s.runtime != nil {
+		cmds := input.PlayerCommands{}
+		if input.CommandsReader != nil {
+			cmds = input.CommandsReader()
+		}
+		if cmds.ThrowItemCycle && !s.throwCycleHeld && s.runtime.session != nil {
+			s.runtime.session.CycleThrowItem()
+		}
+		s.throwCycleHeld = cmds.ThrowItemCycle
 		s.runtime.update()
 	}
 	return nil
+}
+
+// syncCombinedArea follows the combined map's camera area and applies the same
+// location changes a phase swap performs on separate area maps. Entering the
+// farm area clears the active selection, homes captured animals, and restores
+// the wandering farm roster without destroying the scene.
+func (s *Scene) syncCombinedArea() {
+	if s == nil || s.IsoPhaseScene == nil || s.runtime == nil || s.runtime.session == nil {
+		return
+	}
+	loc, ok := worldLocationForCameraArea(s.CurrentCameraAreaID())
+	if !ok {
+		return
+	}
+	r := s.runtime
+	if r.areaLocation == loc {
+		return
+	}
+	r.areaLocation = loc
+	oldLoc := r.session.CurrentLocation()
+	if oldLoc == loc {
+		return
+	}
+	r.session.SetCurrentLocation(loc)
+	if loc == world.LocationHub && oldLoc != world.LocationHub {
+		newlyHomed := r.session.HomeAtFarm()
+		r.enterFarm(s.TilemapScene(), s.IsoPhaseScene, newlyHomed)
+	}
 }
 
 func syncSessionLocation(ctx *app.AppContext, session *world.Session) {
@@ -221,7 +270,7 @@ func initSceneActors(
 	// Items come from the Tiled Items layer. Point nodes and area items share
 	// the session materials counter the HUD reads every frame.
 	itemFactory := items.NewItemAreaFactory(
-		gameitems.InitItemMapWithMaterials(ctx, session.Materials),
+		gameitems.InitItemMapWithSession(ctx, session.Materials, session),
 		gameitems.InitItemAreaMapWithMaterials(ctx, session.Materials),
 	)
 	if err := enginescene.InitItems(ts, itemFactory); err != nil {
@@ -276,26 +325,50 @@ func initSceneActors(
 		scene.runtime.spawnFarmRoster(ts, isoScene, newlyHomed)
 	}
 	spawnVillagers(ctx, ts, session)
-	syncMountedPlayer(session, isoScene)
+	var runtime *animalRuntime
+	if scene != nil {
+		runtime = scene.runtime
+	}
+	syncMountedPlayer(session, isoScene, runtime)
 	spawnCompanion(ctx, ts, session, isoScene)
 }
 
 // syncMountedPlayer applies the session's active mount selection to the
 // scene player. Called on every scene start so the mounted composite and
 // speed match the active animal after scene and location swaps.
-func syncMountedPlayer(session *world.Session, isoScene *isometricphasescene.IsoPhaseScene) {
+func syncMountedPlayer(session *world.Session, isoScene *isometricphasescene.IsoPhaseScene, runtime *animalRuntime) {
 	mounted := false
+	mountKind := ""
+	mountSpeed := 0.0
 	if session != nil {
 		if record, ok := session.AnimalRecord(session.ActiveAnimalID()); ok &&
 			record.Active && record.Use == animals.UseMount {
 			mounted = true
+			if species, ok := animals.SpeciesForAnimalID(record.ID); ok {
+				mountKind = string(species)
+				if runtime != nil {
+					if entry, found := runtime.species.ByID(species); found {
+						mountSpeed = entry.MountSpeed
+					}
+				}
+			}
 		}
 	}
 	if isoScene == nil || isoScene.Player() == nil {
 		return
 	}
+	if mounted {
+		if setter, ok := any(isoScene.Player()).(interface{ SetMountKind(string, float64) }); ok {
+			setter.SetMountKind(mountKind, mountSpeed)
+			return
+		}
+		if setter, ok := any(isoScene.Player()).(interface{ SetMounted(bool) }); ok {
+			setter.SetMounted(true)
+		}
+		return
+	}
 	if setter, ok := any(isoScene.Player()).(interface{ SetMounted(bool) }); ok {
-		setter.SetMounted(mounted)
+		setter.SetMounted(false)
 	}
 }
 
@@ -305,12 +378,29 @@ func spawnCompanion(
 	session *world.Session,
 	isoScene *isometricphasescene.IsoPhaseScene,
 ) {
-	if ctx == nil || ts == nil || ts.PhysicsSpace() == nil || session == nil ||
-		session.Companion().Kind != world.CompanionDog {
+	if ctx == nil || ts == nil || ts.PhysicsSpace() == nil || session == nil {
+		return
+	}
+	slot := session.Companion()
+	id := ""
+	switch slot.Kind {
+	case world.CompanionDog:
+		id = slot.AnimalID
+		if id == "" {
+			id = world.DogCompanionID
+		}
+	case world.CompanionAnimal:
+		id = slot.AnimalID
+	}
+	if id == "" {
+		return
+	}
+	species, ok := animals.SpeciesForAnimalID(id)
+	if !ok || (species != animals.SpeciesDog && species != animals.SpeciesGoat) {
 		return
 	}
 	if ctx.ActorManager != nil {
-		if _, exists := ctx.ActorManager.Find(world.DogCompanionID); exists {
+		if _, exists := ctx.ActorManager.Find(id); exists {
 			return
 		}
 	}
@@ -318,13 +408,13 @@ func spawnCompanion(
 	if isoScene != nil && isoScene.Player() != nil {
 		nearX, nearY = isoScene.Player().GetPositionMin()
 	}
-	dog, err := gamenpcs.NewDogNPC(ctx, IsoConfig, nearX, nearY, world.DogCompanionID)
+	companion, err := gamenpcs.NewAnimalCompanion(ctx, IsoConfig, species, nearX, nearY, id)
 	if err != nil {
-		log.Fatalf("create companion dog: %v", err)
+		log.Fatalf("create companion %s: %v", species, err)
 	}
-	ts.PhysicsSpace().AddBody(dog)
+	ts.PhysicsSpace().AddBody(companion)
 	if ctx.ActorManager != nil {
-		ctx.ActorManager.Register(dog)
+		ctx.ActorManager.Register(companion)
 	}
 }
 

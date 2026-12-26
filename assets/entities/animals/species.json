@@ -1,0 +1,114 @@
+{
+  "species": [
+    {
+      "id": "dog",
+      "name": "dog",
+      "entity": "assets/entities/npcs/dog.json",
+      "use": "companion",
+      "role": "none",
+      "taming_rule": "automatic",
+      "variant": "",
+      "behaviour": "docile",
+      "mount_speed": 0,
+      "food_steps": 0,
+      "vision_radius": 0,
+      "calm_hold_frames": 0,
+      "rule": {
+        "interact_radius": 96,
+        "awareness_radius": 0,
+        "spook_radius": 0,
+        "call_steps": 0,
+        "failure_reaction": "",
+        "call_move": ""
+      }
+    },
+    {
+      "id": "cow",
+      "name": "cow",
+      "entity": "assets/entities/npcs/cow.json",
+      "use": "mount",
+      "role": "none",
+      "taming_rule": "call_shout_mood",
+      "variant": "cow",
+      "behaviour": "skittish",
+      "mount_speed": 0.9,
+      "food_steps": 0,
+      "vision_radius": 0,
+      "calm_hold_frames": 0,
+      "rule": {
+        "interact_radius": 200,
+        "awareness_radius": 320,
+        "spook_radius": 80,
+        "call_steps": 3,
+        "failure_reaction": "knockback",
+        "call_move": "retreat_return"
+      }
+    },
+    {
+      "id": "horse",
+      "name": "horse",
+      "entity": "assets/entities/npcs/horse.json",
+      "use": "mount",
+      "role": "none",
+      "taming_rule": "call_shout_mood",
+      "variant": "horse",
+      "behaviour": "skittish",
+      "mount_speed": 2.0,
+      "food_steps": 0,
+      "vision_radius": 0,
+      "calm_hold_frames": 0,
+      "rule": {
+        "interact_radius": 200,
+        "awareness_radius": 320,
+        "spook_radius": 80,
+        "call_steps": 3,
+        "failure_reaction": "knockback",
+        "call_move": "avoid"
+      }
+    },
+    {
+      "id": "goat",
+      "name": "goat",
+      "entity": "assets/entities/npcs/goat.json",
+      "use": "companion",
+      "role": "barrier_breaker",
+      "taming_rule": "call_shout_mood",
+      "variant": "goat",
+      "behaviour": "skittish",
+      "mount_speed": 0,
+      "food_steps": 0,
+      "vision_radius": 0,
+      "calm_hold_frames": 0,
+      "rule": {
+        "interact_radius": 160,
+        "awareness_radius": 320,
+        "spook_radius": 80,
+        "call_steps": 3,
+        "failure_reaction": "charge_knockback",
+        "call_move": "retreat_return"
+      }
+    },
+    {
+      "id": "wolf",
+      "name": "wolf",
+      "entity": "assets/entities/npcs/wolf.json",
+      "use": "none",
+      "role": "none",
+      "taming_rule": "offer_food",
+      "variant": "",
+      "behaviour": "hostile",
+      "mount_speed": 0,
+      "food_steps": 3,
+      "vision_radius": 160,
+      "calm_hold_frames": 180,
+      "rule": {
+        "interact_radius": 96,
+        "awareness_radius": 0,
+        "spook_radius": 0,
+        "call_steps": 0,
+        "failure_reaction": "knockback",
+        "call_move": "none"
+      }
+    }
+  ]
+}

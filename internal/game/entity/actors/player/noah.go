@@ -26,6 +26,13 @@ const (
 	// NoahMountSpritePath is the cow mount sprite definition.
 	NoahMountSpritePath = "assets/entities/npcs/cow.json"
 
+	// NoahHorseMountSpritePath is the horse mount sprite definition.
+	NoahHorseMountSpritePath = "assets/entities/npcs/horse.json"
+
+	// HorseMountScreenSpeed is the faster horizontal-screen pace while riding
+	// the horse mount.
+	HorseMountScreenSpeed = 2.0
+
 	// NoahScreenSpeed is the tuned pace on the horizontal screen axis, in
 	// pixels per frame. Diagonal and vertical movement are scaled from it.
 	NoahScreenSpeed = 1.45
@@ -60,8 +67,9 @@ type NoahPlayer struct {
 	inventory    interface{}
 	throwSkill   *kitskills.IsoThrowSkill
 	mounted      bool
-	mountSprites sprites.SpriteEntity
-	mountRate    int
+	mountKind    string
+	mountSprites map[string]sprites.SpriteEntity
+	mountRates   map[string]int
 	mountFrames  int
 	composite    *ebiten.Image
 
@@ -134,24 +142,34 @@ func NewNoahPlayer(ctx *app.AppContext, cfg isometrickit.IsoConfig) (*NoahPlayer
 	return player, nil
 }
 
-// loadMountSprites loads the cow mount sprite sheets once at construction.
+// loadMountSprites loads the cow and horse mount sprite sheets once at
+// construction.
 func (p *NoahPlayer) loadMountSprites(ctx *app.AppContext) error {
-	mountData, _, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, NoahMountSpritePath)
-	if err != nil {
-		return err
+	p.mountSprites = make(map[string]sprites.SpriteEntity, 2)
+	p.mountRates = make(map[string]int, 2)
+	paths := map[string]string{
+		"cow":   NoahMountSpritePath,
+		"horse": NoahHorseMountSpritePath,
 	}
-	stateMap, err := builder.BuildStateMap(mountData)
-	if err != nil {
-		return err
-	}
-	sheets, err := sprites.GetSpritesFromAssets(ctx.Assets, mountData.Assets, stateMap)
-	if err != nil {
-		return err
-	}
-	p.mountSprites = sprites.NewSpriteEntity(sheets)
-	p.mountRate = mountData.FrameRate
-	if p.mountRate <= 0 {
-		p.mountRate = 1
+	for kind, path := range paths {
+		mountData, _, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, path)
+		if err != nil {
+			return err
+		}
+		stateMap, err := builder.BuildStateMap(mountData)
+		if err != nil {
+			return err
+		}
+		sheets, err := sprites.GetSpritesFromAssets(ctx.Assets, mountData.Assets, stateMap)
+		if err != nil {
+			return err
+		}
+		p.mountSprites[kind] = sprites.NewSpriteEntity(sheets)
+		rate := mountData.FrameRate
+		if rate <= 0 {
+			rate = 1
+		}
+		p.mountRates[kind] = rate
 	}
 	return nil
 }
@@ -159,18 +177,50 @@ func (p *NoahPlayer) loadMountSprites(ctx *app.AppContext) error {
 // SetMounted toggles the cow-mount composite and slower mounted speed. It is
 // idempotent and nil-safe.
 func (p *NoahPlayer) SetMounted(mounted bool) {
+	if mounted {
+		p.SetMountKind("cow", MountScreenSpeed)
+		return
+	}
 	if p == nil || p.IsoCharacter == nil {
 		return
 	}
-	if p.mounted == mounted {
+	p.mounted = false
+	p.mountKind = ""
+	p.SetScreenSpeed(NoahScreenSpeed)
+}
+
+// SetMountKind mounts Noah on the requested species with the given horizontal
+// screen speed. Unknown kinds fall back to cow. A non-positive speed uses the
+// species default, and nil is a no-op.
+func (p *NoahPlayer) SetMountKind(kind string, speed float64) {
+	if p == nil || p.IsoCharacter == nil {
 		return
 	}
-	p.mounted = mounted
-	if mounted {
-		p.SetScreenSpeed(MountScreenSpeed)
-	} else {
-		p.SetScreenSpeed(NoahScreenSpeed)
+	if kind != "cow" && kind != "horse" {
+		kind = "cow"
 	}
+	if _, ok := p.mountSprites[kind]; !ok {
+		kind = "cow"
+	}
+	if speed <= 0 {
+		if kind == "horse" {
+			speed = HorseMountScreenSpeed
+		} else {
+			speed = MountScreenSpeed
+		}
+	}
+	p.mounted = true
+	p.mountKind = kind
+	p.SetScreenSpeed(speed)
+}
+
+// MountKind returns the active mount sprite kind ("cow" or "horse"), or an
+// empty string when not mounted.
+func (p *NoahPlayer) MountKind() string {
+	if p == nil || !p.mounted {
+		return ""
+	}
+	return p.mountKind
 }
 
 // Mounted reports whether Noah is currently riding the cow mount.
@@ -222,9 +272,17 @@ func (p *NoahPlayer) mountImage() *ebiten.Image {
 	if p.State() == actors.Walking || p.State() == actors.WalkingShooting {
 		state = actors.Walking
 	}
-	base := p.mountSprites.GetSpriteByState(state)
+	kind := p.mountKind
+	if _, ok := p.mountSprites[kind]; !ok {
+		kind = "cow"
+	}
+	mount, ok := p.mountSprites[kind]
+	if !ok {
+		return nil
+	}
+	base := mount.GetSpriteByState(state)
 	if base == nil {
-		base = p.mountSprites.GetSpriteByState(actors.Idle)
+		base = mount.GetSpriteByState(actors.Idle)
 	}
 	if base == nil {
 		return nil
@@ -236,8 +294,12 @@ func (p *NoahPlayer) mountImage() *ebiten.Image {
 			sprite = chosen
 		}
 	}
+	rate := p.mountRates[kind]
+	if rate <= 0 {
+		rate = p.mountRates["cow"]
+	}
 	rect := image.Rect(0, 0, mountFrameSize, mountFrameSize)
-	return p.mountSprites.AnimatedSpriteImage(sprite, rect, p.mountFrames, p.mountRate)
+	return mount.AnimatedSpriteImage(sprite, rect, p.mountFrames, rate)
 }
 
 // UpdateImageOptions mirrors Character.UpdateImageOptions but anchors the

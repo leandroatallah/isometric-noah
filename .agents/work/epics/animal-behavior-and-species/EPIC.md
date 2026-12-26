@@ -56,7 +56,7 @@ sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 | Story | Status | Notes |
 |---|---|---|
 | `098-define-animal-species-and-roles` | backlog (design record) | Decision spec: 5 species, uses, barrier-breaker role, taming rules, food/throw items, art rules, map examples; implementation split into 099–104 |
-| `099-animal-species-data-and-8dir-sprites` | backlog | Species JSON, typed loader, 5 species art and entity JSON updates, remove hurt/die |
+| `099-animal-species-data-and-8dir-sprites` | done | Species JSON, typed loader, 5 species art and entity JSON updates, remove hurt/die |
 | `100-barrier-breaker-role-and-barrier-items` | backlog | Shared role model, barrier Items parsing, `E` break with active goat companion, session broken barriers |
 | `101-throw-item-cycle-and-food` | backlog | Session food (start 99), `Q` throw-item cycle, HUD selected item, `X` food throw with landing event, food pickup |
 | `102-shared-call-mood-rule-horse-and-goat` | backlog | Shared call/shout mood rule for cow/horse/goat variants; horse avoid move and fast mount; goat charge+knockback |

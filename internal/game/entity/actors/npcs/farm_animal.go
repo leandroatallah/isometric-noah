@@ -88,6 +88,10 @@ func NewFarmAnimalNPC(
 		spritePath = dogSprite
 	case "cow":
 		spritePath = cowSprite
+	case "horse":
+		spritePath = horseSprite
+	case "goat":
+		spritePath = goatSprite
 	default:
 		return nil, fmt.Errorf("unknown farm animal kind %q", spec.Kind)
 	}

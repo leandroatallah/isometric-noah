@@ -62,8 +62,8 @@ func TestNewDogNPC(t *testing.T) {
 	}
 	if dog.Image() == nil {
 		t.Error("dog Image() = nil; want idle sprite")
-	} else if b := dog.Image().Bounds(); b.Dx() != 24 || b.Dy() != 24 {
-		t.Errorf("dog frame = %dx%d; want 24x24", b.Dx(), b.Dy())
+	} else if b := dog.Image().Bounds(); b.Dx() != 32 || b.Dy() != 32 {
+		t.Errorf("dog frame = %dx%d; want 32x32", b.Dx(), b.Dy())
 	}
 	start, stop := dog.FollowRanges()
 	if start != DogFollowStartRange || stop != DogFollowStopRange {

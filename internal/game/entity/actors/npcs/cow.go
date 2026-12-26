@@ -56,7 +56,19 @@ func newCowCharacter(
 	x, y int,
 	id string,
 ) (*isoactor.IsoCharacter, error) {
-	spriteData, statData, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, cowSprite)
+	return newAnimalCharacter(ctx, cfg, cowSprite, x, y, id)
+}
+
+// newAnimalCharacter builds a call/mood animal character from its sprite path.
+// It ignores WASD and steering sets its velocity directly.
+func newAnimalCharacter(
+	ctx *app.AppContext,
+	cfg isometrickit.IsoConfig,
+	spritePath string,
+	x, y int,
+	id string,
+) (*isoactor.IsoCharacter, error) {
+	spriteData, statData, err := jsonutil.ParseSpriteAndStats[actors.StatData](ctx.Assets, spritePath)
 	if err != nil {
 		return nil, err
 	}

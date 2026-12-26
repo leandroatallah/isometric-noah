@@ -47,6 +47,19 @@ const DogCompanionID = "dog_0"
 // CowMountID is the stable actor ID of the cow mount.
 const CowMountID = "cow_0"
 
+// DefaultFoodCount is the starting finite food count for a new session.
+const DefaultFoodCount = 99
+
+// ThrowItem identifies the item Noah throws on X.
+type ThrowItem string
+
+const (
+	// ThrowItemRock is the default throw item.
+	ThrowItemRock ThrowItem = "rock"
+	// ThrowItemFood is the food throw item used for wolf taming.
+	ThrowItemFood ThrowItem = "food"
+)
+
 // CompanionSlot describes which companion accompanies Noah.
 type CompanionSlot struct {
 	Kind     CompanionKind
@@ -83,6 +96,8 @@ type Session struct {
 	animalProgress map[string]int
 	activeAnimal   string
 	talkedNPCs     map[string]bool
+	food           int
+	throwItem      ThrowItem
 }
 
 // NewSession returns a fresh session at the hub with no active companion, no
@@ -100,6 +115,8 @@ func NewSession() *Session {
 		animalRecords:  make(map[string]*AnimalRecord),
 		animalProgress: make(map[string]int),
 		talkedNPCs:     make(map[string]bool),
+		food:           DefaultFoodCount,
+		throwItem:      ThrowItemRock,
 	}
 }
 
@@ -452,6 +469,64 @@ func (s *Session) NPCTalked(id string) bool {
 		return false
 	}
 	return s.talkedNPCs[id]
+}
+
+// Food returns the current food count.
+func (s *Session) Food() int {
+	if s == nil {
+		return 0
+	}
+	return s.food
+}
+
+// AddFood adds n food and returns how much was added. Non-positive n is
+// ignored.
+func (s *Session) AddFood(n int) int {
+	if s == nil || n <= 0 {
+		return 0
+	}
+	s.food += n
+	return n
+}
+
+// UseFood spends one food. It returns false when the count is zero.
+func (s *Session) UseFood() bool {
+	if s == nil || s.food <= 0 {
+		return false
+	}
+	s.food--
+	return true
+}
+
+// SelectedThrowItem returns the currently selected throw item. A fresh or nil
+// session selects rock.
+func (s *Session) SelectedThrowItem() ThrowItem {
+	if s == nil || s.throwItem == "" {
+		return ThrowItemRock
+	}
+	return s.throwItem
+}
+
+// CycleThrowItem switches between rock and food and returns the new selection.
+func (s *Session) CycleThrowItem() ThrowItem {
+	if s == nil {
+		return ThrowItemRock
+	}
+	if s.SelectedThrowItem() == ThrowItemFood {
+		s.throwItem = ThrowItemRock
+	} else {
+		s.throwItem = ThrowItemFood
+	}
+	return s.throwItem
+}
+
+// SetSelectedThrowItem selects rock or food. Unknown values are rejected.
+func (s *Session) SetSelectedThrowItem(item ThrowItem) bool {
+	if s == nil || (item != ThrowItemRock && item != ThrowItemFood) {
+		return false
+	}
+	s.throwItem = item
+	return true
 }
 
 // PhaseIDForLocation maps a location to its phase ID.

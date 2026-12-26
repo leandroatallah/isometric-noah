@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/boilerplate/ebiten-template/internal/engine/contracts/body"
+	"github.com/boilerplate/ebiten-template/internal/game/entity/actors/animals"
 	isoactor "github.com/boilerplate/ebiten-template/internal/kit/actors/isometric"
 	isometrickit "github.com/boilerplate/ebiten-template/internal/kit/isometric"
 )
@@ -47,6 +48,29 @@ type DogCompanion struct {
 	stopRange  float64
 	moving     bool
 	target     func() (FollowTarget, bool)
+	species    animals.SpeciesID
+	role       animals.Role
+}
+
+// SpeciesID returns the roster species this companion belongs to.
+func (d *DogCompanion) SpeciesID() animals.SpeciesID {
+	if d == nil {
+		return ""
+	}
+	return d.species
+}
+
+// Role returns the shared utility role this companion carries.
+func (d *DogCompanion) Role() animals.Role {
+	if d == nil || d.role == "" {
+		return animals.RoleNone
+	}
+	return d.role
+}
+
+// HasRole reports whether the companion carries the requested role.
+func (d *DogCompanion) HasRole(role animals.Role) bool {
+	return d != nil && d.Role() == role
 }
 
 // Update steers toward the target, then advances the character.

@@ -1,0 +1,61 @@
+{
+  "sprites": {
+    "body_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32
+    },
+    "assets": {
+      "idle": {
+        "path": "assets/images/wolf/wolf-idle.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/wolf/wolf-idle-e.png" },
+          "se": { "path": "assets/images/wolf/wolf-idle-se.png" },
+          "ne": { "path": "assets/images/wolf/wolf-idle-ne.png" },
+          "n": { "path": "assets/images/wolf/wolf-idle-n.png" }
+        }
+      },
+      "walk": {
+        "path": "assets/images/wolf/wolf-walk.png",
+        "loop": true,
+        "collision_rect": [
+          {
+            "x": -48,
+            "y": 0,
+            "width": 128,
+            "height": 64
+          }
+        ],
+        "directions": {
+          "e": { "path": "assets/images/wolf/wolf-walk-e.png" },
+          "se": { "path": "assets/images/wolf/wolf-walk-se.png" },
+          "ne": { "path": "assets/images/wolf/wolf-walk-ne.png" },
+          "n": { "path": "assets/images/wolf/wolf-walk-n.png" }
+        }
+      }
+    },
+    "facing_direction": 0,
+    "frame_rate": 6,
+    "skills": {
+      "movement": {
+        "enabled": true,
+        "mode": "eight_dir"
+      }
+    }
+  },
+  "stats": {
+    "health": 3,
+    "speed": 4,
+    "max_speed": 4
+  }
+}

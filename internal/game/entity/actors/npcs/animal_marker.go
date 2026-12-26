@@ -26,6 +26,9 @@ type MapAnimalSpec struct {
 	SpookRadius     int
 	ResetX, ResetY  int
 	HasReset        bool
+	FoodSteps       int
+	VisionRadius    int
+	CalmHoldFrames  int
 	X, Y            int
 }
 
@@ -33,7 +36,7 @@ type MapAnimalSpec struct {
 // into a MapAnimalSpec. Supported schema:
 //
 //	body_id=<marker.ID>       (required)
-//	animal_type=DOG|COW       (case-insensitive)
+//	animal_type=DOG|COW|HORSE|GOAT|WOLF (case-insensitive)
 //	behaviour=docile          (core parser; unknown defaults docile)
 //	use=companion             (none|companion|mount)
 //	taming_rule=automatic     (dog only)
@@ -57,7 +60,7 @@ func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnima
 	}
 
 	kind := strings.ToLower(strings.TrimSpace(marker.Properties["animal_type"]))
-	if kind != "dog" && kind != "cow" {
+	if kind != "dog" && kind != "cow" && kind != "horse" && kind != "goat" && kind != "wolf" {
 		return MapAnimalSpec{}, false
 	}
 
@@ -108,7 +111,35 @@ func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnima
 			spec.InteractRadius = interact
 		}
 		return spec, true
-	case "cow":
+	case "wolf":
+		if ruleRaw != "offer_food" || use != animals.UseNone {
+			return MapAnimalSpec{}, false
+		}
+		foodSteps, ok := parsePositiveInt(marker.Properties["food_steps"])
+		if !ok {
+			return MapAnimalSpec{}, false
+		}
+		vision, ok := parsePositiveInt(marker.Properties["vision_radius"])
+		if !ok {
+			return MapAnimalSpec{}, false
+		}
+		calm, ok := parsePositiveInt(marker.Properties["calm_hold_frames"])
+		if !ok {
+			return MapAnimalSpec{}, false
+		}
+		interact, ok := parsePositiveInt(marker.Properties["interact_radius"])
+		if !ok {
+			return MapAnimalSpec{}, false
+		}
+		spec.Name = "wolf"
+		spec.Rule = animals.NewOfferFoodRule(foodSteps)
+		spec.FoodSteps = foodSteps
+		spec.VisionRadius = vision
+		spec.CalmHoldFrames = calm
+		spec.InteractRadius = interact
+		spec.ResetX, spec.ResetY = spec.X, spec.Y
+		return spec, true
+	case "cow", "horse", "goat":
 		if ruleRaw != "call" {
 			return MapAnimalSpec{}, false
 		}
@@ -128,7 +159,7 @@ func ParseMapAnimalMarker(marker tilemap.MarkerPoint, location string) (MapAnima
 		if !ok || interact <= spook || interact > awareness {
 			return MapAnimalSpec{}, false
 		}
-		spec.Name = "cow"
+		spec.Name = kind
 		spec.Rule = puzzles.NewStepRule("call", steps...)
 		spec.AwarenessRadius = awareness
 		spec.SpookRadius = spook
